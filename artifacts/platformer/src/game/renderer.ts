@@ -1,0 +1,150 @@
+import { GameState, PLAYER_WIDTH, PLAYER_HEIGHT } from "./engine";
+
+const SKY_TOP = "#0f0e17";
+const SKY_BOTTOM = "#1a1a2e";
+const GROUND_COLOR = "#3b4d6b";
+const PLATFORM_COLOR = "#4ade80";
+const PLAYER_BODY_COLOR = "#f97316";
+const PLAYER_EYE_COLOR = "#fff";
+const PLAYER_PUPIL_COLOR = "#1e293b";
+const STAR_COLOR = "rgba(255,255,255,0.6)";
+
+let stars: Array<{ x: number; y: number; r: number; twinkle: number }> = [];
+
+export function initStars(canvasWidth: number, canvasHeight: number, count = 120) {
+  stars = Array.from({ length: count }, () => ({
+    x: Math.random() * 4000,
+    y: Math.random() * canvasHeight * 0.7,
+    r: Math.random() * 1.5 + 0.3,
+    twinkle: Math.random() * Math.PI * 2,
+  }));
+}
+
+export function renderGame(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  time: number
+) {
+  const { canvasWidth, canvasHeight, cameraX, player, platforms } = state;
+
+  const grad = ctx.createLinearGradient(0, 0, 0, canvasHeight);
+  grad.addColorStop(0, SKY_TOP);
+  grad.addColorStop(1, SKY_BOTTOM);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+  for (const star of stars) {
+    const screenX = star.x - cameraX * 0.3;
+    if (screenX < -10 || screenX > canvasWidth + 10) continue;
+    const alpha = 0.4 + 0.3 * Math.sin(star.twinkle + time * 1.5);
+    ctx.beginPath();
+    ctx.arc(screenX, star.y, star.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+    ctx.fill();
+  }
+
+  ctx.save();
+  ctx.translate(-cameraX, 0);
+
+  for (const plat of platforms) {
+    const isGround = plat.y === canvasHeight - 60;
+    ctx.fillStyle = isGround ? GROUND_COLOR : (plat.color ?? PLATFORM_COLOR);
+
+    if (isGround) {
+      ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+      ctx.fillStyle = "#4ade80";
+      ctx.fillRect(plat.x, plat.y, plat.width, 6);
+    } else {
+      const rx = 6;
+      ctx.beginPath();
+      ctx.moveTo(plat.x + rx, plat.y);
+      ctx.lineTo(plat.x + plat.width - rx, plat.y);
+      ctx.quadraticCurveTo(plat.x + plat.width, plat.y, plat.x + plat.width, plat.y + rx);
+      ctx.lineTo(plat.x + plat.width, plat.y + plat.height - rx);
+      ctx.quadraticCurveTo(plat.x + plat.width, plat.y + plat.height, plat.x + plat.width - rx, plat.y + plat.height);
+      ctx.lineTo(plat.x + rx, plat.y + plat.height);
+      ctx.quadraticCurveTo(plat.x, plat.y + plat.height, plat.x, plat.y + plat.height - rx);
+      ctx.lineTo(plat.x, plat.y + rx);
+      ctx.quadraticCurveTo(plat.x, plat.y, plat.x + rx, plat.y);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(255,255,255,0.25)";
+      ctx.fillRect(plat.x + rx, plat.y + 2, plat.width - rx * 2, 4);
+    }
+  }
+
+  drawPlayer(ctx, player, time);
+
+  ctx.restore();
+
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.fillRect(0, 0, canvasWidth, 48);
+  ctx.font = "bold 14px monospace";
+  ctx.fillStyle = "#a3e635";
+  ctx.fillText("← → / A D  Move", 16, 28);
+  ctx.fillText("↑ / W / Space  Jump", 180, 28);
+}
+
+function drawPlayer(ctx: CanvasRenderingContext2D, player: typeof DUMMY_PLAYER, time: number) {
+  const { x, y, width, height, facingRight, velY, onGround } = player;
+
+  const squishY = onGround ? 1 : (velY < 0 ? 0.85 : 1.0);
+  const squishX = onGround ? 1 : (velY < 0 ? 1.15 : 1.0);
+
+  ctx.save();
+  ctx.translate(x + width / 2, y + height);
+  ctx.scale(squishX, squishY);
+  ctx.translate(-(x + width / 2), -(y + height));
+
+  ctx.fillStyle = PLAYER_BODY_COLOR;
+  const bx = x;
+  const by = y;
+  const bw = width;
+  const bh = height;
+
+  ctx.beginPath();
+  ctx.moveTo(bx + 8, by);
+  ctx.lineTo(bx + bw - 8, by);
+  ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + 8);
+  ctx.lineTo(bx + bw, by + bh - 8);
+  ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - 8, by + bh);
+  ctx.lineTo(bx + 8, by + bh);
+  ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - 8);
+  ctx.lineTo(bx, by + 8);
+  ctx.quadraticCurveTo(bx, by, bx + 8, by);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(0,0,0,0.15)";
+  ctx.fillRect(bx + 4, by + bh / 2, bw - 8, bh / 2 - 4);
+
+  const eyeOffsetX = facingRight ? bw * 0.62 : bw * 0.38 - 8;
+  const eyeX = bx + eyeOffsetX;
+  const eyeY = by + bh * 0.28;
+  const eyeR = 6;
+
+  ctx.beginPath();
+  ctx.arc(eyeX, eyeY, eyeR, 0, Math.PI * 2);
+  ctx.fillStyle = PLAYER_EYE_COLOR;
+  ctx.fill();
+
+  const pupilOffsetX = facingRight ? 2 : -2;
+  ctx.beginPath();
+  ctx.arc(eyeX + pupilOffsetX, eyeY + 1, eyeR * 0.5, 0, Math.PI * 2);
+  ctx.fillStyle = PLAYER_PUPIL_COLOR;
+  ctx.fill();
+
+  const blinkRate = Math.sin(time * 0.7);
+  if (blinkRate > 0.97) {
+    ctx.fillStyle = PLAYER_BODY_COLOR;
+    ctx.fillRect(eyeX - eyeR, eyeY - 2, eyeR * 2, 4);
+  }
+
+  ctx.restore();
+}
+
+const DUMMY_PLAYER = {
+  x: 0, y: 0, width: PLAYER_WIDTH, height: PLAYER_HEIGHT,
+  velX: 0, velY: 0, onGround: false, facingRight: true, jumpCount: 0
+};
