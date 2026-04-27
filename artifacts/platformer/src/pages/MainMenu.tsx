@@ -36,8 +36,10 @@ export default function MainMenu({ onSelectLevel, completedLevels, coinsByLevel 
               className="relative rounded-2xl p-5 text-left transition-all duration-200 hover:scale-105 active:scale-95 focus:outline-none"
               style={{
                 background: `linear-gradient(135deg, ${theme.cardColor} 0%, rgba(0,0,0,0.5) 100%)`,
-                border: `2px solid ${theme.cardAccent}33`,
-                boxShadow: done ? `0 0 24px ${theme.cardAccent}44` : "0 4px 24px rgba(0,0,0,0.4)",
+                border: `2px solid ${done ? theme.cardAccent + "88" : theme.cardAccent + "33"}`,
+                boxShadow: done
+                  ? `0 0 28px ${theme.cardAccent}55, 0 4px 24px rgba(0,0,0,0.4)`
+                  : "0 4px 24px rgba(0,0,0,0.4)",
               }}
             >
               <div className="flex items-start justify-between mb-3">
@@ -48,7 +50,13 @@ export default function MainMenu({ onSelectLevel, completedLevels, coinsByLevel 
                   {level.id}
                 </span>
                 {done && (
-                  <span className="text-xl" title="Completed">✅</span>
+                  <div className="flex flex-col items-end gap-0.5">
+                    <span className="text-2xl leading-none" title="Level Complete" style={{
+                      filter: `drop-shadow(0 0 8px #fbbf24)`,
+                    }}>
+                      ⭐
+                    </span>
+                  </div>
                 )}
               </div>
 
@@ -62,7 +70,6 @@ export default function MainMenu({ onSelectLevel, completedLevels, coinsByLevel 
                 >
                   {DIFFICULTY_LABELS[level.difficulty]}
                 </span>
-
                 {coinInfo && (
                   <span className="text-xs text-amber-400 font-mono">
                     🪙 {coinInfo.collected}/{coinInfo.total}
@@ -70,13 +77,15 @@ export default function MainMenu({ onSelectLevel, completedLevels, coinsByLevel 
                 )}
               </div>
 
-              <div className="mt-3 h-1 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.1)" }}>
+              <div className="mt-3 h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
                 {coinInfo && coinInfo.total > 0 && (
                   <div
-                    className="h-full rounded-full transition-all duration-500"
+                    className="h-full rounded-full transition-all duration-700"
                     style={{
                       width: `${(coinInfo.collected / coinInfo.total) * 100}%`,
-                      background: theme.cardAccent,
+                      background: done
+                        ? `linear-gradient(90deg, ${theme.cardAccent}, #fbbf24)`
+                        : theme.cardAccent,
                     }}
                   />
                 )}

@@ -12,9 +12,14 @@ export const PLAYER_WIDTH = 36;
 export const PLAYER_HEIGHT = 48;
 export const COIN_COLLECT_DIST = 22;
 
+export const COMPLETION_DURATION = 2.6;
+
+export function goalX(worldWidth: number) {
+  return worldWidth - 100;
+}
+
 export function createLevelState(levelId: number, canvasWidth: number, canvasHeight: number): GameState {
   const def = LEVELS.find((l) => l.id === levelId) ?? LEVELS[0];
-
   const platforms = def.buildPlatforms(canvasHeight);
   const rawCoins  = def.buildCoins(canvasHeight);
   const coins: Coin[] = rawCoins.map((c) => ({ ...c, collected: false }));
@@ -25,40 +30,36 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
     width: PLAYER_WIDTH,
     height: PLAYER_HEIGHT,
     velX: 0, velY: 0,
-    onGround: false,
-    facingRight: true,
-    jumpCount: 0,
+    onGround: false, facingRight: true, jumpCount: 0,
   };
 
   return {
-    levelId,
-    player,
-    platforms,
-    coins,
-    collectedCoins: 0,
-    totalCoins: coins.length,
-    cameraX: 0,
-    worldWidth: def.worldWidth,
-    worldHeight: canvasHeight,
-    canvasWidth,
-    canvasHeight,
-    completed: false,
+    levelId, player, platforms, coins,
+    collectedCoins: 0, totalCoins: coins.length,
+    cameraX: 0, worldWidth: def.worldWidth,
+    worldHeight: canvasHeight, canvasWidth, canvasHeight,
+    completed: false, completionTimer: 0,
   };
 }
 
 function rectsOverlap(a: Rect, b: Rect): boolean {
-  return (
-    a.x < b.x + b.width  &&
-    a.x + a.width  > b.x &&
-    a.y < b.y + b.height &&
-    a.y + a.height > b.y
-  );
+  return a.x < b.x + b.width && a.x + a.width > b.x &&
+         a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
 export function updateGame(state: GameState, keys: Set<string>, dt: number): GameState {
-  const p = { ...state.player };
-  const platforms = state.platforms;
+  if (state.completed) {
+    const completionTimer = state.completionTimer + dt;
+    const p = { ...state.player };
+    if (state.completionTimer < 0.9) {
+      p.velX = 0;
+      p.velY = -60;
+      p.y += p.velY * dt;
+    }
+    return { ...state, player: p, completionTimer };
+  }
 
+  const p = { ...state.player };
   const left  = keys.has("ArrowLeft")  || keys.has("a") || keys.has("A");
   const right = keys.has("ArrowRight") || keys.has("d") || keys.has("D");
 
@@ -72,19 +73,15 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
   p.y   += p.velY * dt;
   p.onGround = false;
 
-  for (const plat of platforms) {
+  for (const plat of state.platforms) {
     if (!rectsOverlap(p, plat)) continue;
-    const overlapLeft   = p.x + p.width  - plat.x;
-    const overlapRight  = plat.x + plat.width  - p.x;
-    const overlapTop    = p.y + p.height - plat.y;
-    const overlapBottom = plat.y + plat.height  - p.y;
-    const min = Math.min(overlapLeft, overlapRight, overlapTop, overlapBottom);
-    if (min === overlapTop && p.velY >= 0) {
-      p.y = plat.y - p.height; p.velY = 0; p.onGround = true; p.jumpCount = 0;
-    } else if (min === overlapBottom && p.velY < 0) {
-      p.y = plat.y + plat.height; p.velY = 0;
-    } else if (min === overlapLeft)  { p.x = plat.x - p.width; }
-    else if  (min === overlapRight) { p.x = plat.x + plat.width; }
+    const oL = p.x + p.width  - plat.x,    oR = plat.x + plat.width  - p.x;
+    const oT = p.y + p.height - plat.y,    oB = plat.y + plat.height  - p.y;
+    const m = Math.min(oL, oR, oT, oB);
+    if      (m === oT && p.velY >= 0) { p.y = plat.y - p.height; p.velY = 0; p.onGround = true; p.jumpCount = 0; }
+    else if (m === oB && p.velY  < 0) { p.y = plat.y + plat.height;  p.velY = 0; }
+    else if (m === oL)                { p.x = plat.x - p.width; }
+    else if (m === oR)                { p.x = plat.x + plat.width; }
   }
 
   if (p.y > state.worldHeight + 100) {
@@ -92,10 +89,8 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
     p.x = 60; p.velX = 0; p.velY = 0; p.jumpCount = 0; p.onGround = false;
   }
 
-  const pcx = p.x + p.width  / 2;
-  const pcy = p.y + p.height / 2;
-
   let collectedCoins = state.collectedCoins;
+  const pcx = p.x + p.width / 2, pcy = p.y + p.height / 2;
   const coins = state.coins.map((coin) => {
     if (coin.collected) return coin;
     const dx = pcx - coin.x, dy = pcy - coin.y;
@@ -109,13 +104,15 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
   const targetCamX = p.x - state.canvasWidth / 2 + p.width / 2;
   const newCameraX = Math.max(0, Math.min(targetCamX, state.worldWidth - state.canvasWidth));
 
-  const def = LEVELS.find((l) => l.id === state.levelId)!;
-  const completed = p.x + p.width >= def.worldWidth - 60;
+  const gx = goalX(state.worldWidth);
+  const completed = p.x + p.width / 2 >= gx && p.x + p.width / 2 <= gx + 60;
 
-  return { ...state, player: p, coins, collectedCoins, cameraX: newCameraX, completed };
+  return { ...state, player: p, coins, collectedCoins, cameraX: newCameraX,
+           completed, completionTimer: completed && !state.completed ? 0 : state.completionTimer };
 }
 
 export function handleJump(state: GameState): GameState {
+  if (state.completed) return state;
   const p = { ...state.player };
   if (p.jumpCount < MAX_JUMP_COUNT || p.onGround) {
     p.velY = JUMP_FORCE; p.onGround = false; p.jumpCount++;

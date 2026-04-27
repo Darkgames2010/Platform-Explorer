@@ -39,4 +39,5 @@ export interface GameState {
   canvasWidth: number;
   canvasHeight: number;
   completed: boolean;
+  completionTimer: number;
 }

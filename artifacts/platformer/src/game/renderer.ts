@@ -1,5 +1,5 @@
 import type { GameState } from "./types";
-import { PLAYER_WIDTH, PLAYER_HEIGHT } from "./engine";
+import { PLAYER_WIDTH, PLAYER_HEIGHT, goalX, COMPLETION_DURATION } from "./engine";
 import { THEMES, LevelTheme } from "./levels";
 
 const PLAYER_BODY_COLOR = "#f97316";
@@ -8,6 +8,9 @@ const PLAYER_PUPIL_COLOR = "#1e293b";
 
 let stars: Array<{ x: number; y: number; r: number; twinkle: number }> = [];
 
+type Particle = { x: number; y: number; vx: number; vy: number; r: number; color: string; life: number };
+let particles: Particle[] = [];
+
 export function initStars(canvasWidth: number, canvasHeight: number, count = 120) {
   stars = Array.from({ length: count }, () => ({
     x: Math.random() * 5000,
@@ -15,15 +18,36 @@ export function initStars(canvasWidth: number, canvasHeight: number, count = 120
     r: Math.random() * 1.5 + 0.3,
     twinkle: Math.random() * Math.PI * 2,
   }));
+  particles = [];
+}
+
+function spawnParticles(x: number, y: number, theme: LevelTheme) {
+  const colors = [theme.platColor, theme.groundAccent, "#fff", "#fbbf24", "#f97316"];
+  for (let i = 0; i < 40; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 80 + Math.random() * 200;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 120,
+      r: 3 + Math.random() * 5,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      life: 1,
+    });
+  }
 }
 
 export function renderGame(
   ctx: CanvasRenderingContext2D,
   state: GameState,
-  time: number
+  time: number,
+  dt: number
 ) {
-  const { canvasWidth, canvasHeight, cameraX, player, platforms, coins, collectedCoins, totalCoins, levelId } = state;
+  const { canvasWidth, canvasHeight, cameraX, player, platforms, coins,
+          collectedCoins, totalCoins, levelId, completed, completionTimer } = state;
   const theme: LevelTheme = THEMES[levelId] ?? THEMES[1];
+  const gx = goalX(state.worldWidth);
+  const gy = canvasHeight - 60;
 
   const grad = ctx.createLinearGradient(0, 0, 0, canvasHeight);
   grad.addColorStop(0, theme.skyTop);
@@ -47,7 +71,6 @@ export function renderGame(
   for (const plat of platforms) {
     const isGround = plat.height === 60;
     ctx.fillStyle = isGround ? theme.groundColor : (plat.color ?? theme.platColor);
-
     if (isGround) {
       ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
       ctx.fillStyle = theme.groundAccent;
@@ -71,33 +94,52 @@ export function renderGame(
     }
   }
 
+  drawGoalPortal(ctx, gx, gy, time, theme, completed, completionTimer);
+
   for (const coin of coins) {
     if (coin.collected) continue;
     const sy = coin.y + Math.sin(time * 2.5 + coin.id * 0.7) * 4;
     const r = coin.radius;
-    const coinGrad = ctx.createRadialGradient(coin.x - r * 0.3, sy - r * 0.3, r * 0.1, coin.x, sy, r);
-    coinGrad.addColorStop(0, "#ffe066");
-    coinGrad.addColorStop(0.6, "#f59e0b");
-    coinGrad.addColorStop(1, "#b45309");
-    ctx.beginPath();
-    ctx.arc(coin.x, sy, r, 0, Math.PI * 2);
-    ctx.fillStyle = coinGrad;
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(coin.x, sy, r, 0, Math.PI * 2);
-    ctx.strokeStyle = "#fbbf24";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    const cg = ctx.createRadialGradient(coin.x - r * 0.3, sy - r * 0.3, r * 0.1, coin.x, sy, r);
+    cg.addColorStop(0, "#ffe066"); cg.addColorStop(0.6, "#f59e0b"); cg.addColorStop(1, "#b45309");
+    ctx.beginPath(); ctx.arc(coin.x, sy, r, 0, Math.PI * 2);
+    ctx.fillStyle = cg; ctx.fill();
+    ctx.beginPath(); ctx.arc(coin.x, sy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.font = `bold ${Math.round(r * 1.3)}px sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#92400e";
-    ctx.fillText("$", coin.x, sy + 0.5);
-    ctx.textBaseline = "alphabetic";
-    ctx.textAlign = "left";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#92400e"; ctx.fillText("$", coin.x, sy + 0.5);
+    ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
   }
 
-  drawPlayer(ctx, player, time);
+  if (!completed) {
+    drawPlayer(ctx, player, time, 1, 1);
+  } else {
+    const t = Math.min(completionTimer / 0.9, 1);
+    const scale = 1 - t * 0.95;
+    const alpha = 1 - t;
+    if (alpha > 0.01) drawPlayer(ctx, player, time, scale, alpha);
+
+    if (completionTimer < 0.1 && particles.length === 0) {
+      spawnParticles(gx + 20, gy - 50, theme);
+    }
+  }
+
+  for (const p of particles) {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 300 * dt;
+    p.life -= dt * 0.7;
+    if (p.life <= 0) continue;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = p.life;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  particles = particles.filter((p) => p.life > 0);
+
   ctx.restore();
 
   ctx.fillStyle = "rgba(0,0,0,0.55)";
@@ -106,40 +148,131 @@ export function renderGame(
   ctx.fillStyle = theme.groundAccent;
   ctx.fillText("← → / A D  Move", 16, 28);
   ctx.fillText("↑ / W / Space  Jump", 185, 28);
-
   const coinText = `🪙 ${collectedCoins} / ${totalCoins}`;
   ctx.font = "bold 16px monospace";
-  const tw = ctx.measureText(coinText).width;
   ctx.fillStyle = "#fbbf24";
-  ctx.fillText(coinText, canvasWidth - tw - 16, 29);
+  ctx.fillText(coinText, canvasWidth - ctx.measureText(coinText).width - 16, 29);
 
-  if (state.completed) {
-    ctx.fillStyle = "rgba(0,0,0,0.65)";
-    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-    ctx.font = "bold 40px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#fbbf24";
-    ctx.fillText("🎉 Level Complete!", canvasWidth / 2, canvasHeight / 2 - 20);
-    ctx.font = "18px sans-serif";
-    ctx.fillStyle = "#fff";
-    ctx.fillText(`Coins: ${collectedCoins} / ${totalCoins}`, canvasWidth / 2, canvasHeight / 2 + 28);
-    ctx.font = "14px sans-serif";
-    ctx.fillStyle = "#94a3b8";
-    ctx.fillText("Press Esc or click Back to return to menu", canvasWidth / 2, canvasHeight / 2 + 62);
-    ctx.textAlign = "left";
+  if (completed) {
+    const overlayT = Math.max(0, Math.min((completionTimer - 0.7) / 0.5, 1));
+    if (overlayT > 0) {
+      ctx.fillStyle = `rgba(0,0,0,${0.6 * overlayT})`;
+      ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+      ctx.save();
+      ctx.textAlign = "center";
+      const scale2 = 0.6 + overlayT * 0.4;
+      ctx.translate(canvasWidth / 2, canvasHeight / 2 - 30);
+      ctx.scale(scale2, scale2);
+      ctx.translate(-canvasWidth / 2, -(canvasHeight / 2 - 30));
+
+      ctx.font = "bold 52px sans-serif";
+      ctx.fillStyle = "#fbbf24";
+      ctx.shadowColor = "#f59e0b";
+      ctx.shadowBlur = 24;
+      ctx.fillText("⭐ Level Complete! ⭐", canvasWidth / 2, canvasHeight / 2 - 30);
+      ctx.shadowBlur = 0;
+
+      ctx.font = "bold 22px sans-serif";
+      ctx.fillStyle = "#fff";
+      ctx.fillText(`Coins collected: ${collectedCoins} / ${totalCoins}`, canvasWidth / 2, canvasHeight / 2 + 26);
+
+      ctx.font = "14px sans-serif";
+      ctx.fillStyle = "#94a3b8";
+      const flashT = Math.max(0, (completionTimer - 2.0) / 0.4);
+      ctx.globalAlpha = flashT;
+      ctx.fillText("Returning to menu…", canvasWidth / 2, canvasHeight / 2 + 62);
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    const flashAlpha = Math.max(0, 1 - Math.abs(completionTimer - 0.55) / 0.3);
+    if (flashAlpha > 0) {
+      ctx.fillStyle = `rgba(255,255,255,${flashAlpha * 0.85})`;
+      ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+    }
   }
 }
 
-function drawPlayer(ctx: CanvasRenderingContext2D, player: typeof DUMMY_PLAYER, time: number) {
+function drawGoalPortal(
+  ctx: CanvasRenderingContext2D,
+  x: number, y: number,
+  time: number,
+  theme: LevelTheme,
+  completed: boolean,
+  completionTimer: number
+) {
+  const portalH = 70;
+  const portalW = 44;
+  const py = y - portalH;
+  const cx = x + portalW / 2;
+  const cy = py + portalH / 2;
+
+  const pulse = completed
+    ? Math.max(0, 1 - completionTimer / 0.5)
+    : 0.5 + 0.5 * Math.sin(time * 3);
+
+  const outerR = 26 + pulse * 10;
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, outerR * 2);
+  glow.addColorStop(0, `${theme.platColor}aa`);
+  glow.addColorStop(0.5, `${theme.platColor}44`);
+  glow.addColorStop(1, `${theme.platColor}00`);
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, outerR * 2, outerR * 2.4, 0, 0, Math.PI * 2);
+  ctx.fillStyle = glow;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, outerR * 0.55, outerR * 0.7, 0, 0, Math.PI * 2);
+  ctx.fillStyle = completed
+    ? `rgba(255,255,255,${Math.max(0, 1 - completionTimer * 2)})`
+    : `${theme.platColor}cc`;
+  ctx.fill();
+
+  for (let i = 0; i < 3; i++) {
+    const a = time * 2 + (i * Math.PI * 2) / 3;
+    const orbitR = outerR * 0.9;
+    const ox = cx + Math.cos(a) * orbitR;
+    const oy = cy + Math.sin(a) * (orbitR * 0.4);
+    ctx.beginPath();
+    ctx.arc(ox, oy, 4 + pulse * 2, 0, Math.PI * 2);
+    ctx.fillStyle = theme.groundAccent;
+    ctx.fill();
+  }
+
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, outerR * 0.55, outerR * 0.7, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = theme.platColor;
+  ctx.lineWidth = 3 + pulse * 2;
+  ctx.stroke();
+
+  ctx.font = "bold 11px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = theme.groundAccent;
+  ctx.fillText("GOAL", cx, y + 16);
+  ctx.textAlign = "left";
+}
+
+function drawPlayer(
+  ctx: CanvasRenderingContext2D,
+  player: typeof DUMMY_PLAYER,
+  time: number,
+  scale: number,
+  alpha: number
+) {
   const { x, y, width, height, facingRight, velY } = player;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+
   const squishY = velY < -80 ? 0.85 : 1.0;
   const squishX = velY < -80 ? 1.15 : 1.0;
-  ctx.save();
-  ctx.translate(x + width / 2, y + height);
-  ctx.scale(squishX, squishY);
-  ctx.translate(-(x + width / 2), -(y + height));
-  ctx.fillStyle = PLAYER_BODY_COLOR;
+  const cx2 = x + width / 2, cy2 = y + height / 2;
+  ctx.translate(cx2, cy2);
+  ctx.scale(squishX * scale, squishY * scale);
+  ctx.translate(-cx2, -cy2);
+
   const bx = x, by = y, bw = width, bh = height;
+  ctx.fillStyle = PLAYER_BODY_COLOR;
   ctx.beginPath();
   ctx.moveTo(bx + 8, by);
   ctx.lineTo(bx + bw - 8, by);
@@ -152,19 +285,16 @@ function drawPlayer(ctx: CanvasRenderingContext2D, player: typeof DUMMY_PLAYER, 
   ctx.quadraticCurveTo(bx, by, bx + 8, by);
   ctx.closePath();
   ctx.fill();
+
   ctx.fillStyle = "rgba(0,0,0,0.15)";
   ctx.fillRect(bx + 4, by + bh / 2, bw - 8, bh / 2 - 4);
+
   const eyeOffsetX = facingRight ? bw * 0.62 : bw * 0.38 - 8;
   const eyeX = bx + eyeOffsetX, eyeY = by + bh * 0.28, eyeR = 6;
-  ctx.beginPath();
-  ctx.arc(eyeX, eyeY, eyeR, 0, Math.PI * 2);
-  ctx.fillStyle = PLAYER_EYE_COLOR;
-  ctx.fill();
-  const pupilOffsetX = facingRight ? 2 : -2;
-  ctx.beginPath();
-  ctx.arc(eyeX + pupilOffsetX, eyeY + 1, eyeR * 0.5, 0, Math.PI * 2);
-  ctx.fillStyle = PLAYER_PUPIL_COLOR;
-  ctx.fill();
+  ctx.beginPath(); ctx.arc(eyeX, eyeY, eyeR, 0, Math.PI * 2);
+  ctx.fillStyle = PLAYER_EYE_COLOR; ctx.fill();
+  ctx.beginPath(); ctx.arc(eyeX + (facingRight ? 2 : -2), eyeY + 1, eyeR * 0.5, 0, Math.PI * 2);
+  ctx.fillStyle = PLAYER_PUPIL_COLOR; ctx.fill();
   if (Math.sin(time * 0.7) > 0.97) {
     ctx.fillStyle = PLAYER_BODY_COLOR;
     ctx.fillRect(eyeX - eyeR, eyeY - 2, eyeR * 2, 4);

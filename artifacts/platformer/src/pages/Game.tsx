@@ -1,5 +1,5 @@
 import { useEffect, useRef, useCallback, useState } from "react";
-import { createLevelState, GameState } from "@/game/engine";
+import { createLevelState, GameState, COMPLETION_DURATION } from "@/game/engine";
 import { renderGame, initStars } from "@/game/renderer";
 import { useGameLoop } from "@/game/useGameLoop";
 import { LEVELS } from "@/game/levels";
@@ -20,6 +20,7 @@ export default function Game({ levelId, onBack, onComplete }: Props) {
   const [gameState, setGameStateRaw] = useState<GameState | null>(null);
   const completedCalledRef = useRef(false);
   const canvasWidthRef = useRef(800);
+  const lastRenderTimeRef = useRef<number>(performance.now());
 
   const level = LEVELS.find((l) => l.id === levelId)!;
 
@@ -36,20 +37,17 @@ export default function Game({ levelId, onBack, onComplete }: Props) {
     completedCalledRef.current = false;
     const canvas = canvasRef.current;
     if (!canvas) return;
-
     const updateSize = () => {
       const w = Math.min(canvas.parentElement?.clientWidth ?? 800, 900);
       canvas.width = w;
       canvas.height = CANVAS_HEIGHT;
       canvasWidthRef.current = w;
     };
-
     updateSize();
     const initial = createLevelState(levelId, canvasWidthRef.current, CANVAS_HEIGHT);
     initStars(canvasWidthRef.current, CANVAS_HEIGHT);
     stateRef.current = initial;
     setGameStateRaw(initial);
-
     window.addEventListener("resize", updateSize);
     return () => window.removeEventListener("resize", updateSize);
   }, [levelId]);
@@ -79,18 +77,22 @@ export default function Game({ levelId, onBack, onComplete }: Props) {
 
   useEffect(() => {
     if (!gameState) return;
-    if (gameState.completed && !completedCalledRef.current) {
+    if (gameState.completed && !completedCalledRef.current &&
+        gameState.completionTimer >= COMPLETION_DURATION) {
       completedCalledRef.current = true;
-      setTimeout(() => onComplete(levelId, gameState.collectedCoins, gameState.totalCoins), 1800);
+      onComplete(levelId, gameState.collectedCoins, gameState.totalCoins);
     }
-  }, [gameState?.completed, levelId, onComplete]);
+  }, [gameState?.completionTimer, gameState?.completed, levelId, onComplete]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !gameState) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    renderGame(ctx, gameState, performance.now() / 1000);
+    const now = performance.now();
+    const dt = Math.min((now - lastRenderTimeRef.current) / 1000, 0.05);
+    lastRenderTimeRef.current = now;
+    renderGame(ctx, gameState, now / 1000, dt);
   }, [gameState]);
 
   const handleTouchLeft  = useCallback((down: boolean) => {
@@ -101,8 +103,13 @@ export default function Game({ levelId, onBack, onComplete }: Props) {
   }, []);
   const handleTouchJump  = useCallback(() => { jumpPressedRef.current = true; }, []);
 
+  const accentColor = level?.theme?.cardAccent ?? "#4ade80";
+
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen" style={{ background: "linear-gradient(160deg, #0f0e17 0%, #1a1a2e 100%)" }}>
+    <div
+      className="flex flex-col items-center justify-center min-h-screen"
+      style={{ background: "linear-gradient(160deg, #0f0e17 0%, #1a1a2e 100%)" }}
+    >
       <div className="flex items-center gap-4 mb-3 w-full max-w-[900px] px-2">
         <button
           onClick={onBack}
@@ -120,11 +127,7 @@ export default function Game({ levelId, onBack, onComplete }: Props) {
         <canvas
           ref={canvasRef}
           className="block w-full rounded-xl border-2 shadow-2xl shadow-black/60"
-          style={{
-            imageRendering: "pixelated",
-            touchAction: "none",
-            borderColor: `${LEVELS.find(l => l.id === levelId)?.theme.cardAccent ?? "#4ade80"}44`
-          }}
+          style={{ imageRendering: "pixelated", touchAction: "none", borderColor: `${accentColor}44` }}
           tabIndex={0}
         />
       </div>
@@ -134,7 +137,6 @@ export default function Game({ levelId, onBack, onComplete }: Props) {
         <button className="touch-btn" onPointerDown={handleTouchJump}>▲</button>
         <button className="touch-btn" onPointerDown={() => handleTouchRight(true)} onPointerUp={() => handleTouchRight(false)} onPointerLeave={() => handleTouchRight(false)}>▶</button>
       </div>
-
       <p className="text-[#64748b] text-xs mt-3 select-none">
         Arrow keys / WASD to move · Space or ↑ to jump · Esc to return to menu
       </p>
