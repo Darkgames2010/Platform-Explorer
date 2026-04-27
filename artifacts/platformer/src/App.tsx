@@ -10,10 +10,29 @@ interface LevelProgress {
   completed: boolean;
 }
 
+const SAVE_KEY = "platformer_save_v1";
+
+function loadProgress(): Record<number, LevelProgress> {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as Record<number, LevelProgress>;
+  } catch {
+    return {};
+  }
+}
+
+function saveProgress(progress: Record<number, LevelProgress>) {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
+  } catch {
+  }
+}
+
 export default function App() {
   const [screen, setScreen] = useState<Screen>("menu");
   const [currentLevel, setCurrentLevel] = useState(1);
-  const [progress, setProgress] = useState<Record<number, LevelProgress>>({});
+  const [progress, setProgress] = useState<Record<number, LevelProgress>>(loadProgress);
 
   const handleSelectLevel = useCallback((levelId: number) => {
     setCurrentLevel(levelId);
@@ -25,10 +44,19 @@ export default function App() {
   }, []);
 
   const handleComplete = useCallback((levelId: number, collected: number, total: number) => {
-    setProgress((prev) => ({
-      ...prev,
-      [levelId]: { collected, total, completed: true },
-    }));
+    setProgress((prev) => {
+      const existing = prev[levelId];
+      const updated: Record<number, LevelProgress> = {
+        ...prev,
+        [levelId]: {
+          collected: Math.max(collected, existing?.collected ?? 0),
+          total,
+          completed: true,
+        },
+      };
+      saveProgress(updated);
+      return updated;
+    });
     setScreen("menu");
   }, []);
 
