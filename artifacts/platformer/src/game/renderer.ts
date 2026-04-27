@@ -7,7 +7,6 @@ const PLATFORM_COLOR = "#4ade80";
 const PLAYER_BODY_COLOR = "#f97316";
 const PLAYER_EYE_COLOR = "#fff";
 const PLAYER_PUPIL_COLOR = "#1e293b";
-const STAR_COLOR = "rgba(255,255,255,0.6)";
 
 let stars: Array<{ x: number; y: number; r: number; twinkle: number }> = [];
 
@@ -25,7 +24,7 @@ export function renderGame(
   state: GameState,
   time: number
 ) {
-  const { canvasWidth, canvasHeight, cameraX, player, platforms } = state;
+  const { canvasWidth, canvasHeight, cameraX, player, platforms, coins, collectedCoins, totalCoins } = state;
 
   const grad = ctx.createLinearGradient(0, 0, 0, canvasHeight);
   grad.addColorStop(0, SKY_TOP);
@@ -74,23 +73,62 @@ export function renderGame(
     }
   }
 
+  for (const coin of coins) {
+    if (coin.collected) continue;
+
+    const screenCx = coin.x;
+    const sy = coin.y + Math.sin(time * 2.5 + coin.id * 0.7) * 4;
+    const r = coin.radius;
+
+    const coinGrad = ctx.createRadialGradient(screenCx - r * 0.3, sy - r * 0.3, r * 0.1, screenCx, sy, r);
+    coinGrad.addColorStop(0, "#ffe066");
+    coinGrad.addColorStop(0.6, "#f59e0b");
+    coinGrad.addColorStop(1, "#b45309");
+    ctx.beginPath();
+    ctx.arc(screenCx, sy, r, 0, Math.PI * 2);
+    ctx.fillStyle = coinGrad;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(screenCx, sy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = "#fbbf24";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.font = `bold ${Math.round(r * 1.3)}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#92400e";
+    ctx.fillText("$", screenCx, sy + 0.5);
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "left";
+  }
+
   drawPlayer(ctx, player, time);
 
   ctx.restore();
 
-  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.fillStyle = "rgba(0,0,0,0.50)";
   ctx.fillRect(0, 0, canvasWidth, 48);
+
   ctx.font = "bold 14px monospace";
   ctx.fillStyle = "#a3e635";
   ctx.fillText("← → / A D  Move", 16, 28);
-  ctx.fillText("↑ / W / Space  Jump", 180, 28);
+  ctx.fillText("↑ / W / Space  Jump", 185, 28);
+
+  const coinText = `🪙 ${collectedCoins} / ${totalCoins}`;
+  ctx.font = "bold 16px monospace";
+  const tw = ctx.measureText(coinText).width;
+  const coinX = canvasWidth - tw - 16;
+  ctx.fillStyle = "#fbbf24";
+  ctx.fillText(coinText, coinX, 29);
 }
 
 function drawPlayer(ctx: CanvasRenderingContext2D, player: typeof DUMMY_PLAYER, time: number) {
-  const { x, y, width, height, facingRight, velY, onGround } = player;
+  const { x, y, width, height, facingRight, velY } = player;
 
-  const squishY = onGround ? 1 : (velY < 0 ? 0.85 : 1.0);
-  const squishX = onGround ? 1 : (velY < 0 ? 1.15 : 1.0);
+  const squishY = velY < -80 ? 0.85 : 1.0;
+  const squishX = velY < -80 ? 1.15 : 1.0;
 
   ctx.save();
   ctx.translate(x + width / 2, y + height);
