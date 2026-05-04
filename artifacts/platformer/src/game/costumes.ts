@@ -107,6 +107,7 @@ export function drawPlayerSkin(
     case "pirate":  drawPirate(ctx, x, y, bw, bh, facingRight, isDashing, stride); break;
     case "robot":   drawRobot(ctx, x, y, bw, bh, facingRight, isDashing, time, stride); break;
     case "void":    drawVoid(ctx, x, y, bw, bh, facingRight, isDashing, time, stride, velX); break;
+    case "crown":   drawCrown(ctx, x, y, bw, bh, facingRight, isDashing, time, stride, velX); break;
     default:        drawClassic(ctx, x, y, bw, bh, facingRight, isDashing, time, skin, stride); break;
   }
 }
@@ -893,4 +894,214 @@ function drawVoid(
     ctx.stroke();
     ctx.restore();
   }
+}
+
+// ── Champion / Crown ──────────────────────────────────────────────────────────
+function drawCrown(
+  ctx: CanvasRenderingContext2D, x: number, y: number, bw: number, bh: number,
+  facingRight: boolean, isDashing: boolean, time: number, stride: number, velX: number
+) {
+  const bodyH = bh * BODY_F;
+  const cx = x + bw / 2;
+  const pulse = Math.sin(time * 2.2) * 0.5 + 0.5;
+  const fastPulse = Math.sin(time * 5.5) * 0.5 + 0.5;
+
+  // Golden outer aura
+  ctx.save();
+  const aura = ctx.createRadialGradient(cx, y + bodyH * 0.5, 2, cx, y + bodyH * 0.5, bw * 1.1);
+  aura.addColorStop(0,   `rgba(250,204,21,${0.22 + pulse * 0.1})`);
+  aura.addColorStop(0.5, `rgba(234,179,8,${0.1 + pulse * 0.05})`);
+  aura.addColorStop(1,   "rgba(0,0,0,0)");
+  ctx.fillStyle = aura;
+  ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 20 + pulse * 12;
+  ctx.beginPath();
+  ctx.ellipse(cx, y + bodyH * 0.5, bw * 0.95, bodyH * 0.7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Legs — rich amber/gold
+  drawLegs(ctx, x, y, bw, bh, "#b45309", stride, LEG_F, "#92400e");
+  // Gold trim on legs
+  ctx.save();
+  ctx.globalAlpha = 0.45 + pulse * 0.2;
+  drawLegs(ctx, x, y, bw, bh, "#fbbf24", stride, LEG_F);
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  // Arms — amber
+  drawArms(ctx, x, y, bw, bh, "#b45309", stride, BODY_F);
+
+  // Body — golden gradient
+  rrPath(ctx, x, y, bw, bodyH, 8);
+  const bG = ctx.createLinearGradient(x, y, x + bw, y + bodyH);
+  bG.addColorStop(0,   "#fde68a");
+  bG.addColorStop(0.35, "#facc15");
+  bG.addColorStop(0.75, "#d97706");
+  bG.addColorStop(1,   "#b45309");
+  ctx.save();
+  ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 12 + pulse * 10;
+  ctx.fillStyle = bG; ctx.fill();
+  ctx.restore();
+
+  // Sheen highlight on upper body
+  ctx.save();
+  rrPath(ctx, x, y, bw, bodyH, 8); ctx.clip();
+  const sheen = ctx.createLinearGradient(x, y, x + bw * 0.6, y + bodyH * 0.4);
+  sheen.addColorStop(0, "rgba(255,255,255,0.28)");
+  sheen.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = sheen;
+  ctx.fillRect(x, y, bw, bodyH * 0.55);
+  ctx.restore();
+
+  // Star/sparkle accent on chest
+  const starX = cx; const starY = y + bodyH * 0.62;
+  const starR = 4.5 + pulse * 1.5;
+  ctx.save();
+  ctx.shadowColor = "#fef08a"; ctx.shadowBlur = 14 + pulse * 8;
+  ctx.fillStyle = "#fef08a";
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + time * 1.2;
+    const r = i % 2 === 0 ? starR : starR * 0.42;
+    ctx.lineTo(starX + Math.cos(a) * r, starY + Math.sin(a) * r);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+
+  // Glowing amber eyes
+  const eyeX = x + (facingRight ? bw * 0.63 : bw * 0.37 - 8);
+  const eyeY = y + bodyH * 0.28;
+  ctx.save();
+  ctx.shadowColor = "#fef08a"; ctx.shadowBlur = 14 + fastPulse * 8;
+  ctx.beginPath(); ctx.arc(eyeX, eyeY, 6, 0, Math.PI * 2);
+  ctx.fillStyle = "#fef08a"; ctx.fill();
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(eyeX + (facingRight ? 1.5 : -1.5), eyeY + 1, 2.6, 0, Math.PI * 2);
+  ctx.fillStyle = "#78350f"; ctx.fill();
+  ctx.beginPath(); ctx.arc(eyeX - 1.8, eyeY - 1.8, 1.4, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.fill();
+
+  // Floating gold sparkle particles
+  for (let i = 0; i < 7; i++) {
+    const angle = time * 1.8 + (i / 7) * Math.PI * 2;
+    const r = bw * (0.7 + Math.sin(time * 1.3 + i) * 0.09);
+    const px = cx + Math.cos(angle) * r;
+    const py = (y + bodyH * 0.42) + Math.sin(angle) * (bodyH * 0.36);
+    const ps = 1.5 + (i % 3) * 0.8;
+    const alpha = 0.4 + 0.5 * Math.sin(time * 2.8 + i);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 8;
+    ctx.fillStyle = i % 3 === 0 ? "#fef08a" : i % 3 === 1 ? "#fbbf24" : "#f59e0b";
+    ctx.beginPath(); ctx.arc(px, py, ps, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // Motion gold streaks when running
+  if (Math.abs(velX) > 30) {
+    const dir = velX > 0 ? -1 : 1;
+    ctx.save();
+    for (let i = 0; i < 4; i++) {
+      ctx.globalAlpha = 0.07 + 0.07 * i;
+      const len = 14 + i * 13;
+      const streak = ctx.createLinearGradient(cx, 0, cx + dir * len, 0);
+      streak.addColorStop(0, "rgba(251,191,36,0.8)");
+      streak.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = streak;
+      ctx.fillRect(cx, y + bodyH * (0.2 + i * 0.15), dir * len, 4 - i * 0.5);
+    }
+    ctx.restore();
+  }
+
+  // Dash burst — golden ring
+  if (isDashing) {
+    ctx.save();
+    ctx.globalAlpha = 0.6 + fastPulse * 0.25;
+    ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 24;
+    ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, y + bodyH * 0.5, bw * 0.74 + fastPulse * 8, bodyH * 0.54 + fastPulse * 5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ── Crown on top ─────────────────────────────────────────────────────────────
+  const crownY = y - 18;          // sits above the body
+  const crownW = bw - 4;
+  const crownX = x + 2;
+  const crownH = 16;
+  const bob = Math.sin(time * 2.5) * 1.5; // gentle float
+
+  ctx.save();
+  ctx.translate(0, bob);
+  ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 18 + pulse * 10;
+
+  // Crown band (base)
+  const bandG = ctx.createLinearGradient(crownX, crownY + crownH - 5, crownX, crownY + crownH + 1);
+  bandG.addColorStop(0, "#fbbf24");
+  bandG.addColorStop(1, "#b45309");
+  ctx.fillStyle = bandG;
+  rrPath(ctx, crownX, crownY + crownH - 5, crownW, 8, 2);
+  ctx.fill();
+
+  // Crown main shape (three peaks via path)
+  const peakTip = crownY - 2;
+  const midPeakX = crownX + crownW / 2;
+  const leftPeakX = crownX + crownW * 0.12;
+  const rightPeakX = crownX + crownW * 0.88;
+  const valleyY = crownY + crownH * 0.55;
+
+  ctx.beginPath();
+  ctx.moveTo(crownX, crownY + crownH + 2);
+  ctx.lineTo(crownX, valleyY);
+  ctx.lineTo(leftPeakX, peakTip + 4);           // left peak
+  ctx.lineTo(crownX + crownW * 0.33, valleyY);
+  ctx.lineTo(midPeakX, peakTip);                 // center peak (tallest)
+  ctx.lineTo(crownX + crownW * 0.67, valleyY);
+  ctx.lineTo(rightPeakX, peakTip + 4);           // right peak
+  ctx.lineTo(crownX + crownW, valleyY);
+  ctx.lineTo(crownX + crownW, crownY + crownH + 2);
+  ctx.closePath();
+
+  const crownG = ctx.createLinearGradient(crownX, peakTip, crownX, crownY + crownH + 2);
+  crownG.addColorStop(0,   "#fef08a");
+  crownG.addColorStop(0.4, "#facc15");
+  crownG.addColorStop(1,   "#d97706");
+  ctx.fillStyle = crownG; ctx.fill();
+
+  // Crown outline
+  ctx.strokeStyle = "#b45309"; ctx.lineWidth = 1.2; ctx.stroke();
+
+  // Inner sheen on crown
+  ctx.save();
+  ctx.globalAlpha = 0.3;
+  ctx.fillStyle = "rgba(255,255,255,0.5)";
+  ctx.fillRect(crownX + 3, valleyY + 1, crownW - 6, 4);
+  ctx.restore();
+
+  // Gems on peak tips: center=red, sides=blue
+  const gems: [number, number, string, string][] = [
+    [midPeakX,   peakTip + 1,   "#ef4444", "#7f1d1d"],
+    [leftPeakX,  peakTip + 5,   "#3b82f6", "#1e3a8a"],
+    [rightPeakX, peakTip + 5,   "#3b82f6", "#1e3a8a"],
+  ];
+  for (const [gx, gy, fill, dark] of gems) {
+    ctx.save();
+    ctx.shadowColor = fill; ctx.shadowBlur = 8 + fastPulse * 5;
+    ctx.beginPath(); ctx.arc(gx, gy, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(gx - 0.8, gy - 0.8, 1.2, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.7)"; ctx.fill();
+    ctx.beginPath(); ctx.arc(gx + 0.6, gy + 0.6, 0.8, 0, Math.PI * 2);
+    ctx.fillStyle = dark; ctx.fill();
+  }
+
+  // Small dots on crown band
+  ctx.fillStyle = "#92400e";
+  for (let i = 0; i < 5; i++) {
+    const dx = crownX + crownW * (0.15 + i * 0.175);
+    ctx.beginPath(); ctx.arc(dx, crownY + crownH - 1, 1.5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  ctx.restore();
 }
