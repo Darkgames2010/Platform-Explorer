@@ -449,8 +449,6 @@ export const LEVELS: LevelDef[] = [
     ],
     buildEnemies: (ch) => [
       // Ground enemies — kept away from all coins and checkpoints
-      // enemy 0: far end of starting pad, coins are at x=50/90 so patrol 140–235 is clear
-      enemy(0,  185, 140, 235, 110, ch - 92),
       // enemy 5: rightmost part of ending pad, PAST checkpoint (x=4350) and coins (x≤4380)
       enemy(5, 4430, 4400, 4470, 140, ch - 92),
 
