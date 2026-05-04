@@ -508,12 +508,12 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
       if (crackProgress >= 1) {
         glitchPhase = 3;
         glitchTimer = 1.6; // void fall duration before dimension loads
-        platforms = platforms.filter((pl) => pl.y < state.canvasHeight - 55);
+        platforms = []; // entire floor disappears
       }
     }
     // Phase 3: player falls through void — then load the real hidden level
     if (glitchPhase === 3) {
-      platforms = platforms.filter((pl) => pl.y < state.canvasHeight - 55);
+      platforms = [];
       if (glitchTimer <= 0) {
         // Transition: spawn player into the dimension level
         const dim = buildDimensionData(state.canvasHeight);

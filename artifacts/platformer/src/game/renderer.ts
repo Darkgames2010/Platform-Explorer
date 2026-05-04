@@ -477,6 +477,11 @@ export function renderGame(
     drawScreenGlitch(ctx, 0.4, canvasWidth, canvasHeight);
   }
 
+  // Error message overlay — phases 1, 2, 3
+  if (levelId === 6 && glitchPhase >= 1 && glitchPhase <= 3) {
+    drawErrorOverlay(ctx, glitchPhase, glitchTimer ?? 0, crackProgress, canvasWidth, canvasHeight, time);
+  }
+
   // Dash flash — brief white streak on activation
   if (player.isDashing && player.dashTimer > DASH_DURATION * 0.75) {
     const flashAlpha = (player.dashTimer / DASH_DURATION - 0.75) / 0.25;
@@ -814,6 +819,93 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number, _theme
   ctx.beginPath();
   ctx.ellipse(cx, cy + wobble, width * 0.5, height * 0.48, 0, 0, Math.PI * 2);
   ctx.strokeStyle = "#7f1d1d"; ctx.lineWidth = 1.5; ctx.stroke();
+}
+
+function drawErrorOverlay(
+  ctx: CanvasRenderingContext2D,
+  glitchPhase: number,
+  glitchTimer: number,
+  crackProgress: number,
+  w: number,
+  h: number,
+  time: number
+) {
+  // Phase 1: flicker in as glitch timer runs down
+  // Phase 2+: fully visible, flickers with crack
+  let alpha = 0;
+  if (glitchPhase === 1) {
+    alpha = Math.pow(1 - glitchTimer / 1.4, 1.2) * 0.92;
+  } else if (glitchPhase === 2 || glitchPhase === 3) {
+    alpha = 0.88 + 0.07 * Math.sin(time * 18);
+  }
+  if (alpha <= 0.02) return;
+
+  const bw = Math.min(500, w * 0.85);
+  const bh = 210;
+  const bx = (w - bw) / 2;
+  const by = (h - bh) / 2 - 20;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+
+  // Terminal background
+  ctx.fillStyle = "#000000";
+  ctx.fillRect(bx, by, bw, bh);
+  ctx.strokeStyle = "#ff0033";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(bx, by, bw, bh);
+
+  // Scanline overlay
+  ctx.globalAlpha = alpha * 0.06;
+  for (let y = by; y < by + bh; y += 3) {
+    ctx.fillStyle = "#ff0033";
+    ctx.fillRect(bx, y, bw, 1);
+  }
+  ctx.globalAlpha = alpha;
+
+  // Title bar
+  ctx.fillStyle = "#ff0033";
+  ctx.fillRect(bx, by, bw, 28);
+  ctx.fillStyle = "#000000";
+  ctx.font = "bold 13px monospace";
+  ctx.textAlign = "left";
+  ctx.fillText("  SYSTEM ERROR  —  PORTAL_DAEMON", bx + 6, by + 18);
+
+  // Blinking cursor-style block at top-right
+  if (Math.sin(time * 8) > 0) {
+    ctx.fillStyle = "#ff0033";
+    ctx.fillRect(bx + bw - 22, by + 7, 12, 14);
+  }
+
+  // Error body
+  const lines = [
+    { text: "FATAL: DIMENSION_BREACH_DETECTED", color: "#ff3333" },
+    { text: "", color: "" },
+    { text: "  PORTAL_STABILITY ........  0%", color: "#ff6666" },
+    { text: "  REALITY_INTEGRITY ..  COMPROMISED", color: "#ff6666" },
+    { text: "  SPACETIME_LOCK .....  FAILED", color: "#ff6666" },
+    { text: "", color: "" },
+    { text: "  WARNING: GROUND INTEGRITY LOST", color: "#ffaa00" },
+    { text: "  INITIATING EMERGENCY COLLAPSE...", color: "#ff3333" },
+  ];
+  ctx.textAlign = "left";
+  lines.forEach((l, i) => {
+    if (!l.text) return;
+    ctx.font = i === 0 ? "bold 13px monospace" : "12px monospace";
+    ctx.fillStyle = l.color;
+    ctx.fillText(l.text, bx + 14, by + 46 + i * 18);
+  });
+
+  // Glitchy horizontal tear across box
+  if (Math.sin(time * 22) > 0.5) {
+    ctx.globalAlpha = alpha * 0.35;
+    ctx.fillStyle = "#ff0033";
+    const tearY = by + 28 + Math.floor(Math.random() * bh);
+    ctx.fillRect(bx, tearY, bw, 2);
+  }
+
+  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 function drawScreenGlitch(
