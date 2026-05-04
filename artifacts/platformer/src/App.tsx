@@ -2,13 +2,14 @@ import { useState, useCallback, useMemo } from "react";
 import MainMenu from "@/pages/MainMenu";
 import Game from "@/pages/Game";
 import Store from "@/pages/Store";
+import Credits from "@/pages/Credits";
 import { MAIN_LEVEL_IDS } from "@/game/levels";
 import { SKINS, loadSkinData, saveSkinData, SkinSave, resolveActiveSkin, CUSTOM_SKIN_ID } from "@/game/skins";
 import type { CustomColors } from "@/game/skins";
 import { loadAbility, saveAbility } from "@/game/abilities";
 import type { AbilityId } from "@/game/abilities";
 
-type Screen = "menu" | "game" | "store";
+type Screen = "menu" | "game" | "store" | "credits";
 
 interface LevelProgress {
   collected: number;
@@ -68,7 +69,8 @@ export default function App() {
       saveProgress(updated);
       return updated;
     });
-    setScreen("menu");
+    // Secret level navigates to credits via onCredits — don't go to menu here
+    if (levelId !== 6) setScreen("menu");
   }, []);
 
   const handleBuy = useCallback((skinId: string) => {
@@ -121,6 +123,10 @@ export default function App() {
     return p && p.total > 0 && p.collected >= p.total;
   });
 
+  if (screen === "credits") {
+    return <Credits onBack={() => setScreen("menu")} />;
+  }
+
   if (screen === "game") {
     return (
       <Game
@@ -130,6 +136,7 @@ export default function App() {
         activeAbility={activeAbility}
         onBack={handleBack}
         onComplete={handleComplete}
+        onCredits={() => setScreen("credits")}
       />
     );
   }

@@ -17,6 +17,7 @@ interface Props {
   activeAbility: AbilityId;
   onBack: () => void;
   onComplete: (levelId: number, collected: number, total: number, time: number) => void;
+  onCredits?: () => void;
 }
 
 function formatTime(ms: number): string {
@@ -87,7 +88,7 @@ function AbilityHUD({ state, ability }: { state: GameState; ability: AbilityId }
   );
 }
 
-export default function Game({ levelId, bestTime, activeSkin, activeAbility, onBack, onComplete }: Props) {
+export default function Game({ levelId, bestTime, activeSkin, activeAbility, onBack, onComplete, onCredits }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const jumpPressedRef = useRef(false);
@@ -95,6 +96,7 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, onB
   const stateRef = useRef<GameState | null>(null);
   const [gameState, setGameStateRaw] = useState<GameState | null>(null);
   const completedCalledRef = useRef(false);
+  const [endingPhase, setEndingPhase] = useState<"none" | "light" | "fade">("none");
   const canvasWidthRef = useRef(800);
   const lastRenderTimeRef = useRef<number>(performance.now());
   const startTimeRef = useRef<number>(Date.now());
@@ -192,9 +194,19 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, onB
       finalTimeRef.current = finalTime;
       const record = bestTime === undefined || finalTime < bestTime;
       setIsNewRecord(record);
-      onComplete(levelId, gameState.collectedCoins, gameState.totalCoins, finalTime);
+
+      const isSecretEnd = levelId === 6 && (gameState.glitchPhase ?? 0) >= 4;
+      if (isSecretEnd && onCredits) {
+        // Save progress immediately, then play cinematic ending
+        onComplete(levelId, gameState.collectedCoins, gameState.totalCoins, finalTime);
+        setEndingPhase("light");
+        setTimeout(() => setEndingPhase("fade"), 3600);
+        setTimeout(() => onCredits(), 5200);
+      } else {
+        onComplete(levelId, gameState.collectedCoins, gameState.totalCoins, finalTime);
+      }
     }
-  }, [gameState?.completionTimer, gameState?.completed, levelId, onComplete, bestTime]);
+  }, [gameState?.completionTimer, gameState?.completed, levelId, onComplete, bestTime, onCredits]);
 
   // render
   useEffect(() => {
@@ -271,6 +283,72 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, onB
           <div className="absolute bottom-2 right-2 pointer-events-none">
             <AbilityHUD state={gameState} ability={activeAbility} />
           </div>
+        )}
+
+        {/* Secret ending animation overlay */}
+        {endingPhase !== "none" && (
+          <>
+            <style>{`
+              @keyframes beamAppear { from { opacity:0; } to { opacity:1; } }
+              @keyframes beamGlow { 0%,100% { opacity:0.65; } 50% { opacity:1; } }
+              @keyframes textRise { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:translateY(0); } }
+              @keyframes starRise { 0% { opacity:0; transform:translateY(0); } 50% { opacity:1; } 100% { opacity:0; transform:translateY(-60px); } }
+            `}</style>
+            <div
+              style={{
+                position: "absolute", inset: 0, borderRadius: 12, overflow: "hidden",
+                background: endingPhase === "fade"
+                  ? "rgba(255,255,255,0.96)"
+                  : "rgba(0,0,0,0.45)",
+                transition: "background 1.6s ease",
+                display: "flex", flexDirection: "column",
+                alignItems: "center", justifyContent: "center",
+                zIndex: 40,
+              }}
+            >
+              {endingPhase === "light" && (
+                <>
+                  {/* Light beam */}
+                  <div style={{
+                    position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)",
+                    width: 220, height: "100%",
+                    background: "linear-gradient(180deg, rgba(255,235,120,0.95) 0%, rgba(255,200,80,0.4) 45%, transparent 80%)",
+                    animation: "beamAppear 0.6s ease forwards, beamGlow 2s 0.6s ease-in-out infinite",
+                  }} />
+                  {/* Rising stars */}
+                  {[...Array(10)].map((_, i) => (
+                    <div key={i} style={{
+                      position: "absolute",
+                      left: `${38 + (i % 5) * 6}%`,
+                      bottom: `${20 + (i % 3) * 15}%`,
+                      fontSize: 14,
+                      animation: `starRise ${1.4 + (i % 4) * 0.4}s ${i * 0.3}s ease-in infinite`,
+                      color: i % 2 === 0 ? "#fbbf24" : "#cc44ff",
+                    }}>★</div>
+                  ))}
+                  {/* Text */}
+                  <div style={{
+                    zIndex: 1, textAlign: "center",
+                    animation: "textRise 1s 0.8s ease both",
+                  }}>
+                    <div style={{
+                      fontSize: 32, fontWeight: "bold", color: "#fff",
+                      textShadow: "0 0 30px #fbbf24, 0 0 60px #fbbf24, 0 0 100px #fbbf24",
+                      letterSpacing: "0.08em",
+                    }}>
+                      YOU ESCAPED
+                    </div>
+                    <div style={{
+                      fontSize: 13, color: "#fde68a", letterSpacing: "0.3em",
+                      marginTop: 8, textShadow: "0 0 20px #fbbf24",
+                    }}>
+                      THE HIDDEN DIMENSION
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </>
         )}
       </div>
 

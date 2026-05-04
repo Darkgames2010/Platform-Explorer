@@ -15,8 +15,6 @@ function buildDimensionData(ch: number) {
     { id: 2,  x: 470,  y: ch - 100, width: 110, height: 20, color: "#4ade80" },
     { id: 3,  x: 650,  y: ch - 230, width: 110, height: 20, color: "#4ade80" },
     { id: 4,  x: 840,  y: ch - 60,  width: 200, height: 60, color: "#14532d" },
-    // spikes on green zone ground
-    { id: 201, x: 200,  y: ch - 76,  width: 52, height: 16, spikes: true },
 
     // ── ZONE 2: Sky Docks (Level 2 style) ───────────────────────────────────
     { id: 5,  x: 1120, y: ch - 190, width: 110, height: 20, color: "#38bdf8" },
@@ -43,8 +41,6 @@ function buildDimensionData(ch: number) {
     // vertical mover — red
     { id: 101, x: 3060, y: ch - 230, width: 80, height: 20, color: "#f87171",
       moveVelY: -80, moveMinY: ch - 300, moveMaxY: ch - 140 },
-    // spikes
-    { id: 202, x: 3780, y: ch - 76,  width: 52, height: 16, spikes: true },
 
     // ── ZONE 5: Golden Summit (Level 5 style) ────────────────────────────────
     { id: 19, x: 3930, y: ch - 190, width: 85,  height: 20, color: "#fbbf24" },
