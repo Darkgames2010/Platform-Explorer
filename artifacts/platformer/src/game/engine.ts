@@ -4,6 +4,47 @@ import type { AbilityId } from "./abilities";
 
 export type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, LavaVent, Fireball, Projectile };
 
+// Hidden dimension level spawned when the crack opens in Level 6
+function buildDimensionData(ch: number) {
+  const worldWidth = 2200;
+  const platforms: Platform[] = [
+    { id: 0,  x: 0,    y: ch - 60,  width: 160, height: 60, color: "#7c3aed" },
+    { id: 1,  x: 230,  y: ch - 150, width: 90,  height: 20, color: "#9333ea" },
+    { id: 2,  x: 410,  y: ch - 100, width: 90,  height: 20, color: "#7c3aed" },
+    { id: 3,  x: 580,  y: ch - 250, width: 90,  height: 20, color: "#a855f7" },
+    { id: 4,  x: 750,  y: ch - 130, width: 90,  height: 20, color: "#9333ea" },
+    { id: 5,  x: 920,  y: ch - 60,  width: 150, height: 60, color: "#6d28d9" },
+    { id: 6,  x: 1160, y: ch - 200, width: 80,  height: 20, color: "#a855f7" },
+    { id: 7,  x: 1330, y: ch - 340, width: 80,  height: 20, color: "#7c3aed" },
+    { id: 8,  x: 1500, y: ch - 160, width: 80,  height: 20, color: "#9333ea" },
+    { id: 9,  x: 1700, y: ch - 60,  width: 500, height: 60, color: "#6d28d9" },
+    { id: 100, x: 1060, y: ch - 130, width: 75, height: 20, color: "#c084fc",
+      moveVelX: 100, moveMinX: 1000, moveMaxX: 1330 },
+  ];
+  const coins: Omit<Coin, "collected">[] = [
+    { id: 0, x: 70,   y: ch - 100, radius: 10 },
+    { id: 1, x: 260,  y: ch - 195, radius: 10 },
+    { id: 2, x: 445,  y: ch - 145, radius: 10 },
+    { id: 3, x: 614,  y: ch - 295, radius: 10 },
+    { id: 4, x: 784,  y: ch - 175, radius: 10 },
+    { id: 5, x: 965,  y: ch - 110, radius: 10 },
+    { id: 6, x: 1194, y: ch - 244, radius: 10 },
+    { id: 7, x: 1364, y: ch - 384, radius: 10 },
+    { id: 8, x: 1534, y: ch - 204, radius: 10 },
+    { id: 9, x: 1760, y: ch - 110, radius: 10 },
+    { id: 10, x: 1860, y: ch - 110, radius: 10 },
+    { id: 11, x: 1960, y: ch - 110, radius: 10 },
+  ];
+  const enemies: Enemy[] = [
+    { id: 0, x: 970,  y: ch - 92, width: 34, height: 32, velX: 130, speed: 130, minX: 924,  maxX: 1066, facingRight: true },
+    { id: 1, x: 1760, y: ch - 92, width: 34, height: 32, velX: 140, speed: 140, minX: 1704, maxX: 1896, facingRight: true },
+  ];
+  const checkpoints: Checkpoint[] = [
+    { id: 0, x: 1000, y: ch - 60, activated: false },
+  ];
+  return { worldWidth, platforms, coins, enemies, checkpoints };
+}
+
 export const GRAVITY = 1800;
 export const PLAYER_SPEED = 260;
 export const JUMP_FORCE = -840;
@@ -448,7 +489,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   let completed = false;
   let completionTimer = state.completionTimer;
 
-  if (state.levelId === 6) {
+  if (state.levelId === 6 && glitchPhase < 4) {
     // Phase 0 → 1: player hits broken portal → screen glitch + pushback
     if (inPortalZone && glitchTimer <= 0 && glitchPhase === 0) {
       glitchTimer = 1.4;
@@ -466,19 +507,54 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
       crackProgress = Math.min(1, crackProgress + dt * 0.5);
       if (crackProgress >= 1) {
         glitchPhase = 3;
+        glitchTimer = 1.6; // void fall duration before dimension loads
         platforms = platforms.filter((pl) => pl.y < state.canvasHeight - 55);
       }
     }
-    // Phase 3: ground is gone, player falls into dimension
+    // Phase 3: player falls through void — then load the real hidden level
     if (glitchPhase === 3) {
       platforms = platforms.filter((pl) => pl.y < state.canvasHeight - 55);
-      if (p.y > state.canvasHeight + 120) {
-        completed = true;
-        completionTimer = 0;
+      if (glitchTimer <= 0) {
+        // Transition: spawn player into the dimension level
+        const dim = buildDimensionData(state.canvasHeight);
+        const spawnX = 60;
+        const spawnY = state.canvasHeight - 60 - PLAYER_HEIGHT;
+        const newPlayer: Player = {
+          ...freshPlayer(spawnX, spawnY - 180),
+          velY: 200,
+          onGround: false,
+        };
+        return {
+          ...state,
+          player: newPlayer,
+          platforms: dim.platforms,
+          coins: dim.coins.map((c) => ({ ...c, collected: false })),
+          enemies: dim.enemies,
+          checkpoints: dim.checkpoints,
+          collectedCoins: 0,
+          totalCoins: dim.coins.length,
+          worldWidth: dim.worldWidth,
+          cameraX: 0,
+          hitFlash: 0,
+          completed: false,
+          completionTimer: 0,
+          glitchTimer: 0,
+          glitchPhase: 4,
+          crackProgress: 1,
+          lavaVents: [],
+          fireballs: [],
+          nextFireballId: 0,
+          projectiles: [],
+          nextProjectileId: 0,
+          respawnX: spawnX,
+          respawnY: spawnY,
+          checkpointFlash: 0,
+        };
       }
     }
-    if (!completed) completionTimer = 0;
+    completionTimer = 0;
   } else {
+    // Phase 4 (hidden dimension) or other levels: allow normal completion
     completed = inPortalZone;
     completionTimer = completed && !state.completed ? 0 : state.completionTimer;
   }
