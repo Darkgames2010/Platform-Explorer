@@ -1,9 +1,11 @@
 import { useState, useCallback } from "react";
 import MainMenu from "@/pages/MainMenu";
 import Game from "@/pages/Game";
+import Store from "@/pages/Store";
 import { MAIN_LEVEL_IDS } from "@/game/levels";
+import { SKINS, loadSkinData, saveSkinData, SkinSave } from "@/game/skins";
 
-type Screen = "menu" | "game";
+type Screen = "menu" | "game" | "store";
 
 interface LevelProgress {
   collected: number;
@@ -19,30 +21,28 @@ function loadProgress(): Record<number, LevelProgress> {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return {};
     return JSON.parse(raw) as Record<number, LevelProgress>;
-  } catch {
-    return {};
-  }
+  } catch { return {}; }
 }
 
 function saveProgress(progress: Record<number, LevelProgress>) {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
-  } catch {}
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(progress)); } catch {}
 }
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("menu");
   const [currentLevel, setCurrentLevel] = useState(1);
   const [progress, setProgress] = useState<Record<number, LevelProgress>>(loadProgress);
+  const [skinSave, setSkinSave] = useState<SkinSave>(loadSkinData);
+
+  const totalCoinsCollected = Object.values(progress).reduce((sum, p) => sum + p.collected, 0);
+  const wallet = totalCoinsCollected - skinSave.totalSpent;
 
   const handleSelectLevel = useCallback((levelId: number) => {
     setCurrentLevel(levelId);
     setScreen("game");
   }, []);
 
-  const handleBack = useCallback(() => {
-    setScreen("menu");
-  }, []);
+  const handleBack = useCallback(() => setScreen("menu"), []);
 
   const handleComplete = useCallback((
     levelId: number, collected: number, total: number, time: number
@@ -50,14 +50,13 @@ export default function App() {
     setProgress((prev) => {
       const existing = prev[levelId];
       const prevBest = existing?.bestTime;
-      const newBest = prevBest !== undefined ? Math.min(prevBest, time) : time;
       const updated: Record<number, LevelProgress> = {
         ...prev,
         [levelId]: {
           collected: Math.max(collected, existing?.collected ?? 0),
           total,
           completed: true,
-          bestTime: newBest,
+          bestTime: prevBest !== undefined ? Math.min(prevBest, time) : time,
         },
       };
       saveProgress(updated);
@@ -66,10 +65,27 @@ export default function App() {
     setScreen("menu");
   }, []);
 
+  const handleBuy = useCallback((skinId: string) => {
+    const skin = SKINS.find((s) => s.id === skinId);
+    if (!skin || wallet < skin.price || skinSave.owned.includes(skinId)) return;
+    const newSave: SkinSave = {
+      ...skinSave,
+      owned: [...skinSave.owned, skinId],
+      totalSpent: skinSave.totalSpent + skin.price,
+    };
+    setSkinSave(newSave);
+    saveSkinData(newSave);
+  }, [wallet, skinSave]);
+
+  const handleEquip = useCallback((skinId: string) => {
+    if (!skinSave.owned.includes(skinId)) return;
+    const newSave: SkinSave = { ...skinSave, active: skinId };
+    setSkinSave(newSave);
+    saveSkinData(newSave);
+  }, [skinSave]);
+
   const completedLevels = new Set(
-    Object.entries(progress)
-      .filter(([, v]) => v.completed)
-      .map(([k]) => Number(k))
+    Object.entries(progress).filter(([, v]) => v.completed).map(([k]) => Number(k))
   );
 
   const coinsByLevel: Record<number, { collected: number; total: number }> = {};
@@ -89,8 +105,22 @@ export default function App() {
       <Game
         levelId={currentLevel}
         bestTime={progress[currentLevel]?.bestTime}
+        activeSkinId={skinSave.active}
         onBack={handleBack}
         onComplete={handleComplete}
+      />
+    );
+  }
+
+  if (screen === "store") {
+    return (
+      <Store
+        onBack={() => setScreen("menu")}
+        wallet={wallet}
+        ownedSkins={skinSave.owned}
+        activeSkin={skinSave.active}
+        onBuy={handleBuy}
+        onEquip={handleEquip}
       />
     );
   }
@@ -98,10 +128,12 @@ export default function App() {
   return (
     <MainMenu
       onSelectLevel={handleSelectLevel}
+      onOpenStore={() => setScreen("store")}
       completedLevels={completedLevels}
       coinsByLevel={coinsByLevel}
       bestTimesByLevel={bestTimesByLevel}
       secretUnlocked={secretUnlocked}
+      wallet={wallet}
     />
   );
 }

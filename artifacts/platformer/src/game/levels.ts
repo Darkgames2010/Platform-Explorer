@@ -204,6 +204,8 @@ export const LEVELS: LevelDef[] = [
       { id: 16, x: 3420, y: ch - 320, width: 100,  height: 20, color: "#a78bfa" },
       { id: 17, x: 3600, y: ch - 200, width: 100,  height: 20, color: "#a78bfa" },
       { id: 18, x: 3780, y: ch - 60,  width: 220,  height: 60 },
+      { id: 100, x: 530,  y: ch - 300, width: 80, height: 20, color: "#a78bfa", moveVelX:  70, moveMinX: 460,  moveMaxX: 750 },
+      { id: 101, x: 2100, y: ch - 270, width: 80, height: 20, color: "#a78bfa", moveVelX:  85, moveMinX: 2040, moveMaxX: 2380 },
     ],
     buildCoins: (ch) => [
       coin(0,  60,  ch-100), coin(1, 100,  ch-100), coin(2,  140, ch-100),
@@ -259,6 +261,8 @@ export const LEVELS: LevelDef[] = [
       { id: 20, x: 3640, y: ch - 190, width: 80,   height: 20, color: "#f87171" },
       { id: 21, x: 3800, y: ch - 350, width: 80,   height: 20, color: "#f87171" },
       { id: 22, x: 3960, y: ch - 60,  width: 240,  height: 60 },
+      { id: 100, x: 1640, y: ch - 250, width: 80, height: 20, color: "#f87171", moveVelX:  95, moveMinX: 1500, moveMaxX: 1840 },
+      { id: 101, x: 2870, y: ch - 270, width: 80, height: 20, color: "#f87171", moveVelY: -75, moveMinY: ch - 390, moveMaxY: ch - 160 },
     ],
     buildCoins: (ch) => [
       coin(0,  60,  ch-100), coin(1,  120, ch-100),
@@ -320,6 +324,9 @@ export const LEVELS: LevelDef[] = [
       { id: 23, x: 3980, y: ch - 200, width: 80,   height: 20, color: "#fbbf24" },
       { id: 24, x: 4140, y: ch - 400, width: 80,   height: 20, color: "#fbbf24" },
       { id: 25, x: 4260, y: ch - 60,  width: 240,  height: 60 },
+      { id: 100, x: 1160, y: ch - 300, width: 80, height: 20, color: "#fbbf24", moveVelX: 105, moveMinX: 1080, moveMaxX: 1470 },
+      { id: 101, x: 2480, y: ch - 250, width: 80, height: 20, color: "#fbbf24", moveVelY: -85, moveMinY: ch - 440, moveMaxY: ch - 185 },
+      { id: 102, x: 3620, y: ch - 290, width: 80, height: 20, color: "#fbbf24", moveVelX: 115, moveMinX: 3560, moveMaxX: 3870 },
     ],
     buildCoins: (ch) => [
       coin(0,  50,  ch-100), coin(1,  90,  ch-100),
@@ -389,6 +396,10 @@ export const LEVELS: LevelDef[] = [
       { id: 27, x: 4370, y: ch - 180, width: 55,   height: 20, color: "#a855f7" },
       { id: 28, x: 4510, y: ch - 360, width: 55,   height: 20, color: "#818cf8" },
       { id: 29, x: 4700, y: ch - 60,  width: 500,  height: 60 },
+      { id: 100, x: 1150, y: ch - 210, width: 70,  height: 20, color: "#e879f9", moveVelX:  105, moveMinX: 1080, moveMaxX: 1480 },
+      { id: 101, x: 2360, y: ch - 310, width: 65,  height: 20, color: "#c026d3", moveVelY:  -95, moveMinY: ch - 460, moveMaxY: ch - 200 },
+      { id: 102, x: 3360, y: ch - 250, width: 60,  height: 20, color: "#818cf8", moveVelX:  125, moveMinX: 3300, moveMaxX: 3640 },
+      { id: 103, x: 4300, y: ch - 310, width: 55,  height: 20, color: "#38bdf8", moveVelY: -105, moveMinY: ch - 470, moveMaxY: ch - 165 },
     ],
     buildCoins: (ch) => [
       coin(0,  60,  ch-100), coin(1, 110, ch-100),

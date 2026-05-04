@@ -3,10 +3,12 @@ import { LEVELS, THEMES, MAIN_LEVEL_IDS, SECRET_LEVEL_ID } from "@/game/levels";
 
 interface Props {
   onSelectLevel: (levelId: number) => void;
+  onOpenStore: () => void;
   completedLevels: Set<number>;
   coinsByLevel: Record<number, { collected: number; total: number }>;
   bestTimesByLevel: Record<number, number>;
   secretUnlocked: boolean;
+  wallet: number;
 }
 
 const DIFFICULTY_LABELS = ["", "Easy", "Moderate", "Hard", "Very Hard", "Expert"];
@@ -60,7 +62,7 @@ function RainbowBorder({ active }: { active: boolean }) {
 }
 
 export default function MainMenu({
-  onSelectLevel, completedLevels, coinsByLevel, bestTimesByLevel, secretUnlocked,
+  onSelectLevel, onOpenStore, completedLevels, coinsByLevel, bestTimesByLevel, secretUnlocked, wallet,
 }: Props) {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
 
@@ -84,6 +86,29 @@ export default function MainMenu({
           🟠 Platformer
         </h1>
         <p className="mt-2 text-slate-400 text-sm tracking-widest uppercase">Select a Level</p>
+      </div>
+
+      {/* top bar: wallet + store */}
+      <div className="flex items-center gap-3 mb-6">
+        <div
+          className="flex items-center gap-2 px-4 py-2 rounded-xl"
+          style={{ background: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.2)" }}
+        >
+          <span className="text-lg">🪙</span>
+          <span className="font-black text-amber-400 text-base">{wallet}</span>
+          <span className="text-amber-700 text-xs">coins</span>
+        </div>
+        <button
+          onClick={onOpenStore}
+          className="flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm transition-all hover:scale-105 active:scale-95"
+          style={{
+            background: "rgba(168,85,247,0.12)",
+            border: "1px solid rgba(168,85,247,0.3)",
+            color: "#c084fc",
+          }}
+        >
+          🛒 Skin Store
+        </button>
       </div>
 
       {/* level cards */}
@@ -200,7 +225,7 @@ export default function MainMenu({
               <div>
                 <h2 className="text-slate-500 font-black text-xl">Secret Level</h2>
                 <p className="text-slate-600 text-sm mt-0.5">Collect every coin in all 5 levels to unlock</p>
-                <div className="mt-2 flex gap-2">
+                <div className="mt-2 flex gap-2 flex-wrap">
                   {MAIN_LEVEL_IDS.map((id) => {
                     const p = coinsByLevel[id];
                     const full = p && p.total > 0 && p.collected >= p.total;
@@ -222,7 +247,7 @@ export default function MainMenu({
         )}
       </div>
 
-      {/* leaderboard toggle */}
+      {/* leaderboard */}
       {hasAnyTime && (
         <div className="mt-6 px-6 w-full max-w-3xl">
           <button
@@ -244,40 +269,36 @@ export default function MainMenu({
               <div className="px-5 py-2 text-xs text-slate-500 uppercase tracking-widest border-b border-white/5 grid grid-cols-[2rem_1fr_auto_auto] gap-3">
                 <span>#</span><span>Level</span><span className="text-right">Best Time</span><span className="text-right">Coins</span>
               </div>
-              {leaderboardRows.length === 0 ? (
-                <div className="px-5 py-4 text-slate-500 text-sm">No records yet — complete a level to appear here!</div>
-              ) : (
-                leaderboardRows.map((row, i) => {
-                  const theme = THEMES[row.level.id];
-                  const coinInfo = coinsByLevel[row.level.id];
-                  const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}.`;
-                  return (
-                    <div
-                      key={row.level.id}
-                      className="px-5 py-3 grid grid-cols-[2rem_1fr_auto_auto] gap-3 items-center border-b border-white/5 last:border-0"
-                      style={{ background: i === 0 ? "rgba(251,191,36,0.05)" : "transparent" }}
-                    >
-                      <span className="text-base leading-none">{medal}</span>
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-xs font-bold px-1.5 py-0.5 rounded"
-                          style={{ background: `${theme.cardAccent}22`, color: theme.cardAccent }}>
-                          Lv{row.level.id}
-                        </span>
-                        <span className="text-white text-sm truncate">{row.level.name}</span>
-                        {row.level.id === SECRET_LEVEL_ID && (
-                          <span className="text-xs" style={{ color: "#e879f9" }}>✦</span>
-                        )}
-                      </div>
-                      <span className="font-mono text-sm tabular-nums" style={{ color: i === 0 ? "#fbbf24" : "#94a3b8" }}>
-                        {formatTime(row.time)}
+              {leaderboardRows.map((row, i) => {
+                const theme = THEMES[row.level.id];
+                const coinInfo = coinsByLevel[row.level.id];
+                const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}.`;
+                return (
+                  <div
+                    key={row.level.id}
+                    className="px-5 py-3 grid grid-cols-[2rem_1fr_auto_auto] gap-3 items-center border-b border-white/5 last:border-0"
+                    style={{ background: i === 0 ? "rgba(251,191,36,0.05)" : "transparent" }}
+                  >
+                    <span className="text-base leading-none">{medal}</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-xs font-bold px-1.5 py-0.5 rounded"
+                        style={{ background: `${theme.cardAccent}22`, color: theme.cardAccent }}>
+                        Lv{row.level.id}
                       </span>
-                      <span className="font-mono text-xs text-slate-500 text-right">
-                        {coinInfo ? `${coinInfo.collected}/${coinInfo.total}` : "—"}
-                      </span>
+                      <span className="text-white text-sm truncate">{row.level.name}</span>
+                      {row.level.id === SECRET_LEVEL_ID && (
+                        <span className="text-xs" style={{ color: "#e879f9" }}>✦</span>
+                      )}
                     </div>
-                  );
-                })
-              )}
+                    <span className="font-mono text-sm tabular-nums" style={{ color: i === 0 ? "#fbbf24" : "#94a3b8" }}>
+                      {formatTime(row.time)}
+                    </span>
+                    <span className="font-mono text-xs text-slate-500 text-right">
+                      {coinInfo ? `${coinInfo.collected}/${coinInfo.total}` : "—"}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

@@ -4,6 +4,12 @@ export interface Rect { x: number; y: number; width: number; height: number; }
 export interface Platform extends Rect {
   id: number;
   color?: string;
+  moveVelX?: number;
+  moveVelY?: number;
+  moveMinX?: number;
+  moveMaxX?: number;
+  moveMinY?: number;
+  moveMaxY?: number;
 }
 
 export interface Coin {

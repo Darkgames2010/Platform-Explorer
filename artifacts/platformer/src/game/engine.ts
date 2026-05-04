@@ -11,7 +11,6 @@ export const MAX_JUMP_COUNT = 1;
 export const PLAYER_WIDTH = 36;
 export const PLAYER_HEIGHT = 48;
 export const COIN_COLLECT_DIST = 22;
-
 export const COMPLETION_DURATION = 2.6;
 
 export function goalX(worldWidth: number) {
@@ -48,7 +47,7 @@ function rectsOverlap(a: Rect, b: Rect): boolean {
          a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
-function respawnPlayer(state: GameState) {
+function respawnPlayer(state: GameState): Player {
   return {
     ...state.player,
     x: 60,
@@ -57,13 +56,43 @@ function respawnPlayer(state: GameState) {
   };
 }
 
+function movePlatforms(platforms: Platform[], dt: number): Platform[] {
+  return platforms.map((plat) => {
+    if (plat.moveVelX === undefined && plat.moveVelY === undefined) return plat;
+    let { x, y } = plat;
+    let moveVelX = plat.moveVelX ?? 0;
+    let moveVelY = plat.moveVelY ?? 0;
+
+    x += moveVelX * dt;
+    y += moveVelY * dt;
+
+    if (plat.moveMinX !== undefined && x <= plat.moveMinX) {
+      x = plat.moveMinX;
+      moveVelX = Math.abs(moveVelX);
+    }
+    if (plat.moveMaxX !== undefined && x + plat.width >= plat.moveMaxX) {
+      x = plat.moveMaxX - plat.width;
+      moveVelX = -Math.abs(moveVelX);
+    }
+    if (plat.moveMinY !== undefined && y <= plat.moveMinY) {
+      y = plat.moveMinY;
+      moveVelY = Math.abs(moveVelY);
+    }
+    if (plat.moveMaxY !== undefined && y + plat.height >= plat.moveMaxY) {
+      y = plat.moveMaxY - plat.height;
+      moveVelY = -Math.abs(moveVelY);
+    }
+
+    return { ...plat, x, y, moveVelX, moveVelY };
+  });
+}
+
 export function updateGame(state: GameState, keys: Set<string>, dt: number): GameState {
   if (state.completed) {
     const completionTimer = state.completionTimer + dt;
     const p = { ...state.player };
     if (state.completionTimer < 0.9) {
-      p.velX = 0;
-      p.velY = -60;
+      p.velX = 0; p.velY = -60;
       p.y += p.velY * dt;
     }
     return { ...state, player: p, completionTimer };
@@ -71,6 +100,10 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
 
   const hitFlash = Math.max(0, state.hitFlash - dt);
 
+  // 1. Move platforms first
+  const platforms = movePlatforms(state.platforms, dt);
+
+  // 2. Move player
   const p = { ...state.player };
   const left  = keys.has("ArrowLeft")  || keys.has("a") || keys.has("A");
   const right = keys.has("ArrowRight") || keys.has("d") || keys.has("D");
@@ -85,46 +118,57 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
   p.y   += p.velY * dt;
   p.onGround = false;
 
-  for (const plat of state.platforms) {
+  // 3. Collide with updated platform positions + track riding
+  let ridingVelX = 0;
+  for (const plat of platforms) {
     if (!rectsOverlap(p, plat)) continue;
     const oL = p.x + p.width  - plat.x,    oR = plat.x + plat.width  - p.x;
     const oT = p.y + p.height - plat.y,     oB = plat.y + plat.height - p.y;
     const m = Math.min(oL, oR, oT, oB);
-    if      (m === oT && p.velY >= 0) { p.y = plat.y - p.height; p.velY = 0; p.onGround = true; p.jumpCount = 0; }
+    if      (m === oT && p.velY >= 0) {
+      p.y = plat.y - p.height; p.velY = 0; p.onGround = true; p.jumpCount = 0;
+      ridingVelX = plat.moveVelX ?? 0;
+    }
     else if (m === oB && p.velY  < 0) { p.y = plat.y + plat.height; p.velY = 0; }
     else if (m === oL)                { p.x = plat.x - p.width; }
     else if (m === oR)                { p.x = plat.x + plat.width; }
   }
 
-  // walked off a ledge — consume jump so no free air jump
+  // 4. Carry player with moving platform
+  if (p.onGround && ridingVelX !== 0) {
+    p.x += ridingVelX * dt;
+    p.x = Math.max(0, Math.min(p.x, state.worldWidth - p.width));
+  }
+
+  // 5. Prevent free air jump after walking off ledge
   if (!p.onGround && p.jumpCount === 0) {
     p.jumpCount = MAX_JUMP_COUNT;
   }
 
-  // fell into void → respawn
+  // 6. Fell into void → respawn
   if (p.y > state.worldHeight + 100) {
-    return { ...state, player: respawnPlayer(state), hitFlash: 0.5 };
+    return { ...state, platforms, player: respawnPlayer(state), hitFlash: 0.5 };
   }
 
-  // update enemies
+  // 7. Update enemies
   const enemies = state.enemies.map((e) => {
     let { x, velX, facingRight } = e;
     x += velX * dt;
-    if (x <= e.minX)                { x = e.minX; velX =  e.speed; facingRight = true; }
-    if (x + e.width >= e.maxX)      { x = e.maxX - e.width; velX = -e.speed; facingRight = false; }
+    if (x <= e.minX)              { x = e.minX; velX =  e.speed; facingRight = true; }
+    if (x + e.width >= e.maxX)   { x = e.maxX - e.width; velX = -e.speed; facingRight = false; }
     return { ...e, x, velX, facingRight };
   });
 
-  // enemy collision → respawn (with flash, but only if not already flashing)
+  // 8. Enemy collision → respawn
   if (hitFlash <= 0) {
     for (const e of enemies) {
       if (rectsOverlap(p, e)) {
-        return { ...state, player: respawnPlayer(state), enemies, hitFlash: 0.6 };
+        return { ...state, platforms, player: respawnPlayer(state), enemies, hitFlash: 0.6 };
       }
     }
   }
 
-  // coin collection
+  // 9. Coin collection
   let collectedCoins = state.collectedCoins;
   const pcx = p.x + p.width / 2, pcy = p.y + p.height / 2;
   const coins = state.coins.map((coin) => {
@@ -144,7 +188,7 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
   const completed = p.x + p.width / 2 >= gx && p.x + p.width / 2 <= gx + 60;
 
   return {
-    ...state, player: p, coins, enemies, collectedCoins,
+    ...state, player: p, platforms, coins, enemies, collectedCoins,
     cameraX: newCameraX, hitFlash,
     completed,
     completionTimer: completed && !state.completed ? 0 : state.completionTimer,

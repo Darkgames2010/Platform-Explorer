@@ -3,12 +3,15 @@ import { createLevelState, GameState, COMPLETION_DURATION } from "@/game/engine"
 import { renderGame, initStars } from "@/game/renderer";
 import { useGameLoop } from "@/game/useGameLoop";
 import { LEVELS } from "@/game/levels";
+import { SKINS, getActiveSkin } from "@/game/skins";
+import type { Skin } from "@/game/skins";
 
 const CANVAS_HEIGHT = 520;
 
 interface Props {
   levelId: number;
   bestTime?: number;
+  activeSkinId: string;
   onBack: () => void;
   onComplete: (levelId: number, collected: number, total: number, time: number) => void;
 }
@@ -22,7 +25,7 @@ function formatTime(ms: number): string {
   return `${mins}:${secs.toString().padStart(2, "0")}.${tenths}`;
 }
 
-export default function Game({ levelId, bestTime, onBack, onComplete }: Props) {
+export default function Game({ levelId, bestTime, activeSkinId, onBack, onComplete }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const jumpPressedRef = useRef(false);
@@ -35,6 +38,7 @@ export default function Game({ levelId, bestTime, onBack, onComplete }: Props) {
   const finalTimeRef = useRef<number | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [isNewRecord, setIsNewRecord] = useState(false);
+  const skinRef = useRef<Skin>(SKINS.find((s) => s.id === activeSkinId) ?? getActiveSkin());
 
   const level = LEVELS.find((l) => l.id === levelId)!;
   const accentColor = level?.theme?.cardAccent ?? "#4ade80";
@@ -55,6 +59,7 @@ export default function Game({ levelId, bestTime, onBack, onComplete }: Props) {
     startTimeRef.current = Date.now();
     setElapsedMs(0);
     setIsNewRecord(false);
+    skinRef.current = SKINS.find((s) => s.id === activeSkinId) ?? getActiveSkin();
 
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -71,9 +76,9 @@ export default function Game({ levelId, bestTime, onBack, onComplete }: Props) {
     setGameStateRaw(initial);
     window.addEventListener("resize", updateSize);
     return () => window.removeEventListener("resize", updateSize);
-  }, [levelId]);
+  }, [levelId, activeSkinId]);
 
-  // live timer — ticks every 100ms, stops when completed
+  // live timer
   useEffect(() => {
     const id = setInterval(() => {
       if (finalTimeRef.current === null) {
@@ -83,7 +88,7 @@ export default function Game({ levelId, bestTime, onBack, onComplete }: Props) {
     return () => clearInterval(id);
   }, []);
 
-  // keyboard input
+  // keyboard
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") { onBack(); return; }
@@ -130,7 +135,7 @@ export default function Game({ levelId, bestTime, onBack, onComplete }: Props) {
     const now = performance.now();
     const dt = Math.min((now - lastRenderTimeRef.current) / 1000, 0.05);
     lastRenderTimeRef.current = now;
-    renderGame(ctx, gameState, now / 1000, dt);
+    renderGame(ctx, gameState, now / 1000, dt, skinRef.current);
   }, [gameState]);
 
   const handleTouchLeft  = useCallback((down: boolean) => {
@@ -169,10 +174,8 @@ export default function Game({ levelId, bestTime, onBack, onComplete }: Props) {
           tabIndex={0}
         />
 
-        {/* Live timer overlay */}
-        <div
-          className="absolute top-2 left-1/2 -translate-x-1/2 flex flex-col items-center gap-0.5 pointer-events-none select-none"
-        >
+        {/* live timer overlay */}
+        <div className="absolute top-2 left-1/2 -translate-x-1/2 flex flex-col items-center gap-0.5 pointer-events-none select-none">
           <div
             className="px-3 py-1 rounded-lg text-sm font-mono font-bold tracking-widest"
             style={{
