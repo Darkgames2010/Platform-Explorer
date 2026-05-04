@@ -48,7 +48,7 @@ function SkinCanvas({ skin, active }: { skin: Skin; active: boolean }) {
 }
 
 export default function Store({ onBack, wallet, ownedSkins, activeSkin, onBuy, onEquip }: Props) {
-  const paidSkins = SKINS.filter((s) => s.price > 0);
+  const paidSkins = SKINS.filter((s) => s.price > 0 && !s.unlockHint);
   const totalCost = paidSkins.reduce((n, s) => n + s.price, 0);
   const ownedPaid = paidSkins.filter((s) => ownedSkins.includes(s.id)).length;
 
@@ -122,7 +122,12 @@ export default function Store({ onBack, wallet, ownedSkins, activeSkin, onBuy, o
                 <p className="text-slate-500 text-xs mt-0.5 leading-snug">{skin.description}</p>
               </div>
 
-              {skin.price === 0 ? (
+              {skin.unlockHint ? (
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full text-center leading-snug"
+                  style={{ background: "rgba(180,0,255,0.1)", color: owned ? "#cc55ff" : "#6b21a8", border: `1px solid ${owned ? "rgba(180,0,255,0.4)" : "rgba(180,0,255,0.15)"}` }}>
+                  {owned ? "✦ ACHIEVEMENT" : `🔒 ${skin.unlockHint}`}
+                </span>
+              ) : skin.price === 0 ? (
                 <span className="text-xs font-bold px-2.5 py-0.5 rounded-full"
                   style={{ background: "rgba(74,222,128,0.1)", color: "#4ade80", border: "1px solid rgba(74,222,128,0.25)" }}>
                   FREE
@@ -144,6 +149,11 @@ export default function Store({ onBack, wallet, ownedSkins, activeSkin, onBuy, o
                 >
                   Equip
                 </button>
+              ) : skin.unlockHint ? (
+                <div className="w-full py-1.5 text-center text-xs font-bold rounded-lg"
+                  style={{ background: "rgba(0,0,0,0.3)", color: "#4b5563", border: "1px solid rgba(255,255,255,0.05)" }}>
+                  🔒 Locked
+                </div>
               ) : (
                 <button
                   onClick={() => canAfford && onBuy(skin.id)}

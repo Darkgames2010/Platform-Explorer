@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import MainMenu from "@/pages/MainMenu";
 import Game from "@/pages/Game";
 import Store from "@/pages/Store";
@@ -122,6 +122,17 @@ export default function App() {
     const p = progress[id];
     return p && p.total > 0 && p.collected >= p.total;
   });
+
+  // Auto-unlock void skin when all main levels are 100% coins
+  useEffect(() => {
+    if (!secretUnlocked) return;
+    setSkinSave((prev) => {
+      if (prev.owned.includes("void")) return prev;
+      const next = { ...prev, owned: [...prev.owned, "void"] };
+      saveSkinData(next);
+      return next;
+    });
+  }, [secretUnlocked]);
 
   if (screen === "credits") {
     return <Credits onBack={() => setScreen("menu")} />;

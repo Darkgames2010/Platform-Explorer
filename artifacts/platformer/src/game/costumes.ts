@@ -106,6 +106,7 @@ export function drawPlayerSkin(
     case "ninja":   drawNinja(ctx, x, y, bw, bh, facingRight, isDashing, time, stride); break;
     case "pirate":  drawPirate(ctx, x, y, bw, bh, facingRight, isDashing, stride); break;
     case "robot":   drawRobot(ctx, x, y, bw, bh, facingRight, isDashing, time, stride); break;
+    case "void":    drawVoid(ctx, x, y, bw, bh, facingRight, isDashing, time, stride, velX); break;
     default:        drawClassic(ctx, x, y, bw, bh, facingRight, isDashing, time, skin, stride); break;
   }
 }
@@ -754,5 +755,142 @@ function drawRobot(
   ctx.fillStyle = "#94a3b8";
   for (const [rx, ry] of [[x + 4, y + 4], [x + bw - 4, y + 4], [x + 4, y + bodyH - 4], [x + bw - 4, y + bodyH - 4]] as [number, number][]) {
     ctx.beginPath(); ctx.arc(rx, ry, 2.5, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// ── Void Entity ───────────────────────────────────────────────────────────────
+function drawVoid(
+  ctx: CanvasRenderingContext2D, x: number, y: number, bw: number, bh: number,
+  facingRight: boolean, isDashing: boolean, time: number, stride: number, velX: number
+) {
+  const bodyH = bh * BODY_F;
+  const cx = x + bw / 2;
+  const cy = y + bodyH / 2;
+  const pulse = Math.sin(time * 2.8) * 0.5 + 0.5;
+  const fastPulse = Math.sin(time * 6.0) * 0.5 + 0.5;
+
+  // Outer void aura
+  ctx.save();
+  const aura = ctx.createRadialGradient(cx, cy, 2, cx, cy, bw * 1.05);
+  aura.addColorStop(0,   `rgba(180,0,255,${0.28 + pulse * 0.12})`);
+  aura.addColorStop(0.5, `rgba(100,0,200,${0.12 + pulse * 0.06})`);
+  aura.addColorStop(1,   "rgba(0,0,0,0)");
+  ctx.fillStyle = aura;
+  ctx.shadowColor = "#aa00ff";
+  ctx.shadowBlur = 18 + pulse * 12;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy - bodyH * 0.05, bw * 0.92, bodyH * 0.72, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Legs — near-black with purple shimmer
+  drawLegs(ctx, x, y, bw, bh, "#0a0015", stride, LEG_F, "#1a0030");
+  ctx.save();
+  ctx.globalAlpha = 0.35 + pulse * 0.2;
+  drawLegs(ctx, x, y, bw, bh, "#7700cc", stride, LEG_F);
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  // Arms
+  drawArms(ctx, x, y, bw, bh, "#0a0015", stride, BODY_F);
+
+  // Body — void black with purple/magenta gradient
+  rrPath(ctx, x, y, bw, bodyH, 8);
+  const bG = ctx.createLinearGradient(x, y, x + bw, y + bodyH);
+  bG.addColorStop(0,   "#1a0035");
+  bG.addColorStop(0.5, "#060012");
+  bG.addColorStop(1,   "#100020");
+  ctx.save();
+  ctx.shadowColor = "#9900ff";
+  ctx.shadowBlur = 10 + pulse * 10;
+  ctx.fillStyle = bG;
+  ctx.fill();
+  ctx.restore();
+
+  // Void rift cracks on body
+  ctx.save();
+  const crackAlpha = 0.25 + pulse * 0.35;
+  ctx.strokeStyle = `rgba(210,80,255,${crackAlpha})`;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(x + bw * 0.18, y + bodyH * 0.28); ctx.lineTo(x + bw * 0.48, y + bodyH * 0.72); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + bw * 0.72, y + bodyH * 0.22); ctx.lineTo(x + bw * 0.38, y + bodyH * 0.68); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + bw * 0.3, y + bodyH * 0.48); ctx.lineTo(x + bw * 0.7, y + bodyH * 0.55); ctx.stroke();
+  // Glow on cracks
+  ctx.shadowColor = "#dd44ff"; ctx.shadowBlur = 6;
+  ctx.strokeStyle = `rgba(230,130,255,${crackAlpha * 0.6})`;
+  ctx.lineWidth = 0.5;
+  ctx.beginPath(); ctx.moveTo(x + bw * 0.18, y + bodyH * 0.28); ctx.lineTo(x + bw * 0.48, y + bodyH * 0.72); ctx.stroke();
+  ctx.restore();
+
+  // Primary glowing eye
+  const eyeX = x + (facingRight ? bw * 0.63 : bw * 0.37 - 8);
+  const eyeY = y + bodyH * 0.27;
+  ctx.save();
+  ctx.shadowColor = "#ff00ff";
+  ctx.shadowBlur = 16 + fastPulse * 10;
+  ctx.beginPath(); ctx.arc(eyeX, eyeY, 6.5, 0, Math.PI * 2);
+  ctx.fillStyle = "#cc00ff"; ctx.fill();
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(eyeX + (facingRight ? 1.5 : -1.5), eyeY + 1, 2.8, 0, Math.PI * 2);
+  ctx.fillStyle = "#0a0015"; ctx.fill();
+  ctx.beginPath(); ctx.arc(eyeX - 2, eyeY - 2, 1.5, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255,200,255,0.8)"; ctx.fill();
+
+  // Secondary eye (void entities have two)
+  const eye2X = x + (facingRight ? bw * 0.34 : bw * 0.66);
+  ctx.save();
+  ctx.shadowColor = "#ff00ff";
+  ctx.shadowBlur = 10 + fastPulse * 7;
+  ctx.beginPath(); ctx.arc(eye2X, eyeY + 2, 4.5, 0, Math.PI * 2);
+  ctx.fillStyle = "#9900cc"; ctx.fill();
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(eye2X, eyeY + 2, 1.8, 0, Math.PI * 2);
+  ctx.fillStyle = "#0a0015"; ctx.fill();
+
+  // Orbiting void particles
+  const numP = isDashing ? 10 : 6;
+  for (let i = 0; i < numP; i++) {
+    const angle = time * (isDashing ? 4.5 : 2.5) + (i / numP) * Math.PI * 2;
+    const orbitR = bw * (0.68 + Math.sin(time * 1.5 + i) * 0.08);
+    const orbitY = bodyH * (0.38 + Math.sin(time * 1.2 + i * 0.7) * 0.08);
+    const px = cx + Math.cos(angle) * orbitR;
+    const py = (y + orbitY) + Math.sin(angle) * (bodyH * 0.34);
+    const ps = 1.5 + (i % 3) * 0.7;
+    const alpha = 0.45 + 0.45 * Math.sin(time * 3.2 + i);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.shadowColor = "#cc00ff"; ctx.shadowBlur = 7;
+    ctx.fillStyle = i % 2 === 0 ? "#cc00ff" : "#ff55ff";
+    ctx.beginPath(); ctx.arc(px, py, ps, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // Void motion streaks when running
+  if (Math.abs(velX) > 30) {
+    const dir = velX > 0 ? -1 : 1;
+    ctx.save();
+    for (let i = 0; i < 4; i++) {
+      const alpha = 0.08 + 0.08 * i;
+      const len = 16 + i * 14;
+      ctx.globalAlpha = alpha;
+      const streak = ctx.createLinearGradient(cx, 0, cx + dir * len, 0);
+      streak.addColorStop(0, "rgba(180,0,255,0.7)");
+      streak.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = streak;
+      ctx.fillRect(cx, y + bodyH * (0.18 + i * 0.16), dir * len, 4 - i * 0.5);
+    }
+    ctx.restore();
+  }
+
+  // Dash burst — void explosion ring
+  if (isDashing) {
+    ctx.save();
+    ctx.globalAlpha = 0.55 + fastPulse * 0.25;
+    ctx.shadowColor = "#ff00ff"; ctx.shadowBlur = 22;
+    ctx.strokeStyle = "#cc00ff"; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - bodyH * 0.05, bw * 0.72 + fastPulse * 8, bodyH * 0.52 + fastPulse * 5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 }

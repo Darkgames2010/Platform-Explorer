@@ -6,6 +6,7 @@ export interface Skin {
   bodyColor: string;  // used for dash glow + custom skin
   eyeColor: string;   // used for custom skin
   pupilColor: string; // used for custom skin
+  unlockHint?: string; // achievement-locked skins: shown in store but not purchasable
 }
 
 export const SKINS: Skin[] = [
@@ -18,6 +19,11 @@ export const SKINS: Skin[] = [
   { id: "ninja",   name: "Ninja",    description: "Silent and deadly",        price: 25, bodyColor: "#1e293b", eyeColor: "#f87171", pupilColor: "#7f1d1d" },
   { id: "pirate",  name: "Pirate",   description: "Ahoy matey!",              price: 30, bodyColor: "#c07a4c", eyeColor: "#ffffff", pupilColor: "#1e293b" },
   { id: "robot",   name: "Robot",    description: "Beep boop",                price: 38, bodyColor: "#22d3ee", eyeColor: "#22d3ee", pupilColor: "#0e7490" },
+  {
+    id: "void", name: "Void Entity", description: "Corrupted by the dimension",
+    price: 0, bodyColor: "#cc00ff", eyeColor: "#ff00ff", pupilColor: "#0a0015",
+    unlockHint: "100% every level",
+  },
 ];
 
 export const CUSTOM_SKIN_ID = "custom";
