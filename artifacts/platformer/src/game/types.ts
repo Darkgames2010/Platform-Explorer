@@ -57,6 +57,9 @@ export interface Player {
   dashCooldown: number;  // time until dash is available again
   dashTimer: number;     // time remaining in active dash
   isDashing: boolean;
+  // Smooth gameplay state
+  coyoteTimer: number;   // counts down from COYOTE_TIME after leaving ground
+  jumpBuffer: number;    // counts down after jump pressed; auto-fires on next landing
 }
 
 export interface GameState {

@@ -17,10 +17,14 @@ export const DASH_SPEED = 560;
 export const DASH_DURATION = 0.26;
 export const DASH_COOLDOWN = 2.0;
 
-// Wall jump config per level: harder levels give less horizontal boost and faster wall slide.
-// forceX: horizontal kick away from wall
-// forceY: vertical jump force on wall jump
-// maxSlideSpeed: max fall speed while sliding (lower = slower fall = easier)
+// Smooth gameplay constants
+export const COYOTE_TIME = 0.10;       // seconds you can jump after walking off a ledge
+export const JUMP_BUFFER_TIME = 0.12;  // seconds a jump input is remembered before landing
+export const GROUND_DECEL = 2400;      // deceleration when releasing keys on ground (px/s²)
+export const AIR_DECEL = 280;          // gentle air resistance when no key held (px/s²)
+export const CAM_LERP = 7;             // camera smoothing factor (higher = snappier)
+
+// Wall jump config per level
 const WALL_JUMP_CFG: Record<number, { forceX: number; forceY: number; maxSlideSpeed: number }> = {
   1: { forceX: 340, forceY: -820, maxSlideSpeed: 110 },
   2: { forceX: 310, forceY: -820, maxSlideSpeed: 160 },
@@ -42,6 +46,7 @@ function freshPlayer(x: number, y: number): Player {
     onGround: false, facingRight: true, jumpCount: 0,
     wallSliding: false, wallDir: 0,
     dashCooldown: 0, dashTimer: 0, isDashing: false,
+    coyoteTimer: 0, jumpBuffer: 0,
   };
 }
 
@@ -76,7 +81,6 @@ function rectsOverlap(a: Rect, b: Rect): boolean {
 function respawnPlayer(state: GameState): Player {
   return {
     ...freshPlayer(state.respawnX, state.respawnY),
-    // Preserve dash cooldown on respawn (can't spam respawn to reset it)
     dashCooldown: state.player.dashCooldown,
   };
 }
@@ -112,7 +116,9 @@ function movePlatforms(platforms: Platform[], dt: number): Platform[] {
   });
 }
 
-export function updateGame(state: GameState, keys: Set<string>, dt: number): GameState {
+export function updateGame(state: GameState, keys: Set<string>, rawDt: number): GameState {
+  const dt = Math.min(rawDt, 1 / 30); // cap physics step
+
   if (state.completed) {
     const completionTimer = state.completionTimer + dt;
     const p = { ...state.player };
@@ -129,9 +135,10 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
   // 1. Move platforms
   const platforms = movePlatforms(state.platforms, dt);
 
-  // 2. Tick dash timers
+  // 2. Tick timers
   const p = { ...state.player };
   p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+  p.jumpBuffer   = Math.max(0, p.jumpBuffer   - dt);
   if (p.isDashing) {
     p.dashTimer = Math.max(0, p.dashTimer - dt);
     if (p.dashTimer <= 0) p.isDashing = false;
@@ -140,15 +147,25 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
   // 3. Horizontal input and physics
   const left  = keys.has("ArrowLeft")  || keys.has("a") || keys.has("A");
   const right = keys.has("ArrowRight") || keys.has("d") || keys.has("D");
+  const jumpHeld = keys.has("ArrowUp") || keys.has("w") || keys.has("W") || keys.has(" ");
 
   if (p.isDashing) {
-    // Lock velocity during dash; gravity suspended
     p.velX = p.facingRight ? DASH_SPEED : -DASH_SPEED;
-    // velY stays but gravity isn't applied — gives a floating dash feel
   } else {
     if (left)       { p.velX = -PLAYER_SPEED; p.facingRight = false; }
-    else if (right) { p.velX =  PLAYER_SPEED; p.facingRight = true; }
-    else            { p.velX = 0; }
+    else if (right) { p.velX =  PLAYER_SPEED; p.facingRight = true;  }
+    else {
+      // Smooth stop: fast decel on ground, gentle air resistance
+      const decel = p.onGround ? GROUND_DECEL * dt : AIR_DECEL * dt;
+      if (Math.abs(p.velX) <= decel) p.velX = 0;
+      else p.velX -= Math.sign(p.velX) * decel;
+    }
+
+    // Variable jump height: extra gravity cuts jump short when key released early
+    if (!jumpHeld && p.velY < -320) {
+      p.velY = Math.min(p.velY + GRAVITY * 1.8 * dt, -320);
+    }
+
     p.velY = Math.min(p.velY + GRAVITY * dt, MAX_FALL_SPEED);
   }
 
@@ -159,7 +176,7 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
 
   // 4. Platform collision + wall detection
   let ridingVelX = 0;
-  let wallDir = 0; // -1 = touching left wall, 1 = touching right wall
+  let wallDir = 0;
 
   for (const plat of platforms) {
     if (!rectsOverlap(p, plat)) continue;
@@ -176,14 +193,30 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
       p.y = plat.y + plat.height; p.velY = 0;
     } else if (m === oL) {
       p.x = plat.x - p.width;
-      if (!p.onGround) wallDir = 1;  // wall is to the player's right
+      if (!p.onGround) wallDir = 1;
     } else if (m === oR) {
       p.x = plat.x + plat.width;
-      if (!p.onGround) wallDir = -1; // wall is to the player's left
+      if (!p.onGround) wallDir = -1;
     }
   }
 
-  // 5. Wall slide: player pressing into wall while airborne
+  // 5. Coyote time: track how long since player was on ground
+  if (p.onGround) {
+    p.coyoteTimer = COYOTE_TIME;
+  } else {
+    p.coyoteTimer = Math.max(0, p.coyoteTimer - dt);
+  }
+
+  // 6. Jump buffer auto-fire: player just landed with a recent jump input
+  if (p.onGround && p.jumpBuffer > 0) {
+    p.velY = JUMP_FORCE;
+    p.onGround = false;
+    p.jumpCount = 1;
+    p.coyoteTimer = 0;
+    p.jumpBuffer = 0;
+  }
+
+  // 7. Wall slide
   const cfg = WALL_JUMP_CFG[state.levelId] ?? WALL_JUMP_CFG[1];
   const pressingTowardWall = (wallDir === 1 && right) || (wallDir === -1 && left);
   const wallSliding = wallDir !== 0 && !p.onGround && pressingTowardWall;
@@ -194,18 +227,18 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
   p.wallSliding = wallSliding;
   p.wallDir = wallDir;
 
-  // 6. Carry player on moving platform
+  // 8. Carry player on moving platform
   if (p.onGround && ridingVelX !== 0) {
     p.x += ridingVelX * dt;
     p.x = Math.max(0, Math.min(p.x, state.worldWidth - p.width));
   }
 
-  // 7. Prevent free air jump after walking off ledge
-  if (!p.onGround && !p.wallSliding && p.jumpCount === 0) {
+  // 9. Prevent free air jump — only after coyote window closes
+  if (!p.onGround && !p.wallSliding && p.jumpCount === 0 && p.coyoteTimer <= 0) {
     p.jumpCount = MAX_JUMP_COUNT;
   }
 
-  // 8. Fell into void → respawn
+  // 10. Fell into void → respawn
   if (p.y > state.worldHeight + 100) {
     return {
       ...state, platforms,
@@ -215,7 +248,7 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
     };
   }
 
-  // 9. Update enemies
+  // 11. Update enemies
   const enemies = state.enemies.map((e) => {
     let { x, velX, facingRight } = e;
     x += velX * dt;
@@ -224,7 +257,7 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
     return { ...e, x, velX, facingRight };
   });
 
-  // 10. Enemy collision → respawn
+  // 12. Enemy collision → respawn
   if (hitFlash <= 0) {
     for (const e of enemies) {
       if (rectsOverlap(p, e)) {
@@ -238,7 +271,7 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
     }
   }
 
-  // 11. Coin collection
+  // 13. Coin collection
   let collectedCoins = state.collectedCoins;
   const pcx = p.x + p.width / 2, pcy = p.y + p.height / 2;
   const coins = state.coins.map((coin) => {
@@ -251,7 +284,7 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
     return coin;
   });
 
-  // 12. Checkpoint activation
+  // 14. Checkpoint activation
   let respawnX = state.respawnX;
   let respawnY = state.respawnY;
   let checkpointFlash = checkpointFlashTick;
@@ -267,8 +300,12 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
     return cp;
   });
 
-  const targetCamX = p.x - state.canvasWidth / 2 + p.width / 2;
-  const newCameraX = Math.max(0, Math.min(targetCamX, state.worldWidth - state.canvasWidth));
+  // 15. Smooth camera lerp
+  const targetCamX = Math.max(0, Math.min(
+    p.x - state.canvasWidth / 2 + p.width / 2,
+    state.worldWidth - state.canvasWidth
+  ));
+  const newCameraX = state.cameraX + (targetCamX - state.cameraX) * Math.min(1, CAM_LERP * dt);
 
   const gx = goalX(state.worldWidth);
   const completed = p.x + p.width / 2 >= gx && p.x + p.width / 2 <= gx + 60;
@@ -286,25 +323,34 @@ export function handleJump(state: GameState): GameState {
   if (state.completed) return state;
   const p = { ...state.player };
 
-  // Wall jump: if pressing against a wall, jump away from it
+  // Wall jump
   if (p.wallSliding && p.wallDir !== 0) {
     const cfg = WALL_JUMP_CFG[state.levelId] ?? WALL_JUMP_CFG[1];
-    p.velX = -p.wallDir * cfg.forceX; // kick away from wall
+    p.velX = -p.wallDir * cfg.forceX;
     p.velY = cfg.forceY;
     p.onGround = false;
     p.jumpCount = 1;
     p.wallSliding = false;
     p.wallDir = 0;
+    p.coyoteTimer = 0;
+    p.jumpBuffer = 0;
     return { ...state, player: p };
   }
 
-  // Normal jump
-  if (p.onGround || p.jumpCount < MAX_JUMP_COUNT) {
-    p.velY = JUMP_FORCE; p.onGround = false; p.jumpCount++;
+  // Normal jump: on ground OR within coyote window
+  const canJump = p.onGround || p.coyoteTimer > 0 || p.jumpCount < MAX_JUMP_COUNT;
+  if (canJump) {
+    p.velY = JUMP_FORCE;
+    p.onGround = false;
+    p.jumpCount++;
+    p.coyoteTimer = 0;  // consume coyote window
+    p.jumpBuffer = 0;
     return { ...state, player: p };
   }
 
-  return state;
+  // Can't jump yet — buffer the input for when player lands
+  p.jumpBuffer = JUMP_BUFFER_TIME;
+  return { ...state, player: p };
 }
 
 export function handleDash(state: GameState): GameState {
@@ -315,6 +361,6 @@ export function handleDash(state: GameState): GameState {
   p.isDashing = true;
   p.dashTimer = DASH_DURATION;
   p.dashCooldown = DASH_COOLDOWN;
-  p.velY = 0; // cancel vertical momentum for a clean horizontal burst
+  p.velY = 0;
   return { ...state, player: p };
 }

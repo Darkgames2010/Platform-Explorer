@@ -502,13 +502,13 @@ function drawGoalPortal(
 
 function drawPlayer(
   ctx: CanvasRenderingContext2D,
-  player: Pick<Player, "x" | "y" | "width" | "height" | "velY" | "facingRight" | "wallSliding" | "isDashing">,
+  player: Pick<Player, "x" | "y" | "width" | "height" | "velX" | "velY" | "facingRight" | "wallSliding" | "isDashing" | "onGround">,
   time: number,
   scale: number,
   alpha: number,
   skin: Skin
 ) {
-  const { x, y, width: bw, height: bh, facingRight, velY, wallSliding, isDashing } = player;
+  const { x, y, width: bw, height: bh, facingRight, velX, velY, wallSliding, isDashing, onGround } = player;
   ctx.save();
   ctx.globalAlpha = alpha;
 
@@ -527,7 +527,7 @@ function drawPlayer(
     ctx.shadowBlur = 14;
   }
 
-  drawPlayerSkin(ctx, x, y, bw, bh, facingRight, isDashing, time, skin);
+  drawPlayerSkin(ctx, x, y, bw, bh, facingRight, isDashing, time, skin, velX, onGround);
 
   ctx.shadowBlur = 0;
   ctx.restore();
