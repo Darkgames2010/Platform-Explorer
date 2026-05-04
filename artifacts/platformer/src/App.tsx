@@ -9,6 +9,7 @@ interface LevelProgress {
   collected: number;
   total: number;
   completed: boolean;
+  bestTime?: number;
 }
 
 const SAVE_KEY = "platformer_save_v1";
@@ -43,15 +44,20 @@ export default function App() {
     setScreen("menu");
   }, []);
 
-  const handleComplete = useCallback((levelId: number, collected: number, total: number) => {
+  const handleComplete = useCallback((
+    levelId: number, collected: number, total: number, time: number
+  ) => {
     setProgress((prev) => {
       const existing = prev[levelId];
+      const prevBest = existing?.bestTime;
+      const newBest = prevBest !== undefined ? Math.min(prevBest, time) : time;
       const updated: Record<number, LevelProgress> = {
         ...prev,
         [levelId]: {
           collected: Math.max(collected, existing?.collected ?? 0),
           total,
           completed: true,
+          bestTime: newBest,
         },
       };
       saveProgress(updated);
@@ -67,8 +73,10 @@ export default function App() {
   );
 
   const coinsByLevel: Record<number, { collected: number; total: number }> = {};
+  const bestTimesByLevel: Record<number, number> = {};
   for (const [k, v] of Object.entries(progress)) {
     coinsByLevel[Number(k)] = { collected: v.collected, total: v.total };
+    if (v.bestTime !== undefined) bestTimesByLevel[Number(k)] = v.bestTime;
   }
 
   const secretUnlocked = MAIN_LEVEL_IDS.every((id) => {
@@ -80,6 +88,7 @@ export default function App() {
     return (
       <Game
         levelId={currentLevel}
+        bestTime={progress[currentLevel]?.bestTime}
         onBack={handleBack}
         onComplete={handleComplete}
       />
@@ -91,6 +100,7 @@ export default function App() {
       onSelectLevel={handleSelectLevel}
       completedLevels={completedLevels}
       coinsByLevel={coinsByLevel}
+      bestTimesByLevel={bestTimesByLevel}
       secretUnlocked={secretUnlocked}
     />
   );

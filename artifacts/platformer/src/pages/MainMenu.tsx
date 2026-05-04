@@ -1,10 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LEVELS, THEMES, MAIN_LEVEL_IDS, SECRET_LEVEL_ID } from "@/game/levels";
 
 interface Props {
   onSelectLevel: (levelId: number) => void;
   completedLevels: Set<number>;
   coinsByLevel: Record<number, { collected: number; total: number }>;
+  bestTimesByLevel: Record<number, number>;
   secretUnlocked: boolean;
 }
 
@@ -13,33 +14,33 @@ const DIFFICULTY_COLORS = ["", "#4ade80", "#38bdf8", "#a78bfa", "#f87171", "#fbb
 
 const mainLevels = LEVELS.filter((l) => MAIN_LEVEL_IDS.includes(l.id));
 const secretLevel = LEVELS.find((l) => l.id === SECRET_LEVEL_ID)!;
+const allLevels = [...mainLevels, secretLevel];
+
+function formatTime(secs: number): string {
+  const totalTenths = Math.floor(secs * 10);
+  const tenths = totalTenths % 10;
+  const totalSecs = Math.floor(secs);
+  const mins = Math.floor(totalSecs / 60);
+  const s = totalSecs % 60;
+  return `${mins}:${s.toString().padStart(2, "0")}.${tenths}`;
+}
 
 function RainbowBorder({ active }: { active: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rafRef = useRef<number>(0);
-
   useEffect(() => {
     if (!active) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d")!;
     let t = 0;
-
     const draw = () => {
       const w = canvas.width, h = canvas.height;
       ctx.clearRect(0, 0, w, h);
-      const grad = ctx.createLinearGradient(
-        w * (0.5 + 0.5 * Math.cos(t)), 0,
-        w * (0.5 - 0.5 * Math.cos(t)), h
-      );
-      const stops = [
-        `hsl(${(t * 60) % 360}, 100%, 65%)`,
-        `hsl(${(t * 60 + 60) % 360}, 100%, 65%)`,
-        `hsl(${(t * 60 + 120) % 360}, 100%, 65%)`,
-        `hsl(${(t * 60 + 180) % 360}, 100%, 65%)`,
-        `hsl(${(t * 60 + 240) % 360}, 100%, 65%)`,
-      ];
-      stops.forEach((c, i) => grad.addColorStop(i / (stops.length - 1), c));
+      const grad = ctx.createLinearGradient(w * (0.5 + 0.5 * Math.cos(t)), 0, w * (0.5 - 0.5 * Math.cos(t)), h);
+      [0, 60, 120, 180, 240].forEach((hue, i, arr) => {
+        grad.addColorStop(i / (arr.length - 1), `hsl(${(t * 60 + hue) % 360}, 100%, 65%)`);
+      });
       ctx.strokeStyle = grad;
       ctx.lineWidth = 3;
       ctx.strokeRect(1.5, 1.5, w - 3, h - 3);
@@ -49,19 +50,30 @@ function RainbowBorder({ active }: { active: boolean }) {
     draw();
     return () => cancelAnimationFrame(rafRef.current);
   }, [active]);
-
   if (!active) return null;
   return (
     <canvas
-      ref={canvasRef}
-      width={600} height={200}
+      ref={canvasRef} width={600} height={200}
       className="absolute inset-0 w-full h-full rounded-2xl pointer-events-none"
-      style={{ borderRadius: "1rem" }}
     />
   );
 }
 
-export default function MainMenu({ onSelectLevel, completedLevels, coinsByLevel, secretUnlocked }: Props) {
+export default function MainMenu({
+  onSelectLevel, completedLevels, coinsByLevel, bestTimesByLevel, secretUnlocked,
+}: Props) {
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+
+  const hasAnyTime = Object.keys(bestTimesByLevel).length > 0;
+
+  const leaderboardRows = allLevels
+    .filter((l) => {
+      if (l.id === SECRET_LEVEL_ID) return secretUnlocked && bestTimesByLevel[l.id] !== undefined;
+      return bestTimesByLevel[l.id] !== undefined;
+    })
+    .map((l) => ({ level: l, time: bestTimesByLevel[l.id] }))
+    .sort((a, b) => a.time - b.time);
+
   return (
     <div
       className="min-h-screen flex flex-col items-center justify-center py-10"
@@ -74,11 +86,13 @@ export default function MainMenu({ onSelectLevel, completedLevels, coinsByLevel,
         <p className="mt-2 text-slate-400 text-sm tracking-widest uppercase">Select a Level</p>
       </div>
 
+      {/* level cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 px-6 w-full max-w-3xl">
         {mainLevels.map((level) => {
           const theme = THEMES[level.id];
           const done = completedLevels.has(level.id);
           const coinInfo = coinsByLevel[level.id];
+          const bestTime = bestTimesByLevel[level.id];
           const diffColor = DIFFICULTY_COLORS[level.difficulty];
 
           return (
@@ -95,45 +109,38 @@ export default function MainMenu({ onSelectLevel, completedLevels, coinsByLevel,
               }}
             >
               <div className="flex items-start justify-between mb-3">
-                <span
-                  className="text-3xl font-black"
-                  style={{ color: theme.cardAccent, textShadow: `0 0 20px ${theme.cardAccent}88` }}
-                >
+                <span className="text-3xl font-black" style={{ color: theme.cardAccent, textShadow: `0 0 20px ${theme.cardAccent}88` }}>
                   {level.id}
                 </span>
-                {done && (
-                  <span className="text-2xl leading-none" style={{ filter: "drop-shadow(0 0 8px #fbbf24)" }}>
-                    ⭐
-                  </span>
-                )}
+                {done && <span className="text-2xl leading-none" style={{ filter: "drop-shadow(0 0 8px #fbbf24)" }}>⭐</span>}
               </div>
 
               <h2 className="text-white font-bold text-lg leading-tight">{level.name}</h2>
               <p className="text-slate-400 text-xs mt-1">{level.subtitle}</p>
 
               <div className="mt-4 flex items-center justify-between">
-                <span
-                  className="text-xs font-semibold px-2 py-0.5 rounded-full"
-                  style={{ background: `${diffColor}22`, color: diffColor, border: `1px solid ${diffColor}44` }}
-                >
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full"
+                  style={{ background: `${diffColor}22`, color: diffColor, border: `1px solid ${diffColor}44` }}>
                   {DIFFICULTY_LABELS[level.difficulty]}
                 </span>
                 {coinInfo && (
-                  <span className="text-xs text-amber-400 font-mono">
-                    🪙 {coinInfo.collected}/{coinInfo.total}
-                  </span>
+                  <span className="text-xs text-amber-400 font-mono">🪙 {coinInfo.collected}/{coinInfo.total}</span>
                 )}
               </div>
 
-              <div className="mt-3 h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
+              {bestTime !== undefined && (
+                <div className="mt-2 flex items-center gap-1.5">
+                  <span className="text-xs font-mono" style={{ color: theme.cardAccent }}>⏱ {formatTime(bestTime)}</span>
+                  <span className="text-[10px] text-slate-500">best</span>
+                </div>
+              )}
+
+              <div className="mt-2 h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
                 {coinInfo && coinInfo.total > 0 && (
-                  <div
-                    className="h-full rounded-full transition-all duration-700"
+                  <div className="h-full rounded-full transition-all duration-700"
                     style={{
                       width: `${(coinInfo.collected / coinInfo.total) * 100}%`,
-                      background: done
-                        ? `linear-gradient(90deg, ${theme.cardAccent}, #fbbf24)`
-                        : theme.cardAccent,
+                      background: done ? `linear-gradient(90deg, ${theme.cardAccent}, #fbbf24)` : theme.cardAccent,
                     }}
                   />
                 )}
@@ -143,7 +150,7 @@ export default function MainMenu({ onSelectLevel, completedLevels, coinsByLevel,
         })}
       </div>
 
-      {/* Secret level */}
+      {/* secret level */}
       <div className="mt-6 px-6 w-full max-w-3xl">
         {secretUnlocked ? (
           <button
@@ -156,23 +163,15 @@ export default function MainMenu({ onSelectLevel, completedLevels, coinsByLevel,
             }}
           >
             <RainbowBorder active />
-
             <div className="relative z-10 flex items-center gap-5">
-              <div className="text-4xl select-none" style={{ filter: "drop-shadow(0 0 12px #e879f9)" }}>
-                🌀
-              </div>
+              <div className="text-4xl select-none" style={{ filter: "drop-shadow(0 0 12px #e879f9)" }}>🌀</div>
               <div className="flex-1">
                 <div className="flex items-center gap-3 mb-1">
-                  <h2
-                    className="text-white font-black text-xl"
-                    style={{ textShadow: "0 0 16px #e879f9, 0 0 32px #818cf8" }}
-                  >
+                  <h2 className="text-white font-black text-xl" style={{ textShadow: "0 0 16px #e879f9, 0 0 32px #818cf8" }}>
                     {secretLevel.name}
                   </h2>
-                  <span
-                    className="text-xs font-bold px-2 py-0.5 rounded-full"
-                    style={{ background: "#e879f922", color: "#e879f9", border: "1px solid #e879f944" }}
-                  >
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full"
+                    style={{ background: "#e879f922", color: "#e879f9", border: "1px solid #e879f944" }}>
                     SECRET
                   </span>
                   {completedLevels.has(SECRET_LEVEL_ID) && (
@@ -180,6 +179,11 @@ export default function MainMenu({ onSelectLevel, completedLevels, coinsByLevel,
                   )}
                 </div>
                 <p className="text-slate-400 text-sm">{secretLevel.subtitle}</p>
+                {bestTimesByLevel[SECRET_LEVEL_ID] !== undefined && (
+                  <p className="text-xs font-mono mt-1" style={{ color: "#e879f9" }}>
+                    ⏱ {formatTime(bestTimesByLevel[SECRET_LEVEL_ID])} best
+                  </p>
+                )}
               </div>
               {coinsByLevel[SECRET_LEVEL_ID] && (
                 <span className="text-sm text-amber-400 font-mono shrink-0">
@@ -189,34 +193,24 @@ export default function MainMenu({ onSelectLevel, completedLevels, coinsByLevel,
             </div>
           </button>
         ) : (
-          <div
-            className="w-full rounded-2xl p-5 select-none"
-            style={{
-              background: "rgba(0,0,0,0.4)",
-              border: "2px dashed rgba(255,255,255,0.08)",
-            }}
-          >
+          <div className="w-full rounded-2xl p-5 select-none"
+            style={{ background: "rgba(0,0,0,0.4)", border: "2px dashed rgba(255,255,255,0.08)" }}>
             <div className="flex items-center gap-4">
               <div className="text-4xl opacity-30">🔒</div>
               <div>
                 <h2 className="text-slate-500 font-black text-xl">Secret Level</h2>
-                <p className="text-slate-600 text-sm mt-0.5">
-                  Collect every coin in all 5 levels to unlock
-                </p>
+                <p className="text-slate-600 text-sm mt-0.5">Collect every coin in all 5 levels to unlock</p>
                 <div className="mt-2 flex gap-2">
                   {MAIN_LEVEL_IDS.map((id) => {
                     const p = coinsByLevel[id];
                     const full = p && p.total > 0 && p.collected >= p.total;
                     return (
-                      <div
-                        key={id}
-                        className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full"
+                      <div key={id} className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full"
                         style={{
                           background: full ? "#fbbf2422" : "rgba(255,255,255,0.04)",
                           color: full ? "#fbbf24" : "#475569",
                           border: `1px solid ${full ? "#fbbf2444" : "rgba(255,255,255,0.06)"}`,
-                        }}
-                      >
+                        }}>
                         {full ? "🪙" : "○"} Lv{id}
                       </div>
                     );
@@ -227,6 +221,67 @@ export default function MainMenu({ onSelectLevel, completedLevels, coinsByLevel,
           </div>
         )}
       </div>
+
+      {/* leaderboard toggle */}
+      {hasAnyTime && (
+        <div className="mt-6 px-6 w-full max-w-3xl">
+          <button
+            onClick={() => setShowLeaderboard((v) => !v)}
+            className="w-full flex items-center justify-between px-5 py-3 rounded-xl transition-all duration-200 hover:bg-white/5 focus:outline-none"
+            style={{ border: "1px solid rgba(255,255,255,0.08)", background: "rgba(0,0,0,0.25)" }}
+          >
+            <span className="text-white font-bold flex items-center gap-2">
+              🏆 <span>Leaderboard</span>
+            </span>
+            <span className="text-slate-400 text-sm">{showLeaderboard ? "▲ Hide" : "▼ Show"}</span>
+          </button>
+
+          {showLeaderboard && (
+            <div
+              className="mt-2 rounded-xl overflow-hidden"
+              style={{ border: "1px solid rgba(255,255,255,0.08)", background: "rgba(0,0,0,0.4)" }}
+            >
+              <div className="px-5 py-2 text-xs text-slate-500 uppercase tracking-widest border-b border-white/5 grid grid-cols-[2rem_1fr_auto_auto] gap-3">
+                <span>#</span><span>Level</span><span className="text-right">Best Time</span><span className="text-right">Coins</span>
+              </div>
+              {leaderboardRows.length === 0 ? (
+                <div className="px-5 py-4 text-slate-500 text-sm">No records yet — complete a level to appear here!</div>
+              ) : (
+                leaderboardRows.map((row, i) => {
+                  const theme = THEMES[row.level.id];
+                  const coinInfo = coinsByLevel[row.level.id];
+                  const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}.`;
+                  return (
+                    <div
+                      key={row.level.id}
+                      className="px-5 py-3 grid grid-cols-[2rem_1fr_auto_auto] gap-3 items-center border-b border-white/5 last:border-0"
+                      style={{ background: i === 0 ? "rgba(251,191,36,0.05)" : "transparent" }}
+                    >
+                      <span className="text-base leading-none">{medal}</span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-xs font-bold px-1.5 py-0.5 rounded"
+                          style={{ background: `${theme.cardAccent}22`, color: theme.cardAccent }}>
+                          Lv{row.level.id}
+                        </span>
+                        <span className="text-white text-sm truncate">{row.level.name}</span>
+                        {row.level.id === SECRET_LEVEL_ID && (
+                          <span className="text-xs" style={{ color: "#e879f9" }}>✦</span>
+                        )}
+                      </div>
+                      <span className="font-mono text-sm tabular-nums" style={{ color: i === 0 ? "#fbbf24" : "#94a3b8" }}>
+                        {formatTime(row.time)}
+                      </span>
+                      <span className="font-mono text-xs text-slate-500 text-right">
+                        {coinInfo ? `${coinInfo.collected}/${coinInfo.total}` : "—"}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <p className="mt-8 text-slate-600 text-xs select-none">
         Arrow keys / WASD to move · Space to jump

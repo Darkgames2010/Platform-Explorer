@@ -8,11 +8,21 @@ const CANVAS_HEIGHT = 520;
 
 interface Props {
   levelId: number;
+  bestTime?: number;
   onBack: () => void;
-  onComplete: (levelId: number, collected: number, total: number) => void;
+  onComplete: (levelId: number, collected: number, total: number, time: number) => void;
 }
 
-export default function Game({ levelId, onBack, onComplete }: Props) {
+function formatTime(ms: number): string {
+  const totalTenths = Math.floor(ms / 100);
+  const tenths = totalTenths % 10;
+  const totalSecs = Math.floor(totalTenths / 10);
+  const mins = Math.floor(totalSecs / 60);
+  const secs = totalSecs % 60;
+  return `${mins}:${secs.toString().padStart(2, "0")}.${tenths}`;
+}
+
+export default function Game({ levelId, bestTime, onBack, onComplete }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const jumpPressedRef = useRef(false);
@@ -21,8 +31,13 @@ export default function Game({ levelId, onBack, onComplete }: Props) {
   const completedCalledRef = useRef(false);
   const canvasWidthRef = useRef(800);
   const lastRenderTimeRef = useRef<number>(performance.now());
+  const startTimeRef = useRef<number>(Date.now());
+  const finalTimeRef = useRef<number | null>(null);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [isNewRecord, setIsNewRecord] = useState(false);
 
   const level = LEVELS.find((l) => l.id === levelId)!;
+  const accentColor = level?.theme?.cardAccent ?? "#4ade80";
 
   const setGameState = useCallback((updater: (s: GameState) => GameState) => {
     setGameStateRaw((prev) => {
@@ -33,8 +48,14 @@ export default function Game({ levelId, onBack, onComplete }: Props) {
     });
   }, []);
 
+  // init level
   useEffect(() => {
     completedCalledRef.current = false;
+    finalTimeRef.current = null;
+    startTimeRef.current = Date.now();
+    setElapsedMs(0);
+    setIsNewRecord(false);
+
     const canvas = canvasRef.current;
     if (!canvas) return;
     const updateSize = () => {
@@ -52,6 +73,17 @@ export default function Game({ levelId, onBack, onComplete }: Props) {
     return () => window.removeEventListener("resize", updateSize);
   }, [levelId]);
 
+  // live timer — ticks every 100ms, stops when completed
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (finalTimeRef.current === null) {
+        setElapsedMs(Date.now() - startTimeRef.current);
+      }
+    }, 100);
+    return () => clearInterval(id);
+  }, []);
+
+  // keyboard input
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") { onBack(); return; }
@@ -75,15 +107,21 @@ export default function Game({ levelId, onBack, onComplete }: Props) {
 
   useGameLoop(() => stateRef.current!, setGameState, keysRef, jumpPressedRef);
 
+  // completion detection
   useEffect(() => {
     if (!gameState) return;
     if (gameState.completed && !completedCalledRef.current &&
         gameState.completionTimer >= COMPLETION_DURATION) {
       completedCalledRef.current = true;
-      onComplete(levelId, gameState.collectedCoins, gameState.totalCoins);
+      const finalTime = (Date.now() - startTimeRef.current) / 1000;
+      finalTimeRef.current = finalTime;
+      const record = bestTime === undefined || finalTime < bestTime;
+      setIsNewRecord(record);
+      onComplete(levelId, gameState.collectedCoins, gameState.totalCoins, finalTime);
     }
-  }, [gameState?.completionTimer, gameState?.completed, levelId, onComplete]);
+  }, [gameState?.completionTimer, gameState?.completed, levelId, onComplete, bestTime]);
 
+  // render
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !gameState) return;
@@ -103,7 +141,7 @@ export default function Game({ levelId, onBack, onComplete }: Props) {
   }, []);
   const handleTouchJump  = useCallback(() => { jumpPressedRef.current = true; }, []);
 
-  const accentColor = level?.theme?.cardAccent ?? "#4ade80";
+  const displayMs = finalTimeRef.current !== null ? finalTimeRef.current * 1000 : elapsedMs;
 
   return (
     <div
@@ -123,13 +161,36 @@ export default function Game({ levelId, onBack, onComplete }: Props) {
         <div className="w-16" />
       </div>
 
-      <div className="w-full max-w-[900px] px-2">
+      <div className="w-full max-w-[900px] px-2 relative">
         <canvas
           ref={canvasRef}
           className="block w-full rounded-xl border-2 shadow-2xl shadow-black/60"
           style={{ imageRendering: "pixelated", touchAction: "none", borderColor: `${accentColor}44` }}
           tabIndex={0}
         />
+
+        {/* Live timer overlay */}
+        <div
+          className="absolute top-2 left-1/2 -translate-x-1/2 flex flex-col items-center gap-0.5 pointer-events-none select-none"
+        >
+          <div
+            className="px-3 py-1 rounded-lg text-sm font-mono font-bold tracking-widest"
+            style={{
+              background: "rgba(0,0,0,0.6)",
+              color: isNewRecord && finalTimeRef.current !== null ? "#fbbf24" : "#e2e8f0",
+              border: `1px solid ${isNewRecord && finalTimeRef.current !== null ? "#fbbf2466" : "rgba(255,255,255,0.08)"}`,
+              boxShadow: isNewRecord && finalTimeRef.current !== null ? "0 0 12px #fbbf2444" : "none",
+            }}
+          >
+            ⏱ {formatTime(displayMs)}
+            {isNewRecord && finalTimeRef.current !== null && " 🏆"}
+          </div>
+          {bestTime !== undefined && finalTimeRef.current === null && (
+            <div className="text-[10px] font-mono" style={{ color: "rgba(255,255,255,0.3)" }}>
+              best {formatTime(bestTime * 1000)}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="flex gap-4 mt-5 select-none">
