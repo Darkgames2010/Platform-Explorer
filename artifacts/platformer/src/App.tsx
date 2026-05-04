@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import MainMenu from "@/pages/MainMenu";
 import Game from "@/pages/Game";
+import { MAIN_LEVEL_IDS } from "@/game/levels";
 
 type Screen = "menu" | "game";
 
@@ -25,8 +26,7 @@ function loadProgress(): Record<number, LevelProgress> {
 function saveProgress(progress: Record<number, LevelProgress>) {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
-  } catch {
-  }
+  } catch {}
 }
 
 export default function App() {
@@ -71,6 +71,11 @@ export default function App() {
     coinsByLevel[Number(k)] = { collected: v.collected, total: v.total };
   }
 
+  const secretUnlocked = MAIN_LEVEL_IDS.every((id) => {
+    const p = progress[id];
+    return p && p.total > 0 && p.collected >= p.total;
+  });
+
   if (screen === "game") {
     return (
       <Game
@@ -86,6 +91,7 @@ export default function App() {
       onSelectLevel={handleSelectLevel}
       completedLevels={completedLevels}
       coinsByLevel={coinsByLevel}
+      secretUnlocked={secretUnlocked}
     />
   );
 }
