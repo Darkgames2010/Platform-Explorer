@@ -1,0 +1,111 @@
+export type AchievementCategory = "completion" | "coins" | "speed" | "secret";
+
+export interface Achievement {
+  id: string;
+  name: string;
+  description: string;
+  reward: number;
+  category: AchievementCategory;
+  icon: string;
+}
+
+export interface AchievementContext {
+  progress: Record<number, {
+    collected: number;
+    total: number;
+    completed: boolean;
+    bestTime?: number;
+  }>;
+  secretUnlocked: boolean;
+}
+
+// ── Achievement definitions ────────────────────────────────────────────────────
+
+export const ACHIEVEMENTS: Achievement[] = [
+  // Completion
+  { id: "level1_done", name: "First Steps",         description: "Complete Level 1",                     reward:  5, category: "completion", icon: "🌿" },
+  { id: "level2_done", name: "Forest Explorer",     description: "Complete Level 2",                     reward:  5, category: "completion", icon: "🌲" },
+  { id: "level3_done", name: "Summit Reached",      description: "Complete Level 3",                     reward:  5, category: "completion", icon: "⛰️"  },
+  { id: "level4_done", name: "Too Hot",             description: "Complete Level 4",                     reward:  5, category: "completion", icon: "🌋" },
+  { id: "level5_done", name: "Ice Cold",            description: "Complete Level 5",                     reward:  5, category: "completion", icon: "❄️"  },
+
+  // Coins
+  { id: "coins1_100",  name: "Golden Meadow",       description: "Collect all coins in Level 1",         reward:  8, category: "coins", icon: "🌾" },
+  { id: "coins2_100",  name: "Forest Fortune",      description: "Collect all coins in Level 2",         reward:  8, category: "coins", icon: "🍀" },
+  { id: "coins3_100",  name: "Summit Stash",        description: "Collect all coins in Level 3",         reward: 10, category: "coins", icon: "💎" },
+  { id: "coins4_100",  name: "Lava Loot",           description: "Collect all coins in Level 4",         reward: 10, category: "coins", icon: "🔥" },
+  { id: "coins5_100",  name: "Frozen Treasure",     description: "Collect all coins in Level 5",         reward: 10, category: "coins", icon: "🧊" },
+  { id: "coins_all",   name: "Completionist",       description: "100% coins on every level (1–5)",      reward: 25, category: "coins", icon: "👑" },
+
+  // Speed
+  { id: "speed1",      name: "Quick Start",         description: "Beat Level 1 in under 80 seconds",    reward: 12, category: "speed", icon: "⚡" },
+  { id: "speed2",      name: "Forest Flash",        description: "Beat Level 2 in under 90 seconds",    reward: 12, category: "speed", icon: "💨" },
+  { id: "speed3",      name: "Mountain Sprinter",   description: "Beat Level 3 in under 100 seconds",   reward: 12, category: "speed", icon: "🏔️" },
+  { id: "speed4",      name: "Heat Runner",         description: "Beat Level 4 in under 100 seconds",   reward: 12, category: "speed", icon: "🏃" },
+  { id: "speed5",      name: "Blizzard Blazer",     description: "Beat Level 5 in under 120 seconds",   reward: 12, category: "speed", icon: "🌀" },
+
+  // Secret
+  { id: "secret_found",    name: "Through the Crack",  description: "Unlock the secret level",              reward: 20, category: "secret", icon: "🕳️" },
+  { id: "dimension_done",  name: "Void Walker",         description: "Escape the Hidden Dimension",          reward: 50, category: "secret", icon: "🌌" },
+];
+
+// ── Per-achievement unlock check ───────────────────────────────────────────────
+
+const SPEED_LIMITS: Record<string, number> = {
+  speed1: 80, speed2: 90, speed3: 100, speed4: 100, speed5: 120,
+};
+const LEVEL_FOR_ID: Record<string, number> = {
+  level1_done: 1, level2_done: 2, level3_done: 3, level4_done: 4, level5_done: 5,
+  coins1_100: 1, coins2_100: 2, coins3_100: 3, coins4_100: 4, coins5_100: 5,
+  speed1: 1, speed2: 2, speed3: 3, speed4: 4, speed5: 5,
+};
+
+export function isAchievementUnlocked(id: string, ctx: AchievementContext): boolean {
+  const { progress, secretUnlocked } = ctx;
+  const p = (lvl: number) => progress[lvl];
+
+  if (id in LEVEL_FOR_ID) {
+    const lvl = LEVEL_FOR_ID[id];
+    if (id.startsWith("level")) return p(lvl)?.completed === true;
+    if (id.startsWith("coins")) {
+      const lp = p(lvl);
+      return !!lp && lp.total > 0 && lp.collected >= lp.total;
+    }
+    if (id.startsWith("speed")) {
+      const lp = p(lvl);
+      return !!lp?.completed && lp.bestTime !== undefined && lp.bestTime <= SPEED_LIMITS[id];
+    }
+  }
+  if (id === "coins_all") return secretUnlocked; // same condition
+  if (id === "secret_found") return secretUnlocked;
+  if (id === "dimension_done") return p(6)?.completed === true;
+  return false;
+}
+
+// ── Save / load ────────────────────────────────────────────────────────────────
+
+const ACH_KEY = "platformer_achievements_v1";
+
+export interface AchievementSave {
+  claimed: string[];
+}
+
+export function loadAchievementSave(): AchievementSave {
+  try {
+    const raw = localStorage.getItem(ACH_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<AchievementSave>;
+      return { claimed: parsed.claimed ?? [] };
+    }
+  } catch {}
+  return { claimed: [] };
+}
+
+export function saveAchievementSave(save: AchievementSave) {
+  try { localStorage.setItem(ACH_KEY, JSON.stringify(save)); } catch {}
+}
+
+export function computeAchievementCoins(claimed: string[]): number {
+  const claimedSet = new Set(claimed);
+  return ACHIEVEMENTS.filter((a) => claimedSet.has(a.id)).reduce((sum, a) => sum + a.reward, 0);
+}

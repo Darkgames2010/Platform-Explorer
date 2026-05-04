@@ -3,13 +3,18 @@ import MainMenu from "@/pages/MainMenu";
 import Game from "@/pages/Game";
 import Store from "@/pages/Store";
 import Credits from "@/pages/Credits";
+import Achievements from "@/pages/Achievements";
 import { MAIN_LEVEL_IDS } from "@/game/levels";
 import { SKINS, loadSkinData, saveSkinData, SkinSave, resolveActiveSkin, CUSTOM_SKIN_ID } from "@/game/skins";
 import type { CustomColors } from "@/game/skins";
 import { loadAbility, saveAbility } from "@/game/abilities";
 import type { AbilityId } from "@/game/abilities";
+import {
+  loadAchievementSave, saveAchievementSave, computeAchievementCoins,
+  isAchievementUnlocked, ACHIEVEMENTS,
+} from "@/game/achievements";
 
-type Screen = "menu" | "game" | "store" | "credits";
+type Screen = "menu" | "game" | "store" | "credits" | "achievements";
 
 interface LevelProgress {
   collected: number;
@@ -38,9 +43,11 @@ export default function App() {
   const [progress, setProgress] = useState<Record<number, LevelProgress>>(loadProgress);
   const [skinSave, setSkinSave] = useState<SkinSave>(loadSkinData);
   const [activeAbility, setActiveAbility] = useState<AbilityId>(loadAbility);
+  const [achievementSave, setAchievementSave] = useState(loadAchievementSave);
 
   const totalCoinsCollected = Object.values(progress).reduce((sum, p) => sum + p.collected, 0);
-  const wallet = totalCoinsCollected - skinSave.totalSpent;
+  const achievementCoins = computeAchievementCoins(achievementSave.claimed);
+  const wallet = totalCoinsCollected + achievementCoins - skinSave.totalSpent;
 
   const activeSkin = useMemo(() => resolveActiveSkin(skinSave), [skinSave]);
 
@@ -123,6 +130,19 @@ export default function App() {
     return p && p.total > 0 && p.collected >= p.total;
   });
 
+  const achCtx = useMemo(() => ({ progress, secretUnlocked }), [progress, secretUnlocked]);
+
+  const handleClaim = useCallback((id: string) => {
+    setAchievementSave((prev) => {
+      if (prev.claimed.includes(id)) return prev;
+      const ach = ACHIEVEMENTS.find((a) => a.id === id);
+      if (!ach || !isAchievementUnlocked(id, { progress, secretUnlocked })) return prev;
+      const next = { claimed: [...prev.claimed, id] };
+      saveAchievementSave(next);
+      return next;
+    });
+  }, [progress, secretUnlocked]);
+
   // Auto-unlock void skin when all main levels are 100% coins
   useEffect(() => {
     if (!secretUnlocked) return;
@@ -136,6 +156,17 @@ export default function App() {
 
   if (screen === "credits") {
     return <Credits onBack={() => setScreen("menu")} />;
+  }
+
+  if (screen === "achievements") {
+    return (
+      <Achievements
+        onBack={() => setScreen("menu")}
+        ctx={achCtx}
+        claimed={achievementSave.claimed}
+        onClaim={handleClaim}
+      />
+    );
   }
 
   if (screen === "game") {
@@ -169,6 +200,7 @@ export default function App() {
     <MainMenu
       onSelectLevel={handleSelectLevel}
       onOpenStore={() => setScreen("store")}
+      onOpenAchievements={() => setScreen("achievements")}
       completedLevels={completedLevels}
       coinsByLevel={coinsByLevel}
       bestTimesByLevel={bestTimesByLevel}

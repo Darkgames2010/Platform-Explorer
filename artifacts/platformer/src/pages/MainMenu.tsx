@@ -11,6 +11,7 @@ const _CUSTOM_SKIN_ID = CUSTOM_SKIN_ID;
 interface Props {
   onSelectLevel: (levelId: number) => void;
   onOpenStore: () => void;
+  onOpenAchievements: () => void;
   completedLevels: Set<number>;
   coinsByLevel: Record<number, { collected: number; total: number }>;
   bestTimesByLevel: Record<number, number>;
@@ -302,7 +303,7 @@ function ColorModal({
 }
 
 export default function MainMenu({
-  onSelectLevel, onOpenStore, completedLevels, coinsByLevel, bestTimesByLevel,
+  onSelectLevel, onOpenStore, onOpenAchievements, completedLevels, coinsByLevel, bestTimesByLevel,
   secretUnlocked, wallet, activeSkinId, customColors, onChangeColors, activeSkin,
   activeAbility, onChangeAbility,
 }: Props) {
@@ -367,6 +368,13 @@ export default function MainMenu({
           style={{ background: "rgba(168,85,247,0.12)", border: "1px solid rgba(168,85,247,0.3)", color: "#c084fc" }}
         >
           🛒 Store
+        </button>
+        <button
+          onClick={onOpenAchievements}
+          className="flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm transition-all hover:scale-105 active:scale-95"
+          style={{ background: "rgba(234,179,8,0.1)", border: "1px solid rgba(234,179,8,0.28)", color: "#facc15" }}
+        >
+          🏆 Achievements
         </button>
         <button
           onClick={() => setShowColorModal(true)}
