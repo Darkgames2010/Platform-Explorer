@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { LEVELS, THEMES, MAIN_LEVEL_IDS, SECRET_LEVEL_ID } from "@/game/levels";
 import { CUSTOM_SKIN_ID } from "@/game/skins";
-import type { CustomColors } from "@/game/skins";
-import { PLAYER_WIDTH, PLAYER_HEIGHT } from "@/game/engine";
+import type { CustomColors, Skin } from "@/game/skins";
+import { drawPlayerSkin } from "@/game/costumes";
+
+const _CUSTOM_SKIN_ID = CUSTOM_SKIN_ID;
 
 interface Props {
   onSelectLevel: (levelId: number) => void;
@@ -15,6 +17,7 @@ interface Props {
   activeSkinId: string;
   customColors: CustomColors;
   onChangeColors: (colors: CustomColors) => void;
+  activeSkin: Skin;
 }
 
 const DIFFICULTY_LABELS = ["", "Easy", "Moderate", "Hard", "Very Hard", "Expert"];
@@ -49,8 +52,7 @@ function RainbowBorder({ active }: { active: boolean }) {
       [0, 60, 120, 180, 240].forEach((hue, i, arr) => {
         grad.addColorStop(i / (arr.length - 1), `hsl(${(t * 60 + hue) % 360}, 100%, 65%)`);
       });
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = grad; ctx.lineWidth = 3;
       ctx.strokeRect(1.5, 1.5, w - 3, h - 3);
       t += 0.015;
       rafRef.current = requestAnimationFrame(draw);
@@ -60,80 +62,49 @@ function RainbowBorder({ active }: { active: boolean }) {
   }, [active]);
   if (!active) return null;
   return (
-    <canvas
-      ref={canvasRef} width={600} height={200}
-      className="absolute inset-0 w-full h-full rounded-2xl pointer-events-none"
-    />
+    <canvas ref={canvasRef} width={600} height={200}
+      className="absolute inset-0 w-full h-full rounded-2xl pointer-events-none" />
   );
 }
 
-// Draw a mini player preview onto the canvas
-function drawPreviewPlayer(
-  canvas: HTMLCanvasElement,
-  body: string, eye: string, pupil: string,
-) {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const cw = canvas.width, ch = canvas.height;
-  ctx.clearRect(0, 0, cw, ch);
+// Mini live preview canvas for the color picker modal
+function PlayerPreview({ skin }: { skin: Skin }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const PW = 36, PH = 48;
+  const CW = 90, CH = 110;
+  const SCALE = 1.6;
+  const TX = (CW - PW * SCALE) / 2;
+  const TY = 24;
+  const rafRef = useRef<number>(0);
 
-  const scale = Math.min(cw / (PLAYER_WIDTH + 20), ch / (PLAYER_HEIGHT + 20));
-  const pw = PLAYER_WIDTH * scale;
-  const ph = PLAYER_HEIGHT * scale;
-  const px = (cw - pw) / 2;
-  const py = (ch - ph) / 2;
-  const rx = 8 * scale;
+  useEffect(() => {
+    let t = 0;
+    const draw = () => {
+      const canvas = ref.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.clearRect(0, 0, CW, CH);
+      ctx.save();
+      ctx.translate(TX, TY);
+      ctx.scale(SCALE, SCALE);
+      drawPlayerSkin(ctx, 0, 0, PW, PH, true, false, t, skin);
+      ctx.restore();
+      t += 0.016;
+      rafRef.current = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(rafRef.current);
+  }, [skin, TX, TY, SCALE, PW, PH, CW, CH]);
 
-  // body
-  ctx.save();
-  ctx.fillStyle = body;
-  ctx.beginPath();
-  ctx.moveTo(px + rx, py);
-  ctx.lineTo(px + pw - rx, py);
-  ctx.quadraticCurveTo(px + pw, py, px + pw, py + rx);
-  ctx.lineTo(px + pw, py + ph - rx);
-  ctx.quadraticCurveTo(px + pw, py + ph, px + pw - rx, py + ph);
-  ctx.lineTo(px + rx, py + ph);
-  ctx.quadraticCurveTo(px, py + ph, px, py + ph - rx);
-  ctx.lineTo(px, py + rx);
-  ctx.quadraticCurveTo(px, py, px + rx, py);
-  ctx.closePath();
-  ctx.fill();
-
-  // underside shadow
-  ctx.fillStyle = "rgba(0,0,0,0.18)";
-  ctx.fillRect(px + 4 * scale, py + ph * 0.52, pw - 8 * scale, ph * 0.44);
-
-  // eye white
-  const eyeR = 6 * scale;
-  const eyeX = px + pw * 0.62;
-  const eyeY = py + ph * 0.28;
-  ctx.beginPath();
-  ctx.arc(eyeX, eyeY, eyeR, 0, Math.PI * 2);
-  ctx.fillStyle = eye;
-  ctx.fill();
-
-  // pupil
-  ctx.beginPath();
-  ctx.arc(eyeX + 1.5 * scale, eyeY + scale, eyeR * 0.5, 0, Math.PI * 2);
-  ctx.fillStyle = pupil;
-  ctx.fill();
-
-  // glint
-  ctx.beginPath();
-  ctx.arc(eyeX - eyeR * 0.25, eyeY - eyeR * 0.3, eyeR * 0.22, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(255,255,255,0.7)";
-  ctx.fill();
-  ctx.restore();
+  return <canvas ref={ref} width={CW} height={CH} style={{ imageRendering: "pixelated" }} />;
 }
 
-function ColorPicker({
-  label, value, onChange,
-}: { label: string; value: string; onChange: (v: string) => void }) {
+function ColorSwatch({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <div className="flex items-center gap-3">
-      <span className="text-slate-400 text-xs w-10">{label}</span>
+      <span className="text-slate-400 text-xs w-10 shrink-0">{label}</span>
       <button
         onClick={() => inputRef.current?.click()}
         className="w-8 h-8 rounded-lg border-2 border-white/20 shadow-md transition hover:scale-110 active:scale-95 shrink-0"
@@ -141,37 +112,33 @@ function ColorPicker({
         title={value}
       />
       <span className="text-slate-500 text-xs font-mono">{value.toUpperCase()}</span>
-      <input
-        ref={inputRef}
-        type="color"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="sr-only"
-      />
+      <input ref={inputRef} type="color" value={value}
+        onChange={(e) => onChange(e.target.value)} className="sr-only" />
     </div>
   );
 }
 
-function ColorCustomizer({
-  customColors, activeSkinId, onChangeColors,
+function ColorModal({
+  customColors, activeSkinId, activeSkin, onChangeColors, onClose,
 }: {
   customColors: CustomColors;
   activeSkinId: string;
+  activeSkin: Skin;
   onChangeColors: (c: CustomColors) => void;
+  onClose: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [local, setLocal] = useState<CustomColors>(customColors);
-  const previewRef = useRef<HTMLCanvasElement>(null);
 
-  // keep local in sync when parent changes (e.g. on mount)
-  useEffect(() => { setLocal(customColors); }, [customColors]);
-
-  // redraw preview whenever local colors change
-  useEffect(() => {
-    if (previewRef.current) {
-      drawPreviewPlayer(previewRef.current, local.body, local.eye, local.pupil);
-    }
-  }, [local]);
+  // Build a preview skin that reflects live local colors
+  const previewSkin: Skin = {
+    id: _CUSTOM_SKIN_ID,
+    name: "Custom",
+    description: "",
+    price: 0,
+    bodyColor: local.body,
+    eyeColor: local.eye,
+    pupilColor: local.pupil,
+  };
 
   const handleChange = (field: keyof CustomColors, value: string) => {
     const next = { ...local, [field]: value };
@@ -185,78 +152,67 @@ function ColorCustomizer({
     onChangeColors(next);
   };
 
-  const isActive = activeSkinId === CUSTOM_SKIN_ID;
+  const isActive = activeSkinId === _CUSTOM_SKIN_ID;
 
   return (
-    <div className="w-full">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center justify-between px-5 py-3 rounded-xl transition-all duration-200 hover:bg-white/5 focus:outline-none"
-        style={{ border: "1px solid rgba(255,255,255,0.08)", background: "rgba(0,0,0,0.25)" }}
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ background: "rgba(0,0,0,0.7)" }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div
+        className="w-full max-w-sm rounded-2xl p-6"
+        style={{ background: "linear-gradient(135deg, #1e1b4b 0%, #0f0e17 100%)", border: "1px solid rgba(99,102,241,0.3)", boxShadow: "0 0 40px rgba(99,102,241,0.2)" }}
       >
-        <span className="text-white font-bold flex items-center gap-2">
-          🎨 <span>Custom Skin Color</span>
-          {isActive && (
-            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
-              style={{ background: "#22c55e22", color: "#4ade80", border: "1px solid #4ade8044" }}>
-              ACTIVE
-            </span>
-          )}
-        </span>
-        <span className="text-slate-400 text-sm">{open ? "▲ Hide" : "▼ Show"}</span>
-      </button>
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <h2 className="text-white font-black text-lg">🎨 Custom Colors</h2>
+            {isActive && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full mt-0.5 inline-block"
+                style={{ background: "#22c55e22", color: "#4ade80", border: "1px solid #4ade8044" }}>
+                ACTIVE SKIN
+              </span>
+            )}
+          </div>
+          <button onClick={onClose}
+            className="text-slate-400 hover:text-white text-xl leading-none transition w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10">
+            ✕
+          </button>
+        </div>
 
-      {open && (
-        <div
-          className="mt-2 rounded-xl p-5"
-          style={{ border: "1px solid rgba(255,255,255,0.1)", background: "rgba(0,0,0,0.45)" }}
-        >
-          <div className="flex gap-5 items-center">
-            {/* live preview canvas */}
-            <div
-              className="shrink-0 rounded-xl flex items-center justify-center"
-              style={{
-                width: 88, height: 108,
-                background: "rgba(255,255,255,0.04)",
-                border: "1px solid rgba(255,255,255,0.08)",
-              }}
-            >
-              <canvas
-                ref={previewRef}
-                width={80}
-                height={100}
-                style={{ imageRendering: "pixelated" }}
-              />
-            </div>
-
-            {/* pickers */}
-            <div className="flex flex-col gap-3 flex-1">
-              <ColorPicker label="Body" value={local.body} onChange={(v) => handleChange("body", v)} />
-              <ColorPicker label="Eye" value={local.eye} onChange={(v) => handleChange("eye", v)} />
-              <ColorPicker label="Pupil" value={local.pupil} onChange={(v) => handleChange("pupil", v)} />
-            </div>
+        <div className="flex gap-5 items-center mb-5">
+          {/* live preview */}
+          <div className="shrink-0 rounded-xl flex items-center justify-center"
+            style={{ width: 90, height: 110, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
+            <PlayerPreview skin={previewSkin} />
           </div>
 
-          <div className="mt-4 flex items-center justify-between">
-            <p className="text-slate-600 text-xs">Changes apply immediately in-game</p>
-            <button
-              onClick={handleReset}
-              className="text-xs text-slate-400 hover:text-white transition px-3 py-1.5 rounded-lg hover:bg-white/5"
-            >
-              ↺ Reset
-            </button>
+          {/* color pickers */}
+          <div className="flex flex-col gap-3 flex-1">
+            <ColorSwatch label="Body" value={local.body} onChange={(v) => handleChange("body", v)} />
+            <ColorSwatch label="Eye" value={local.eye} onChange={(v) => handleChange("eye", v)} />
+            <ColorSwatch label="Pupil" value={local.pupil} onChange={(v) => handleChange("pupil", v)} />
           </div>
         </div>
-      )}
+
+        <div className="flex items-center justify-between pt-3 border-t border-white/10">
+          <p className="text-slate-600 text-xs">Applies instantly in-game</p>
+          <button onClick={handleReset}
+            className="text-xs text-slate-400 hover:text-white transition px-3 py-1.5 rounded-lg hover:bg-white/5">
+            ↺ Reset
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
 
 export default function MainMenu({
   onSelectLevel, onOpenStore, completedLevels, coinsByLevel, bestTimesByLevel,
-  secretUnlocked, wallet, activeSkinId, customColors, onChangeColors,
+  secretUnlocked, wallet, activeSkinId, customColors, onChangeColors, activeSkin,
 }: Props) {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [showColorModal, setShowColorModal] = useState(false);
 
   const hasAnyTime = Object.keys(bestTimesByLevel).length > 0;
 
@@ -273,6 +229,16 @@ export default function MainMenu({
       className="min-h-screen flex flex-col items-center justify-center py-10"
       style={{ background: "linear-gradient(160deg, #0f0e17 0%, #1a1a2e 100%)" }}
     >
+      {showColorModal && (
+        <ColorModal
+          customColors={customColors}
+          activeSkinId={activeSkinId}
+          activeSkin={activeSkin}
+          onChangeColors={onChangeColors}
+          onClose={() => setShowColorModal(false)}
+        />
+      )}
+
       <div className="mb-8 text-center select-none">
         <h1 className="text-5xl font-black tracking-tight text-white drop-shadow-lg">
           🟠 Platformer
@@ -280,7 +246,7 @@ export default function MainMenu({
         <p className="mt-2 text-slate-400 text-sm tracking-widest uppercase">Select a Level</p>
       </div>
 
-      {/* top bar: wallet + store */}
+      {/* top bar */}
       <div className="flex items-center gap-3 mb-6">
         <div
           className="flex items-center gap-2 px-4 py-2 rounded-xl"
@@ -293,13 +259,23 @@ export default function MainMenu({
         <button
           onClick={onOpenStore}
           className="flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm transition-all hover:scale-105 active:scale-95"
+          style={{ background: "rgba(168,85,247,0.12)", border: "1px solid rgba(168,85,247,0.3)", color: "#c084fc" }}
+        >
+          🛒 Store
+        </button>
+        <button
+          onClick={() => setShowColorModal(true)}
+          className="flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm transition-all hover:scale-105 active:scale-95 relative"
           style={{
-            background: "rgba(168,85,247,0.12)",
-            border: "1px solid rgba(168,85,247,0.3)",
-            color: "#c084fc",
+            background: activeSkinId === _CUSTOM_SKIN_ID ? "rgba(99,102,241,0.2)" : "rgba(99,102,241,0.1)",
+            border: `1px solid ${activeSkinId === _CUSTOM_SKIN_ID ? "rgba(99,102,241,0.5)" : "rgba(99,102,241,0.25)"}`,
+            color: "#818cf8",
           }}
         >
-          🛒 Skin Store
+          🎨 Colors
+          {activeSkinId === _CUSTOM_SKIN_ID && (
+            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-indigo-400 border border-[#0f0e17]" />
+          )}
         </button>
       </div>
 
@@ -331,27 +307,21 @@ export default function MainMenu({
                 </span>
                 {done && <span className="text-2xl leading-none" style={{ filter: "drop-shadow(0 0 8px #fbbf24)" }}>⭐</span>}
               </div>
-
               <h2 className="text-white font-bold text-lg leading-tight">{level.name}</h2>
               <p className="text-slate-400 text-xs mt-1">{level.subtitle}</p>
-
               <div className="mt-4 flex items-center justify-between">
                 <span className="text-xs font-semibold px-2 py-0.5 rounded-full"
                   style={{ background: `${diffColor}22`, color: diffColor, border: `1px solid ${diffColor}44` }}>
                   {DIFFICULTY_LABELS[level.difficulty]}
                 </span>
-                {coinInfo && (
-                  <span className="text-xs text-amber-400 font-mono">🪙 {coinInfo.collected}/{coinInfo.total}</span>
-                )}
+                {coinInfo && <span className="text-xs text-amber-400 font-mono">🪙 {coinInfo.collected}/{coinInfo.total}</span>}
               </div>
-
               {bestTime !== undefined && (
                 <div className="mt-2 flex items-center gap-1.5">
                   <span className="text-xs font-mono" style={{ color: theme.cardAccent }}>⏱ {formatTime(bestTime)}</span>
                   <span className="text-[10px] text-slate-500">best</span>
                 </div>
               )}
-
               <div className="mt-2 h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
                 {coinInfo && coinInfo.total > 0 && (
                   <div className="h-full rounded-full transition-all duration-700"
@@ -439,34 +409,20 @@ export default function MainMenu({
         )}
       </div>
 
-      {/* color customizer */}
-      <div className="mt-6 px-6 w-full max-w-3xl">
-        <ColorCustomizer
-          customColors={customColors}
-          activeSkinId={activeSkinId}
-          onChangeColors={onChangeColors}
-        />
-      </div>
-
       {/* leaderboard */}
       {hasAnyTime && (
-        <div className="mt-4 px-6 w-full max-w-3xl">
+        <div className="mt-6 px-6 w-full max-w-3xl">
           <button
             onClick={() => setShowLeaderboard((v) => !v)}
             className="w-full flex items-center justify-between px-5 py-3 rounded-xl transition-all duration-200 hover:bg-white/5 focus:outline-none"
             style={{ border: "1px solid rgba(255,255,255,0.08)", background: "rgba(0,0,0,0.25)" }}
           >
-            <span className="text-white font-bold flex items-center gap-2">
-              🏆 <span>Leaderboard</span>
-            </span>
+            <span className="text-white font-bold flex items-center gap-2">🏆 <span>Leaderboard</span></span>
             <span className="text-slate-400 text-sm">{showLeaderboard ? "▲ Hide" : "▼ Show"}</span>
           </button>
-
           {showLeaderboard && (
-            <div
-              className="mt-2 rounded-xl overflow-hidden"
-              style={{ border: "1px solid rgba(255,255,255,0.08)", background: "rgba(0,0,0,0.4)" }}
-            >
+            <div className="mt-2 rounded-xl overflow-hidden"
+              style={{ border: "1px solid rgba(255,255,255,0.08)", background: "rgba(0,0,0,0.4)" }}>
               <div className="px-5 py-2 text-xs text-slate-500 uppercase tracking-widest border-b border-white/5 grid grid-cols-[2rem_1fr_auto_auto] gap-3">
                 <span>#</span><span>Level</span><span className="text-right">Best Time</span><span className="text-right">Coins</span>
               </div>
@@ -475,11 +431,9 @@ export default function MainMenu({
                 const coinInfo = coinsByLevel[row.level.id];
                 const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}.`;
                 return (
-                  <div
-                    key={row.level.id}
+                  <div key={row.level.id}
                     className="px-5 py-3 grid grid-cols-[2rem_1fr_auto_auto] gap-3 items-center border-b border-white/5 last:border-0"
-                    style={{ background: i === 0 ? "rgba(251,191,36,0.05)" : "transparent" }}
-                  >
+                    style={{ background: i === 0 ? "rgba(251,191,36,0.05)" : "transparent" }}>
                     <span className="text-base leading-none">{medal}</span>
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="text-xs font-bold px-1.5 py-0.5 rounded"
@@ -487,9 +441,7 @@ export default function MainMenu({
                         Lv{row.level.id}
                       </span>
                       <span className="text-white text-sm truncate">{row.level.name}</span>
-                      {row.level.id === SECRET_LEVEL_ID && (
-                        <span className="text-xs" style={{ color: "#e879f9" }}>✦</span>
-                      )}
+                      {row.level.id === SECRET_LEVEL_ID && <span className="text-xs" style={{ color: "#e879f9" }}>✦</span>}
                     </div>
                     <span className="font-mono text-sm tabular-nums" style={{ color: i === 0 ? "#fbbf24" : "#94a3b8" }}>
                       {formatTime(row.time)}

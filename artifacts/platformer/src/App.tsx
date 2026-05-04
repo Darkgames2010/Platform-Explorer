@@ -150,6 +150,7 @@ export default function App() {
       activeSkinId={skinSave.active}
       customColors={skinSave.customColors}
       onChangeColors={handleCustomize}
+      activeSkin={activeSkin}
     />
   );
 }

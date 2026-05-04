@@ -2,6 +2,7 @@ import type { GameState, Enemy, Platform, Checkpoint, Player } from "./types";
 import type { Skin } from "./skins";
 import { PLAYER_WIDTH, PLAYER_HEIGHT, goalX, COMPLETION_DURATION, DASH_COOLDOWN, DASH_DURATION } from "./engine";
 import { THEMES, LevelTheme } from "./levels";
+import { drawPlayerSkin } from "./costumes";
 
 let stars: Array<{ x: number; y: number; r: number; twinkle: number }> = [];
 type Particle = { x: number; y: number; vx: number; vy: number; r: number; color: string; life: number };
@@ -513,9 +514,7 @@ function drawPlayer(
 
   let squishY = velY < -80 ? 0.85 : 1.0;
   let squishX = velY < -80 ? 1.15 : 1.0;
-  // Wall slide: lean slightly toward wall
   if (wallSliding) { squishX = 0.88; squishY = 1.1; }
-  // Dash: horizontal stretch
   if (isDashing) { squishX = 1.3; squishY = 0.82; }
 
   const cx2 = x + bw / 2, cy2 = y + bh / 2;
@@ -523,39 +522,13 @@ function drawPlayer(
   ctx.scale(squishX * scale, squishY * scale);
   ctx.translate(-cx2, -cy2);
 
-  // Dash body glow
   if (isDashing) {
     ctx.shadowColor = skin.bodyColor;
     ctx.shadowBlur = 14;
   }
 
-  ctx.fillStyle = skin.bodyColor;
-  ctx.beginPath();
-  ctx.moveTo(x + 8, y);
-  ctx.lineTo(x + bw - 8, y);
-  ctx.quadraticCurveTo(x + bw, y, x + bw, y + 8);
-  ctx.lineTo(x + bw, y + bh - 8);
-  ctx.quadraticCurveTo(x + bw, y + bh, x + bw - 8, y + bh);
-  ctx.lineTo(x + 8, y + bh);
-  ctx.quadraticCurveTo(x, y + bh, x, y + bh - 8);
-  ctx.lineTo(x, y + 8);
-  ctx.quadraticCurveTo(x, y, x + 8, y);
-  ctx.closePath();
-  ctx.fill();
+  drawPlayerSkin(ctx, x, y, bw, bh, facingRight, isDashing, time, skin);
+
   ctx.shadowBlur = 0;
-
-  ctx.fillStyle = "rgba(0,0,0,0.15)";
-  ctx.fillRect(x + 4, y + bh / 2, bw - 8, bh / 2 - 4);
-
-  const eyeOffsetX = facingRight ? bw * 0.62 : bw * 0.38 - 8;
-  const eyeX = x + eyeOffsetX, eyeY = y + bh * 0.28, eyeR = 6;
-  ctx.beginPath(); ctx.arc(eyeX, eyeY, eyeR, 0, Math.PI * 2);
-  ctx.fillStyle = skin.eyeColor; ctx.fill();
-  ctx.beginPath(); ctx.arc(eyeX + (facingRight ? 2 : -2), eyeY + 1, eyeR * 0.5, 0, Math.PI * 2);
-  ctx.fillStyle = skin.pupilColor; ctx.fill();
-  if (!isDashing && Math.sin(time * 0.7) > 0.97) {
-    ctx.fillStyle = skin.bodyColor;
-    ctx.fillRect(eyeX - eyeR, eyeY - 2, eyeR * 2, 4);
-  }
   ctx.restore();
 }

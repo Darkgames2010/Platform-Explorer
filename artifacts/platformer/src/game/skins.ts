@@ -3,21 +3,21 @@ export interface Skin {
   name: string;
   description: string;
   price: number;
-  bodyColor: string;
-  eyeColor: string;
-  pupilColor: string;
+  bodyColor: string;  // used for dash glow + custom skin
+  eyeColor: string;   // used for custom skin
+  pupilColor: string; // used for custom skin
 }
 
 export const SKINS: Skin[] = [
-  { id: "default",  name: "Classic",  description: "The original look",       price:  0, bodyColor: "#f97316", eyeColor: "#ffffff", pupilColor: "#1e293b" },
-  { id: "ice",      name: "Ice",      description: "Chill vibes",              price: 10, bodyColor: "#60a5fa", eyeColor: "#ffffff", pupilColor: "#1e3a5f" },
-  { id: "forest",   name: "Forest",   description: "One with nature",          price: 12, bodyColor: "#4ade80", eyeColor: "#ffffff", pupilColor: "#14532d" },
-  { id: "lava",     name: "Lava",     description: "Born from fire",           price: 15, bodyColor: "#ef4444", eyeColor: "#ffffff", pupilColor: "#450a0a" },
-  { id: "void",     name: "Void",     description: "From the secret level",    price: 18, bodyColor: "#a855f7", eyeColor: "#ffffff", pupilColor: "#3b0764" },
-  { id: "gold",     name: "Gold",     description: "For the true collector",   price: 22, bodyColor: "#fbbf24", eyeColor: "#ffffff", pupilColor: "#451a03" },
-  { id: "shadow",   name: "Shadow",   description: "Dark and mysterious",      price: 28, bodyColor: "#4b5563", eyeColor: "#e5e7eb", pupilColor: "#111827" },
-  { id: "cosmic",   name: "Cosmic",   description: "Out of this world",        price: 35, bodyColor: "#7c3aed", eyeColor: "#fef3c7", pupilColor: "#2e1065" },
-  { id: "diamond",  name: "Diamond",  description: "The rarest of all",        price: 45, bodyColor: "#67e8f9", eyeColor: "#ffffff", pupilColor: "#0c4a6e" },
+  { id: "default", name: "Classic",  description: "The original look",        price:  0, bodyColor: "#f97316", eyeColor: "#ffffff", pupilColor: "#1e293b" },
+  { id: "vampire", name: "Vampire",  description: "From the night",           price: 10, bodyColor: "#7c3aed", eyeColor: "#ef4444", pupilColor: "#450a0a" },
+  { id: "zombie",  name: "Zombie",   description: "Braiiins…",                price: 12, bodyColor: "#4a7a4e", eyeColor: "#fecaca", pupilColor: "#1e293b" },
+  { id: "mummy",   name: "Mummy",    description: "Ancient and wrapped",      price: 15, bodyColor: "#fbbf24", eyeColor: "#fbbf24", pupilColor: "#78350f" },
+  { id: "knight",  name: "Knight",   description: "Steel and glory",          price: 18, bodyColor: "#94a3b8", eyeColor: "#38bdf8", pupilColor: "#0c4a6e" },
+  { id: "ghost",   name: "Ghost",    description: "Boo!",                     price: 22, bodyColor: "#c7d2fe", eyeColor: "#1e1b4b", pupilColor: "#1e1b4b" },
+  { id: "ninja",   name: "Ninja",    description: "Silent and deadly",        price: 25, bodyColor: "#1e293b", eyeColor: "#f87171", pupilColor: "#7f1d1d" },
+  { id: "pirate",  name: "Pirate",   description: "Ahoy matey!",              price: 30, bodyColor: "#c07a4c", eyeColor: "#ffffff", pupilColor: "#1e293b" },
+  { id: "robot",   name: "Robot",    description: "Beep boop",                price: 38, bodyColor: "#22d3ee", eyeColor: "#22d3ee", pupilColor: "#0e7490" },
 ];
 
 export const CUSTOM_SKIN_ID = "custom";
@@ -60,9 +60,7 @@ export function loadSkinData(): SkinSave {
 }
 
 export function saveSkinData(save: SkinSave) {
-  try {
-    localStorage.setItem(SKIN_SAVE_KEY, JSON.stringify(save));
-  } catch {}
+  try { localStorage.setItem(SKIN_SAVE_KEY, JSON.stringify(save)); } catch {}
 }
 
 export function resolveActiveSkin(save: SkinSave): Skin {
