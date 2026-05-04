@@ -264,14 +264,18 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
     if (e.flying && e.shootInterval != null) {
       const shootTimer = (e.shootTimer ?? 0) - dt;
       if (shootTimer <= 0) {
-        // Aim at player centre
-        const ex = x + e.width / 2, ey = e.y + e.height / 2;
-        const tx = p.x + p.width / 2,  ty = p.y + p.height / 2;
-        const dx = tx - ex, dy = ty - ey;
-        const len = Math.sqrt(dx * dx + dy * dy) || 1;
-        const spd = 310;
-        newProjectiles.push({ id: nextProjectileId++, x: ex, y: ey,
-          velX: dx / len * spd, velY: dy / len * spd, radius: 8 });
+        // Only fire if the enemy is currently visible on screen
+        const onScreen = x + e.width > state.cameraX && x < state.cameraX + state.canvasWidth;
+        if (onScreen) {
+          const ex = x + e.width / 2, ey = e.y + e.height / 2;
+          const tx = p.x + p.width / 2,  ty = p.y + p.height / 2;
+          const dx = tx - ex, dy = ty - ey;
+          const len = Math.sqrt(dx * dx + dy * dy) || 1;
+          const spd = 310;
+          newProjectiles.push({ id: nextProjectileId++, x: ex, y: ey,
+            velX: dx / len * spd, velY: dy / len * spd, radius: 8 });
+        }
+        // Always reset the timer whether or not a shot was fired
         return { ...e, x, velX, facingRight, shootTimer: e.shootInterval + shootTimer };
       }
       return { ...e, x, velX, facingRight, shootTimer };
