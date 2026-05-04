@@ -127,6 +127,39 @@ export function renderGame(
 
   // Platforms
   for (const plat of platforms) {
+    // Spike strips — draw as triangular teeth, skip normal platform rendering
+    if (plat.spikes) {
+      const toothCount = Math.max(2, Math.floor(plat.width / 13));
+      const toothW = plat.width / toothCount;
+      const baseY = plat.y + plat.height;
+      const tipY  = plat.y;
+      const col = plat.color ?? theme.groundAccent;
+      ctx.save();
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      for (let i = 0; i < toothCount; i++) {
+        const bx = plat.x + i * toothW;
+        ctx.moveTo(bx, baseY);
+        ctx.lineTo(bx + toothW / 2, tipY);
+        ctx.lineTo(bx + toothW, baseY);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      // tiny white glint at each tip
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      for (let i = 0; i < toothCount; i++) {
+        const tipX = plat.x + (i + 0.5) * toothW;
+        ctx.beginPath();
+        ctx.arc(tipX, tipY + 2, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      continue;
+    }
+
     const isGround = plat.height === 60;
     const isMoving = plat.moveVelX !== undefined || plat.moveVelY !== undefined;
 

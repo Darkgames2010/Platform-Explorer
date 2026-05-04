@@ -72,6 +72,11 @@ function vent(id: number, x: number, offset: number, interval = 2.0): LavaVent {
   return { id, x, timer: offset, interval };
 }
 
+/** Spike strip sitting on top of the ground surface (y = ch-76, height = 16) */
+function spike(id: number, x: number, ch: number, width = 52): Platform {
+  return { id, x, y: ch - 76, width, height: 16, spikes: true };
+}
+
 /** Flying enemy: hovers in the air and shoots at the player */
 function flyingEnemy(
   id: number, x: number, y: number, minX: number, maxX: number,
@@ -111,6 +116,9 @@ export const LEVELS: LevelDef[] = [
       { id: 14, x: 2560, y: ch - 180, width: 160,  height: 20, color: "#4ade80" },
       { id: 15, x: 2780, y: ch - 310, width: 150,  height: 20, color: "#4ade80" },
       { id: 16, x: 3240, y: ch - 200, width: 140,  height: 20, color: "#4ade80" },
+      // Spike strips — placed away from all coins and checkpoints
+      spike(200,  395, ch), spike(201,  960, ch), spike(202, 1600, ch),
+      spike(203, 2100, ch), spike(204, 2870, ch), spike(205, 3230, ch),
     ],
     buildCoins: (ch) => [
       coin(0, 80,   ch - 100), coin(1, 120, ch - 100), coin(2, 160, ch - 100),
@@ -176,6 +184,10 @@ export const LEVELS: LevelDef[] = [
       { id: 21, x: 2880, y: ch - 360, width: 110,  height: 20, color: "#38bdf8" },
       { id: 22, x: 3150, y: ch - 230, width: 130,  height: 20, color: "#38bdf8" },
       { id: 23, x: 3400, y: ch - 370, width: 120,  height: 20, color: "#38bdf8" },
+      // Spike strips
+      spike(200,  290, ch), spike(201,  640, ch), spike(202, 1030, ch),
+      spike(203, 1360, ch), spike(204, 1870, ch), spike(205, 2340, ch),
+      spike(206, 2700, ch), spike(207, 3190, ch),
     ],
     buildCoins: (ch) => [
       coin(0,  80,  ch-100), coin(1,  120, ch-100),
@@ -250,6 +262,9 @@ export const LEVELS: LevelDef[] = [
       { id: 100, x: 570, y: ch - 300, width: 80, height: 20, color: "#a78bfa", moveVelX: 70, moveMinX: 460, moveMaxX: 760 },
       // Mover 101: left edge oscillates 2160→2320, right edge 2240→2400. id9 ends 2160, id10 starts 2400.
       { id: 101, x: 2240, y: ch - 270, width: 80, height: 20, color: "#a78bfa", moveVelX: 85, moveMinX: 2160, moveMaxX: 2400 },
+      // Spike strips
+      spike(200,  240, ch), spike(201, 1520, ch),
+      spike(202, 2730, ch), spike(203, 3950, ch),
     ],
     buildCoins: (ch) => [
       coin(0,  60,  ch-100), coin(1, 100,  ch-100), coin(2,  140, ch-100),
@@ -325,6 +340,9 @@ export const LEVELS: LevelDef[] = [
       { id: 100, x: 1640, y: ch - 250, width: 80, height: 20, color: "#f87171", moveVelX: 95, moveMinX: 1580, moveMaxX: 1800 },
       // Mover 101 (vertical): moveMinY raised to ch-300 so it never reaches id16 (ch-350).
       { id: 101, x: 2870, y: ch - 270, width: 80, height: 20, color: "#f87171", moveVelY: -75, moveMinY: ch - 300, moveMaxY: ch - 160 },
+      // Spike strips (placed away from lava vents, coins, and checkpoints)
+      spike(200,  210, ch), spike(201, 1430, ch),
+      spike(202, 2305, ch), spike(203, 3175, ch), spike(204, 4130, ch),
     ],
     buildCoins: (ch) => [
       coin(0,  60,  ch-100), coin(1,  120, ch-100),
@@ -420,6 +438,8 @@ export const LEVELS: LevelDef[] = [
       { id: 101, x: 2480, y: ch - 250, width: 80, height: 20, color: "#fbbf24", moveVelY: -85, moveMinY: ch - 330, moveMaxY: ch - 185 },
       // Mover 102: right edge max 3870, id22 now starts at 3880 — no overlap.
       { id: 102, x: 3620, y: ch - 290, width: 80, height: 20, color: "#fbbf24", moveVelX: 115, moveMinX: 3560, moveMaxX: 3870 },
+      // Spike strips
+      spike(200, 175, ch), spike(201, 4465, ch),
     ],
     buildCoins: (ch) => [
       coin(0,  50,  ch-100), coin(1,  90,  ch-100),
@@ -517,6 +537,9 @@ export const LEVELS: LevelDef[] = [
       // Mover 102: right edge max reduced to 3530 so it never overlaps id21 (starts at x=3530).
       { id: 102, x: 3360, y: ch - 250, width: 60,  height: 20, color: "#818cf8", moveVelX:  125, moveMinX: 3300, moveMaxX: 3530 },
       { id: 103, x: 4300, y: ch - 310, width: 55,  height: 20, color: "#38bdf8", moveVelY: -105, moveMinY: ch - 470, moveMaxY: ch - 165 },
+      // Spike strips
+      spike(200,  170, ch), spike(201, 1175, ch),
+      spike(202, 2305, ch), spike(203, 3400, ch), spike(204, 5060, ch),
     ],
     buildCoins: (ch) => [
       coin(0,  60,  ch-100), coin(1, 110, ch-100),

@@ -182,8 +182,10 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
   let ridingVelX = 0;
   let wallDir = 0;
 
+  let hitSpike = false;
   for (const plat of platforms) {
     if (!rectsOverlap(p, plat)) continue;
+    if (plat.spikes) { hitSpike = true; continue; } // spike — don't resolve, just flag
     const oL = p.x + p.width  - plat.x;
     const oR = plat.x + plat.width  - p.x;
     const oT = p.y + p.height - plat.y;
@@ -202,6 +204,15 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
       p.x = plat.x + plat.width;
       if (!p.onGround) wallDir = -1;
     }
+  }
+
+  // Spike kill (uses hitFlash invincibility window)
+  if (hitSpike && hitFlash <= 0) {
+    return {
+      ...state, platforms,
+      player: respawnPlayer(state),
+      hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
+    };
   }
 
   // 5. Coyote time: track how long since player was on ground

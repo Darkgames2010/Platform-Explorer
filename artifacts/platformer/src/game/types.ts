@@ -10,6 +10,7 @@ export interface Platform extends Rect {
   moveMaxX?: number;
   moveMinY?: number;
   moveMaxY?: number;
+  spikes?: boolean; // hazard — kills on contact
 }
 
 export interface Coin {
