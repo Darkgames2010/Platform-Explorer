@@ -143,6 +143,19 @@ export default function App() {
     });
   }, [progress, secretUnlocked]);
 
+  const allAchievementsClaimed = ACHIEVEMENTS.every((a) => achievementSave.claimed.includes(a.id));
+
+  // Auto-unlock crown skin when every achievement is claimed
+  useEffect(() => {
+    if (!allAchievementsClaimed) return;
+    setSkinSave((prev) => {
+      if (prev.owned.includes("crown")) return prev;
+      const next = { ...prev, owned: [...prev.owned, "crown"] };
+      saveSkinData(next);
+      return next;
+    });
+  }, [allAchievementsClaimed]);
+
   // Auto-unlock void skin when all main levels are 100% coins
   useEffect(() => {
     if (!secretUnlocked) return;

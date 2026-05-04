@@ -24,6 +24,11 @@ export const SKINS: Skin[] = [
     price: 0, bodyColor: "#cc00ff", eyeColor: "#ff00ff", pupilColor: "#0a0015",
     unlockHint: "100% every level",
   },
+  {
+    id: "crown", name: "Champion", description: "Claimed every achievement",
+    price: 0, bodyColor: "#facc15", eyeColor: "#fef08a", pupilColor: "#78350f",
+    unlockHint: "Claim all achievements",
+  },
 ];
 
 export const CUSTOM_SKIN_ID = "custom";
