@@ -11,6 +11,7 @@ export interface Platform extends Rect {
   moveMinY?: number;
   moveMaxY?: number;
   spikes?: boolean; // hazard — kills on contact
+  isIcy?: boolean;  // slippery ground — reduced friction
 }
 
 export interface Coin {
@@ -87,11 +88,22 @@ export interface LavaVent {
   interval: number; // seconds between fireballs
 }
 
+export interface IceVent {
+  id: number;
+  x: number;        // world x spawn position
+  y: number;        // world y spawn position
+  velX: number;     // horizontal velocity (px/s, sign = direction)
+  timer: number;
+  interval: number;
+}
+
 export interface Fireball {
   id: number;
   x: number;
   y: number;
   radius: number;
+  velX?: number;   // if set: horizontal ice ball (px/s)
+  isIce?: boolean; // true → draw as ice ball
 }
 
 export interface GameState {
@@ -120,6 +132,9 @@ export interface GameState {
   lavaVents: LavaVent[];
   fireballs: Fireball[];
   nextFireballId: number;
+  iceVents: IceVent[];
+  iceBalls: Fireball[];
+  nextIceBallId: number;
   projectiles: Projectile[];
   nextProjectileId: number;
 }

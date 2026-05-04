@@ -1,4 +1,4 @@
-import { Platform, Coin, Enemy, Checkpoint, LavaVent } from "./types";
+import { Platform, Coin, Enemy, Checkpoint, LavaVent, IceVent } from "./types";
 
 export interface LevelDef {
   id: number;
@@ -12,6 +12,7 @@ export interface LevelDef {
   buildEnemies: (ch: number) => Enemy[];
   buildCheckpoints: (ch: number) => Checkpoint[];
   buildLavaVents?: (ch: number) => LavaVent[];
+  buildIceVents?: (ch: number) => IceVent[];
 }
 
 export interface LevelTheme {
@@ -70,6 +71,11 @@ function enemy(
 /** Lava vent: shoots a fireball every `interval` seconds, staggered by `offset` */
 function vent(id: number, x: number, offset: number, interval = 2.0): LavaVent {
   return { id, x, timer: offset, interval };
+}
+
+/** Ice vent: shoots a horizontal ice ball every `interval` seconds */
+function iceVent(id: number, x: number, y: number, velX: number, offset: number, interval = 3.0): IceVent {
+  return { id, x, y, velX, timer: offset, interval };
 }
 
 /** Spike strip sitting on top of the ground surface (y = ch-76, height = 16) */
@@ -160,14 +166,14 @@ export const LEVELS: LevelDef[] = [
     theme: THEMES[2],
     worldWidth: 3800,
     buildPlatforms: (ch) => [
-      { id: 0,  x: 0,    y: ch - 60,  width: 400,  height: 60 },
-      { id: 1,  x: 500,  y: ch - 60,  width: 300,  height: 60 },
-      { id: 2,  x: 900,  y: ch - 60,  width: 280,  height: 60 },
-      { id: 3,  x: 1300, y: ch - 60,  width: 300,  height: 60 },
-      { id: 4,  x: 1750, y: ch - 60,  width: 280,  height: 60 },
-      { id: 5,  x: 2150, y: ch - 60,  width: 350,  height: 60 },
-      { id: 6,  x: 2650, y: ch - 60,  width: 300,  height: 60 },
-      { id: 7,  x: 3100, y: ch - 60,  width: 700,  height: 60 },
+      { id: 0,  x: 0,    y: ch - 60,  width: 400,  height: 60, isIcy: true },
+      { id: 1,  x: 500,  y: ch - 60,  width: 300,  height: 60, isIcy: true },
+      { id: 2,  x: 900,  y: ch - 60,  width: 280,  height: 60, isIcy: true },
+      { id: 3,  x: 1300, y: ch - 60,  width: 300,  height: 60, isIcy: true },
+      { id: 4,  x: 1750, y: ch - 60,  width: 280,  height: 60, isIcy: true },
+      { id: 5,  x: 2150, y: ch - 60,  width: 350,  height: 60, isIcy: true },
+      { id: 6,  x: 2650, y: ch - 60,  width: 300,  height: 60, isIcy: true },
+      { id: 7,  x: 3100, y: ch - 60,  width: 700,  height: 60, isIcy: true },
       { id: 8,  x: 150,  y: ch - 200, width: 130,  height: 20, color: "#38bdf8" },
       { id: 9,  x: 400,  y: ch - 320, width: 120,  height: 20, color: "#38bdf8" },
       { id: 10, x: 600,  y: ch - 200, width: 130,  height: 20, color: "#38bdf8" },
@@ -221,6 +227,20 @@ export const LEVELS: LevelDef[] = [
     buildCheckpoints: (ch) => [
       { id: 0, x: 1450, y: ch - 60, activated: false },
       { id: 1, x: 2800, y: ch - 60, activated: false },
+    ],
+    buildIceVents: (ch) => [
+      // Shoots right across first section (above gap at x=400)
+      iceVent(0,  420,  ch - 270, 230,  0.0, 3.0),
+      // Shoots left through middle-left section
+      iceVent(1, 1280,  ch - 300, -230, 1.0, 3.2),
+      // Shoots right past checkpoint 1 area
+      iceVent(2, 1440,  ch - 260,  230, 0.5, 2.8),
+      // Shoots left through the wide gap before platform 5
+      iceVent(3, 2140,  ch - 290, -230, 1.8, 3.0),
+      // Shoots right through the gap after platform 5
+      iceVent(4, 2460,  ch - 280,  230, 0.9, 2.6),
+      // Shoots left near the end section
+      iceVent(5, 3090,  ch - 300, -230, 0.3, 3.4),
     ],
   },
 

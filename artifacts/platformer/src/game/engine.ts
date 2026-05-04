@@ -1,8 +1,8 @@
 import { LEVELS } from "./levels";
-import type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, LavaVent, Fireball, Projectile } from "./types";
+import type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, LavaVent, IceVent, Fireball, Projectile } from "./types";
 import type { AbilityId } from "./abilities";
 
-export type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, LavaVent, Fireball, Projectile };
+export type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, LavaVent, IceVent, Fireball, Projectile };
 
 // Hidden dimension level — a grand tour combining all 5 levels
 function buildDimensionData(ch: number) {
@@ -142,6 +142,7 @@ export const DASH_COOLDOWN = 2.0;
 export const COYOTE_TIME = 0.10;       // seconds you can jump after walking off a ledge
 export const JUMP_BUFFER_TIME = 0.12;  // seconds a jump input is remembered before landing
 export const GROUND_DECEL = 2400;      // deceleration when releasing keys on ground (px/s²)
+export const ICE_DECEL   = 160;        // deceleration on icy ground (very slippery)
 export const AIR_DECEL = 280;          // gentle air resistance when no key held (px/s²)
 export const CAM_LERP = 7;             // camera smoothing factor (higher = snappier)
 
@@ -184,6 +185,7 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
   const spawnY = canvasHeight - 60 - PLAYER_HEIGHT;
 
   const lavaVents = def.buildLavaVents ? def.buildLavaVents(canvasHeight) : [];
+  const iceVents  = def.buildIceVents  ? def.buildIceVents(canvasHeight)  : [];
 
   return {
     levelId, platforms, coins, enemies, checkpoints,
@@ -195,6 +197,7 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
     respawnX: spawnX, respawnY: spawnY,
     checkpointFlash: 0,
     lavaVents, fireballs: [], nextFireballId: 0,
+    iceVents,  iceBalls:  [], nextIceBallId: 0,
     projectiles: [], nextProjectileId: 0,
   };
 }
@@ -287,8 +290,13 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     if (left)       { p.velX = -PLAYER_SPEED; p.facingRight = false; }
     else if (right) { p.velX =  PLAYER_SPEED; p.facingRight = true;  }
     else {
-      // Smooth stop: fast decel on ground, gentle air resistance
-      const decel = p.onGround ? GROUND_DECEL * dt : AIR_DECEL * dt;
+      // Smooth stop: fast decel on ground (or very slow on ice), gentle air resistance
+      const standingOnIcy = p.onGround && platforms.some(
+        (plat) => plat.isIcy &&
+          p.y + p.height >= plat.y - 2 && p.y + p.height <= plat.y + 8 &&
+          p.x + p.width > plat.x && p.x < plat.x + plat.width
+      );
+      const decel = p.onGround ? (standingOnIcy ? ICE_DECEL * dt : GROUND_DECEL * dt) : AIR_DECEL * dt;
       if (Math.abs(p.velX) <= decel) p.velX = 0;
       else p.velX -= Math.sign(p.velX) * decel;
     }
@@ -523,6 +531,52 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     }
   }
 
+  // 12d. Ice vent tick + ice ball movement + collision
+  const ICE_BALL_SPEED  = 240; // px/s horizontal
+  const ICE_BALL_RADIUS = 12;
+
+  const iceVentsTicked = state.iceVents.map((v) => ({ ...v, timer: v.timer - dt }));
+  let nextIceBallId = state.nextIceBallId;
+  const spawnedIceBalls: Fireball[] = [];
+  const iceVents = iceVentsTicked.map((v) => {
+    if (v.timer <= 0) {
+      spawnedIceBalls.push({
+        id: nextIceBallId++,
+        x: v.x, y: v.y,
+        radius: ICE_BALL_RADIUS,
+        velX: v.velX > 0 ? ICE_BALL_SPEED : -ICE_BALL_SPEED,
+        isIce: true,
+      });
+      return { ...v, timer: v.interval + v.timer };
+    }
+    return v;
+  });
+
+  // Move ice balls horizontally; cull when they leave the world bounds
+  const iceBalls: Fireball[] = [
+    ...state.iceBalls
+      .map((fb) => ({ ...fb, x: fb.x + (fb.velX ?? 0) * dt }))
+      .filter((fb) => fb.x > -60 && fb.x < state.worldWidth + 60),
+    ...spawnedIceBalls,
+  ];
+
+  // Ice ball ↔ player collision
+  if (hitFlash <= 0) {
+    for (const fb of iceBalls) {
+      const nearX = Math.max(p.x, Math.min(p.x + p.width, fb.x));
+      const nearY = Math.max(p.y, Math.min(p.y + p.height, fb.y));
+      const dx = fb.x - nearX, dy = fb.y - nearY;
+      if (dx * dx + dy * dy < fb.radius * fb.radius) {
+        if (ability === "shield" && p.shieldActive) {
+          p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
+        } else {
+          return { ...state, platforms, player: respawnPlayer(state), enemies, iceVents, iceBalls: [], nextIceBallId, hitFlash: 0.6, checkpointFlash: checkpointFlashTick };
+        }
+        break;
+      }
+    }
+  }
+
   // 13. Coin collection
   let collectedCoins = state.collectedCoins;
   const pcx = p.x + p.width / 2, pcy = p.y + p.height / 2;
@@ -644,6 +698,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     respawnX, respawnY, checkpointFlash,
     completed, completionTimer, glitchTimer, glitchPhase, crackProgress,
     lavaVents, fireballs, nextFireballId,
+    iceVents,  iceBalls,  nextIceBallId,
     projectiles, nextProjectileId,
   };
 }

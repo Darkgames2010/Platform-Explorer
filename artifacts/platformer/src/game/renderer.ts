@@ -47,7 +47,7 @@ export function renderGame(
 ) {
   const { canvasWidth, canvasHeight, cameraX, player, platforms, coins, enemies,
           checkpoints, collectedCoins, totalCoins, levelId, completed, completionTimer,
-          hitFlash, checkpointFlash, lavaVents, fireballs, projectiles, glitchTimer } = state;
+          hitFlash, checkpointFlash, lavaVents, fireballs, iceBalls, projectiles, glitchTimer } = state;
   const glitchPhase = state.glitchPhase ?? 0;
   const crackProgress = state.crackProgress ?? 0;
   const theme: LevelTheme = THEMES[levelId] ?? THEMES[1];
@@ -207,6 +207,30 @@ export function renderGame(
       ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
       ctx.fillStyle = theme.groundAccent;
       ctx.fillRect(plat.x, plat.y, plat.width, 6);
+      // Icy ground: blue-white frost overlay + crystal tips
+      if (plat.isIcy) {
+        ctx.save();
+        // Translucent blue-white tint over the body
+        ctx.globalAlpha = 0.22;
+        ctx.fillStyle = "#bfdbfe";
+        ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+        // Brighter frost stripe along the top edge
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = "#e0f2fe";
+        ctx.fillRect(plat.x, plat.y, plat.width, 5);
+        // Ice-crystal spikes along the top every 28px
+        ctx.globalAlpha = 0.7;
+        ctx.fillStyle = "#7dd3fc";
+        for (let ix = plat.x + 14; ix < plat.x + plat.width - 6; ix += 28) {
+          ctx.beginPath();
+          ctx.moveTo(ix - 5, plat.y + 1);
+          ctx.lineTo(ix, plat.y - 8);
+          ctx.lineTo(ix + 5, plat.y + 1);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
     } else {
       if (isMoving) {
         const pulse = 0.5 + 0.5 * Math.sin(time * 4 + plat.id * 0.8);
@@ -337,6 +361,10 @@ export function renderGame(
 
   // Fireballs (drawn last so they're always visible)
   for (const fb of fireballs) {
+    drawFireball(ctx, fb, time);
+  }
+  // Ice balls (Level 2 horizontal hazards)
+  for (const fb of iceBalls) {
     drawFireball(ctx, fb, time);
   }
 
@@ -739,6 +767,50 @@ function drawFireball(ctx: CanvasRenderingContext2D, fb: Fireball, time: number)
   const { x, y, radius: r } = fb;
   const flicker = 0.88 + 0.12 * Math.sin(time * 18 + fb.id * 2.3);
 
+  if (fb.isIce) {
+    // ── Ice ball: cyan/white crystalline sphere ───────────────────────────────
+    ctx.save();
+    ctx.shadowColor = "#38bdf8";
+    ctx.shadowBlur = 20 * flicker;
+
+    // Elongated body stretched horizontally (motion direction)
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1.4, 1);
+    const igrad = ctx.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.05, 0, 0, r);
+    igrad.addColorStop(0, "#ffffff");
+    igrad.addColorStop(0.25, "#bae6fd");
+    igrad.addColorStop(0.55, "#0ea5e9");
+    igrad.addColorStop(1, "rgba(14,165,233,0)");
+    ctx.beginPath();
+    ctx.arc(0, 0, r * flicker, 0, Math.PI * 2);
+    ctx.fillStyle = igrad;
+    ctx.fill();
+    ctx.restore();
+
+    // Frost core
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.28 * flicker, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(224,242,254,0.95)";
+    ctx.fill();
+
+    // Small crystal cross glints
+    ctx.save();
+    ctx.globalAlpha = 0.65 * flicker;
+    ctx.strokeStyle = "#e0f2fe";
+    ctx.lineWidth = 1.5;
+    ctx.translate(x - r * 0.15, y - r * 0.15);
+    for (let a = 0; a < Math.PI; a += Math.PI / 3) {
+      const cx2 = Math.cos(a) * r * 0.45, cy2 = Math.sin(a) * r * 0.45;
+      ctx.beginPath(); ctx.moveTo(-cx2, -cy2); ctx.lineTo(cx2, cy2); ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.restore();
+    return;
+  }
+
+  // ── Normal fireball: orange/red ───────────────────────────────────────────
   // Outer glow
   ctx.save();
   ctx.shadowColor = "#ff6000";
