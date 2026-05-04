@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { LEVELS, THEMES, MAIN_LEVEL_IDS, SECRET_LEVEL_ID } from "@/game/levels";
+import { CUSTOM_SKIN_ID } from "@/game/skins";
+import type { CustomColors } from "@/game/skins";
+import { PLAYER_WIDTH, PLAYER_HEIGHT } from "@/game/engine";
 
 interface Props {
   onSelectLevel: (levelId: number) => void;
@@ -9,6 +12,9 @@ interface Props {
   bestTimesByLevel: Record<number, number>;
   secretUnlocked: boolean;
   wallet: number;
+  activeSkinId: string;
+  customColors: CustomColors;
+  onChangeColors: (colors: CustomColors) => void;
 }
 
 const DIFFICULTY_LABELS = ["", "Easy", "Moderate", "Hard", "Very Hard", "Expert"];
@@ -61,8 +67,194 @@ function RainbowBorder({ active }: { active: boolean }) {
   );
 }
 
+// Draw a mini player preview onto the canvas
+function drawPreviewPlayer(
+  canvas: HTMLCanvasElement,
+  body: string, eye: string, pupil: string,
+) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const cw = canvas.width, ch = canvas.height;
+  ctx.clearRect(0, 0, cw, ch);
+
+  const scale = Math.min(cw / (PLAYER_WIDTH + 20), ch / (PLAYER_HEIGHT + 20));
+  const pw = PLAYER_WIDTH * scale;
+  const ph = PLAYER_HEIGHT * scale;
+  const px = (cw - pw) / 2;
+  const py = (ch - ph) / 2;
+  const rx = 8 * scale;
+
+  // body
+  ctx.save();
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.moveTo(px + rx, py);
+  ctx.lineTo(px + pw - rx, py);
+  ctx.quadraticCurveTo(px + pw, py, px + pw, py + rx);
+  ctx.lineTo(px + pw, py + ph - rx);
+  ctx.quadraticCurveTo(px + pw, py + ph, px + pw - rx, py + ph);
+  ctx.lineTo(px + rx, py + ph);
+  ctx.quadraticCurveTo(px, py + ph, px, py + ph - rx);
+  ctx.lineTo(px, py + rx);
+  ctx.quadraticCurveTo(px, py, px + rx, py);
+  ctx.closePath();
+  ctx.fill();
+
+  // underside shadow
+  ctx.fillStyle = "rgba(0,0,0,0.18)";
+  ctx.fillRect(px + 4 * scale, py + ph * 0.52, pw - 8 * scale, ph * 0.44);
+
+  // eye white
+  const eyeR = 6 * scale;
+  const eyeX = px + pw * 0.62;
+  const eyeY = py + ph * 0.28;
+  ctx.beginPath();
+  ctx.arc(eyeX, eyeY, eyeR, 0, Math.PI * 2);
+  ctx.fillStyle = eye;
+  ctx.fill();
+
+  // pupil
+  ctx.beginPath();
+  ctx.arc(eyeX + 1.5 * scale, eyeY + scale, eyeR * 0.5, 0, Math.PI * 2);
+  ctx.fillStyle = pupil;
+  ctx.fill();
+
+  // glint
+  ctx.beginPath();
+  ctx.arc(eyeX - eyeR * 0.25, eyeY - eyeR * 0.3, eyeR * 0.22, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255,255,255,0.7)";
+  ctx.fill();
+  ctx.restore();
+}
+
+function ColorPicker({
+  label, value, onChange,
+}: { label: string; value: string; onChange: (v: string) => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  return (
+    <div className="flex items-center gap-3">
+      <span className="text-slate-400 text-xs w-10">{label}</span>
+      <button
+        onClick={() => inputRef.current?.click()}
+        className="w-8 h-8 rounded-lg border-2 border-white/20 shadow-md transition hover:scale-110 active:scale-95 shrink-0"
+        style={{ background: value }}
+        title={value}
+      />
+      <span className="text-slate-500 text-xs font-mono">{value.toUpperCase()}</span>
+      <input
+        ref={inputRef}
+        type="color"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="sr-only"
+      />
+    </div>
+  );
+}
+
+function ColorCustomizer({
+  customColors, activeSkinId, onChangeColors,
+}: {
+  customColors: CustomColors;
+  activeSkinId: string;
+  onChangeColors: (c: CustomColors) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [local, setLocal] = useState<CustomColors>(customColors);
+  const previewRef = useRef<HTMLCanvasElement>(null);
+
+  // keep local in sync when parent changes (e.g. on mount)
+  useEffect(() => { setLocal(customColors); }, [customColors]);
+
+  // redraw preview whenever local colors change
+  useEffect(() => {
+    if (previewRef.current) {
+      drawPreviewPlayer(previewRef.current, local.body, local.eye, local.pupil);
+    }
+  }, [local]);
+
+  const handleChange = (field: keyof CustomColors, value: string) => {
+    const next = { ...local, [field]: value };
+    setLocal(next);
+    onChangeColors(next);
+  };
+
+  const handleReset = () => {
+    const next = { body: "#f97316", eye: "#ffffff", pupil: "#1e293b" };
+    setLocal(next);
+    onChangeColors(next);
+  };
+
+  const isActive = activeSkinId === CUSTOM_SKIN_ID;
+
+  return (
+    <div className="w-full">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center justify-between px-5 py-3 rounded-xl transition-all duration-200 hover:bg-white/5 focus:outline-none"
+        style={{ border: "1px solid rgba(255,255,255,0.08)", background: "rgba(0,0,0,0.25)" }}
+      >
+        <span className="text-white font-bold flex items-center gap-2">
+          🎨 <span>Custom Skin Color</span>
+          {isActive && (
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+              style={{ background: "#22c55e22", color: "#4ade80", border: "1px solid #4ade8044" }}>
+              ACTIVE
+            </span>
+          )}
+        </span>
+        <span className="text-slate-400 text-sm">{open ? "▲ Hide" : "▼ Show"}</span>
+      </button>
+
+      {open && (
+        <div
+          className="mt-2 rounded-xl p-5"
+          style={{ border: "1px solid rgba(255,255,255,0.1)", background: "rgba(0,0,0,0.45)" }}
+        >
+          <div className="flex gap-5 items-center">
+            {/* live preview canvas */}
+            <div
+              className="shrink-0 rounded-xl flex items-center justify-center"
+              style={{
+                width: 88, height: 108,
+                background: "rgba(255,255,255,0.04)",
+                border: "1px solid rgba(255,255,255,0.08)",
+              }}
+            >
+              <canvas
+                ref={previewRef}
+                width={80}
+                height={100}
+                style={{ imageRendering: "pixelated" }}
+              />
+            </div>
+
+            {/* pickers */}
+            <div className="flex flex-col gap-3 flex-1">
+              <ColorPicker label="Body" value={local.body} onChange={(v) => handleChange("body", v)} />
+              <ColorPicker label="Eye" value={local.eye} onChange={(v) => handleChange("eye", v)} />
+              <ColorPicker label="Pupil" value={local.pupil} onChange={(v) => handleChange("pupil", v)} />
+            </div>
+          </div>
+
+          <div className="mt-4 flex items-center justify-between">
+            <p className="text-slate-600 text-xs">Changes apply immediately in-game</p>
+            <button
+              onClick={handleReset}
+              className="text-xs text-slate-400 hover:text-white transition px-3 py-1.5 rounded-lg hover:bg-white/5"
+            >
+              ↺ Reset
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function MainMenu({
-  onSelectLevel, onOpenStore, completedLevels, coinsByLevel, bestTimesByLevel, secretUnlocked, wallet,
+  onSelectLevel, onOpenStore, completedLevels, coinsByLevel, bestTimesByLevel,
+  secretUnlocked, wallet, activeSkinId, customColors, onChangeColors,
 }: Props) {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
 
@@ -247,9 +439,18 @@ export default function MainMenu({
         )}
       </div>
 
+      {/* color customizer */}
+      <div className="mt-6 px-6 w-full max-w-3xl">
+        <ColorCustomizer
+          customColors={customColors}
+          activeSkinId={activeSkinId}
+          onChangeColors={onChangeColors}
+        />
+      </div>
+
       {/* leaderboard */}
       {hasAnyTime && (
-        <div className="mt-6 px-6 w-full max-w-3xl">
+        <div className="mt-4 px-6 w-full max-w-3xl">
           <button
             onClick={() => setShowLeaderboard((v) => !v)}
             className="w-full flex items-center justify-between px-5 py-3 rounded-xl transition-all duration-200 hover:bg-white/5 focus:outline-none"

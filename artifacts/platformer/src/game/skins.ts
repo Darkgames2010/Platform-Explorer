@@ -20,10 +20,25 @@ export const SKINS: Skin[] = [
   { id: "diamond",  name: "Diamond",  description: "The rarest of all",        price: 45, bodyColor: "#67e8f9", eyeColor: "#ffffff", pupilColor: "#0c4a6e" },
 ];
 
+export const CUSTOM_SKIN_ID = "custom";
+
+export interface CustomColors {
+  body: string;
+  eye: string;
+  pupil: string;
+}
+
+export const DEFAULT_CUSTOM_COLORS: CustomColors = {
+  body: "#f97316",
+  eye: "#ffffff",
+  pupil: "#1e293b",
+};
+
 export interface SkinSave {
   owned: string[];
   active: string;
   totalSpent: number;
+  customColors: CustomColors;
 }
 
 const SKIN_SAVE_KEY = "platformer_skins_v1";
@@ -31,9 +46,17 @@ const SKIN_SAVE_KEY = "platformer_skins_v1";
 export function loadSkinData(): SkinSave {
   try {
     const raw = localStorage.getItem(SKIN_SAVE_KEY);
-    if (raw) return JSON.parse(raw) as SkinSave;
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<SkinSave>;
+      return {
+        owned: parsed.owned ?? ["default"],
+        active: parsed.active ?? "default",
+        totalSpent: parsed.totalSpent ?? 0,
+        customColors: parsed.customColors ?? { ...DEFAULT_CUSTOM_COLORS },
+      };
+    }
   } catch {}
-  return { owned: ["default"], active: "default", totalSpent: 0 };
+  return { owned: ["default"], active: "default", totalSpent: 0, customColors: { ...DEFAULT_CUSTOM_COLORS } };
 }
 
 export function saveSkinData(save: SkinSave) {
@@ -42,7 +65,21 @@ export function saveSkinData(save: SkinSave) {
   } catch {}
 }
 
+export function resolveActiveSkin(save: SkinSave): Skin {
+  if (save.active === CUSTOM_SKIN_ID) {
+    return {
+      id: CUSTOM_SKIN_ID,
+      name: "Custom",
+      description: "Your own colors",
+      price: 0,
+      bodyColor: save.customColors.body,
+      eyeColor: save.customColors.eye,
+      pupilColor: save.customColors.pupil,
+    };
+  }
+  return SKINS.find((s) => s.id === save.active) ?? SKINS[0];
+}
+
 export function getActiveSkin(): Skin {
-  const { active } = loadSkinData();
-  return SKINS.find((s) => s.id === active) ?? SKINS[0];
+  return resolveActiveSkin(loadSkinData());
 }

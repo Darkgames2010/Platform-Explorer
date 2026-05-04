@@ -3,7 +3,6 @@ import { createLevelState, GameState, COMPLETION_DURATION } from "@/game/engine"
 import { renderGame, initStars } from "@/game/renderer";
 import { useGameLoop } from "@/game/useGameLoop";
 import { LEVELS } from "@/game/levels";
-import { SKINS, getActiveSkin } from "@/game/skins";
 import type { Skin } from "@/game/skins";
 
 const CANVAS_HEIGHT = 520;
@@ -11,7 +10,7 @@ const CANVAS_HEIGHT = 520;
 interface Props {
   levelId: number;
   bestTime?: number;
-  activeSkinId: string;
+  activeSkin: Skin;
   onBack: () => void;
   onComplete: (levelId: number, collected: number, total: number, time: number) => void;
 }
@@ -25,7 +24,7 @@ function formatTime(ms: number): string {
   return `${mins}:${secs.toString().padStart(2, "0")}.${tenths}`;
 }
 
-export default function Game({ levelId, bestTime, activeSkinId, onBack, onComplete }: Props) {
+export default function Game({ levelId, bestTime, activeSkin, onBack, onComplete }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const jumpPressedRef = useRef(false);
@@ -39,7 +38,7 @@ export default function Game({ levelId, bestTime, activeSkinId, onBack, onComple
   const finalTimeRef = useRef<number | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [isNewRecord, setIsNewRecord] = useState(false);
-  const skinRef = useRef<Skin>(SKINS.find((s) => s.id === activeSkinId) ?? getActiveSkin());
+  const skinRef = useRef<Skin>(activeSkin);
 
   const level = LEVELS.find((l) => l.id === levelId)!;
   const accentColor = level?.theme?.cardAccent ?? "#4ade80";
@@ -60,7 +59,7 @@ export default function Game({ levelId, bestTime, activeSkinId, onBack, onComple
     startTimeRef.current = Date.now();
     setElapsedMs(0);
     setIsNewRecord(false);
-    skinRef.current = SKINS.find((s) => s.id === activeSkinId) ?? getActiveSkin();
+    skinRef.current = activeSkin;
 
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -77,7 +76,7 @@ export default function Game({ levelId, bestTime, activeSkinId, onBack, onComple
     setGameStateRaw(initial);
     window.addEventListener("resize", updateSize);
     return () => window.removeEventListener("resize", updateSize);
-  }, [levelId, activeSkinId]);
+  }, [levelId, activeSkin]);
 
   // live timer
   useEffect(() => {

@@ -1,9 +1,10 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import MainMenu from "@/pages/MainMenu";
 import Game from "@/pages/Game";
 import Store from "@/pages/Store";
 import { MAIN_LEVEL_IDS } from "@/game/levels";
-import { SKINS, loadSkinData, saveSkinData, SkinSave } from "@/game/skins";
+import { SKINS, loadSkinData, saveSkinData, SkinSave, resolveActiveSkin, CUSTOM_SKIN_ID } from "@/game/skins";
+import type { CustomColors } from "@/game/skins";
 
 type Screen = "menu" | "game" | "store";
 
@@ -36,6 +37,8 @@ export default function App() {
 
   const totalCoinsCollected = Object.values(progress).reduce((sum, p) => sum + p.collected, 0);
   const wallet = totalCoinsCollected - skinSave.totalSpent;
+
+  const activeSkin = useMemo(() => resolveActiveSkin(skinSave), [skinSave]);
 
   const handleSelectLevel = useCallback((levelId: number) => {
     setCurrentLevel(levelId);
@@ -78,8 +81,18 @@ export default function App() {
   }, [wallet, skinSave]);
 
   const handleEquip = useCallback((skinId: string) => {
-    if (!skinSave.owned.includes(skinId)) return;
+    if (skinId !== CUSTOM_SKIN_ID && !skinSave.owned.includes(skinId)) return;
     const newSave: SkinSave = { ...skinSave, active: skinId };
+    setSkinSave(newSave);
+    saveSkinData(newSave);
+  }, [skinSave]);
+
+  const handleCustomize = useCallback((colors: CustomColors) => {
+    const newSave: SkinSave = {
+      ...skinSave,
+      active: CUSTOM_SKIN_ID,
+      customColors: colors,
+    };
     setSkinSave(newSave);
     saveSkinData(newSave);
   }, [skinSave]);
@@ -105,7 +118,7 @@ export default function App() {
       <Game
         levelId={currentLevel}
         bestTime={progress[currentLevel]?.bestTime}
-        activeSkinId={skinSave.active}
+        activeSkin={activeSkin}
         onBack={handleBack}
         onComplete={handleComplete}
       />
@@ -134,6 +147,9 @@ export default function App() {
       bestTimesByLevel={bestTimesByLevel}
       secretUnlocked={secretUnlocked}
       wallet={wallet}
+      activeSkinId={skinSave.active}
+      customColors={skinSave.customColors}
+      onChangeColors={handleCustomize}
     />
   );
 }
