@@ -20,6 +20,13 @@ export interface Coin {
   collected: boolean;
 }
 
+export interface Checkpoint {
+  id: number;
+  x: number;
+  y: number;
+  activated: boolean;
+}
+
 export interface Enemy {
   id: number;
   x: number;
@@ -51,6 +58,7 @@ export interface GameState {
   platforms: Platform[];
   coins: Coin[];
   enemies: Enemy[];
+  checkpoints: Checkpoint[];
   collectedCoins: number;
   totalCoins: number;
   cameraX: number;
@@ -61,4 +69,7 @@ export interface GameState {
   completed: boolean;
   completionTimer: number;
   hitFlash: number;
+  respawnX: number;
+  respawnY: number;
+  checkpointFlash: number;
 }

@@ -1,4 +1,4 @@
-import { Platform, Coin, Enemy } from "./types";
+import { Platform, Coin, Enemy, Checkpoint } from "./types";
 
 export interface LevelDef {
   id: number;
@@ -10,6 +10,7 @@ export interface LevelDef {
   buildPlatforms: (ch: number) => Platform[];
   buildCoins: (ch: number) => Omit<Coin, "collected">[];
   buildEnemies: (ch: number) => Enemy[];
+  buildCheckpoints: (ch: number) => Checkpoint[];
 }
 
 export interface LevelTheme {
@@ -114,6 +115,10 @@ export const LEVELS: LevelDef[] = [
       enemy(1, 1960, 1910, 2370, 65, ch - 92),
       enemy(2, 2650, 2510, 3060, 60, ch - 92),
     ],
+    buildCheckpoints: (ch) => [
+      { id: 0, x: 1450, y: ch - 60, activated: false },
+      { id: 1, x: 2750, y: ch - 60, activated: false },
+    ],
   },
 
   {
@@ -175,6 +180,10 @@ export const LEVELS: LevelDef[] = [
       enemy(2, 2170, 2155, 2456, 80, ch - 92),
       enemy(3, 3200, 3105, 3756, 85, ch - 92),
     ],
+    buildCheckpoints: (ch) => [
+      { id: 0, x: 1450, y: ch - 60, activated: false },
+      { id: 1, x: 2800, y: ch - 60, activated: false },
+    ],
   },
 
   {
@@ -227,6 +236,11 @@ export const LEVELS: LevelDef[] = [
       enemy(1, 2620, 2605, 2760, 95,  ch - 92),
       enemy(2, 3800, 3785, 3962, 100, ch - 92),
       enemy(3,  940, 940, 1000,  80,  ch - 320 - 32),  // on floating platform id 4
+    ],
+    buildCheckpoints: (ch) => [
+      { id: 0, x: 1450, y: ch - 60, activated: false },
+      { id: 1, x: 2680, y: ch - 60, activated: false },
+      { id: 2, x: 3870, y: ch - 60, activated: false },
     ],
   },
 
@@ -287,6 +301,11 @@ export const LEVELS: LevelDef[] = [
       enemy(2, 2220, 2205, 2326, 115, ch - 92),
       enemy(3, 3100, 3085, 3206, 120, ch - 92),
       enemy(4, 3990, 3965, 4166, 125, ch - 92),
+    ],
+    buildCheckpoints: (ch) => [
+      { id: 0, x: 1380, y: ch - 60, activated: false },
+      { id: 1, x: 2260, y: ch - 60, activated: false },
+      { id: 2, x: 3140, y: ch - 60, activated: false },
     ],
   },
 
@@ -354,6 +373,11 @@ export const LEVELS: LevelDef[] = [
       enemy(3, 2650, 2644, 2702, 130, ch - 92),
       enemy(4, 3490, 3484, 3542, 135, ch - 92),
       enemy(5, 4360, 4264, 4466, 140, ch - 92),
+    ],
+    buildCheckpoints: (ch) => [
+      { id: 0, x: 1010, y: ch - 60, activated: false },
+      { id: 1, x: 2690, y: ch - 60, activated: false },
+      { id: 2, x: 4350, y: ch - 60, activated: false },
     ],
   },
 
@@ -430,6 +454,12 @@ export const LEVELS: LevelDef[] = [
       enemy(3, 3300, 3284, 3406, 155, ch - 92),
       enemy(4, 4780, 4704, 5150, 130, ch - 92),
       enemy(5, 4970, 4704, 5150, 148, ch - 92),
+    ],
+    buildCheckpoints: (ch) => [
+      { id: 0, x: 1120, y: ch - 60, activated: false },
+      { id: 1, x: 2260, y: ch - 60, activated: false },
+      { id: 2, x: 3350, y: ch - 60, activated: false },
+      { id: 3, x: 4850, y: ch - 60, activated: false },
     ],
   },
 ];

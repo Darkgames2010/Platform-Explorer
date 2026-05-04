@@ -1,7 +1,7 @@
 import { LEVELS } from "./levels";
-import type { Vec2, Rect, Platform, Coin, Enemy, Player, GameState } from "./types";
+import type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState } from "./types";
 
-export type { Vec2, Rect, Platform, Coin, Enemy, Player, GameState };
+export type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState };
 
 export const GRAVITY = 1800;
 export const PLAYER_SPEED = 260;
@@ -23,6 +23,7 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
   const rawCoins  = def.buildCoins(canvasHeight);
   const coins: Coin[] = rawCoins.map((c) => ({ ...c, collected: false }));
   const enemies: Enemy[] = def.buildEnemies(canvasHeight);
+  const checkpoints: Checkpoint[] = def.buildCheckpoints(canvasHeight);
 
   const player: Player = {
     x: 60,
@@ -34,11 +35,14 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
   };
 
   return {
-    levelId, player, platforms, coins, enemies,
+    levelId, player, platforms, coins, enemies, checkpoints,
     collectedCoins: 0, totalCoins: coins.length,
     cameraX: 0, worldWidth: def.worldWidth,
     worldHeight: canvasHeight, canvasWidth, canvasHeight,
     completed: false, completionTimer: 0, hitFlash: 0,
+    respawnX: 60,
+    respawnY: canvasHeight - 60 - PLAYER_HEIGHT,
+    checkpointFlash: 0,
   };
 }
 
@@ -50,8 +54,8 @@ function rectsOverlap(a: Rect, b: Rect): boolean {
 function respawnPlayer(state: GameState): Player {
   return {
     ...state.player,
-    x: 60,
-    y: state.canvasHeight - 60 - PLAYER_HEIGHT,
+    x: state.respawnX,
+    y: state.respawnY,
     velX: 0, velY: 0, onGround: false, jumpCount: 0,
   };
 }
@@ -99,8 +103,9 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
   }
 
   const hitFlash = Math.max(0, state.hitFlash - dt);
+  const checkpointFlashTick = Math.max(0, state.checkpointFlash - dt);
 
-  // 1. Move platforms first
+  // 1. Move platforms
   const platforms = movePlatforms(state.platforms, dt);
 
   // 2. Move player
@@ -145,9 +150,14 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
     p.jumpCount = MAX_JUMP_COUNT;
   }
 
-  // 6. Fell into void → respawn
+  // 6. Fell into void → respawn at last checkpoint
   if (p.y > state.worldHeight + 100) {
-    return { ...state, platforms, player: respawnPlayer(state), hitFlash: 0.5 };
+    return {
+      ...state, platforms,
+      player: respawnPlayer(state),
+      hitFlash: 0.5,
+      checkpointFlash: checkpointFlashTick,
+    };
   }
 
   // 7. Update enemies
@@ -159,11 +169,16 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
     return { ...e, x, velX, facingRight };
   });
 
-  // 8. Enemy collision → respawn
+  // 8. Enemy collision → respawn at last checkpoint
   if (hitFlash <= 0) {
     for (const e of enemies) {
       if (rectsOverlap(p, e)) {
-        return { ...state, platforms, player: respawnPlayer(state), enemies, hitFlash: 0.6 };
+        return {
+          ...state, platforms,
+          player: respawnPlayer(state),
+          enemies, hitFlash: 0.6,
+          checkpointFlash: checkpointFlashTick,
+        };
       }
     }
   }
@@ -181,6 +196,22 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
     return coin;
   });
 
+  // 10. Checkpoint activation
+  let respawnX = state.respawnX;
+  let respawnY = state.respawnY;
+  let checkpointFlash = checkpointFlashTick;
+  const checkpoints = state.checkpoints.map((cp) => {
+    if (cp.activated) return cp;
+    const pBottom = p.y + p.height;
+    if (Math.abs(pcx - cp.x) < 42 && pBottom >= cp.y - 8 && pBottom <= cp.y + 12 && p.onGround) {
+      respawnX = cp.x - PLAYER_WIDTH / 2;
+      respawnY = cp.y - PLAYER_HEIGHT;
+      checkpointFlash = 1.8;
+      return { ...cp, activated: true };
+    }
+    return cp;
+  });
+
   const targetCamX = p.x - state.canvasWidth / 2 + p.width / 2;
   const newCameraX = Math.max(0, Math.min(targetCamX, state.worldWidth - state.canvasWidth));
 
@@ -188,8 +219,9 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
   const completed = p.x + p.width / 2 >= gx && p.x + p.width / 2 <= gx + 60;
 
   return {
-    ...state, player: p, platforms, coins, enemies, collectedCoins,
+    ...state, player: p, platforms, coins, enemies, checkpoints, collectedCoins,
     cameraX: newCameraX, hitFlash,
+    respawnX, respawnY, checkpointFlash,
     completed,
     completionTimer: completed && !state.completed ? 0 : state.completionTimer,
   };

@@ -1,4 +1,4 @@
-import type { GameState, Enemy, Platform } from "./types";
+import type { GameState, Enemy, Platform, Checkpoint } from "./types";
 import type { Skin } from "./skins";
 import { PLAYER_WIDTH, PLAYER_HEIGHT, goalX, COMPLETION_DURATION } from "./engine";
 import { THEMES, LevelTheme } from "./levels";
@@ -41,7 +41,8 @@ export function renderGame(
   skin: Skin
 ) {
   const { canvasWidth, canvasHeight, cameraX, player, platforms, coins, enemies,
-          collectedCoins, totalCoins, levelId, completed, completionTimer, hitFlash } = state;
+          checkpoints, collectedCoins, totalCoins, levelId, completed, completionTimer,
+          hitFlash, checkpointFlash } = state;
   const theme: LevelTheme = THEMES[levelId] ?? THEMES[1];
   const gx = goalX(state.worldWidth);
   const gy = canvasHeight - 60;
@@ -108,6 +109,9 @@ export function renderGame(
     }
   }
 
+  // checkpoints
+  drawCheckpoints(ctx, checkpoints, theme, time);
+
   // goal portal
   drawGoalPortal(ctx, gx, gy, time, theme, completed, completionTimer);
 
@@ -167,6 +171,33 @@ export function renderGame(
   ctx.fillStyle = "#fbbf24";
   ctx.fillText(coinText, canvasWidth - ctx.measureText(coinText).width - 16, 29);
 
+  // Checkpoint toast
+  if (checkpointFlash > 0) {
+    const fadeIn  = checkpointFlash > 1.5 ? (1.8 - checkpointFlash) / 0.3 : 1;
+    const fadeOut = checkpointFlash < 0.5 ? checkpointFlash / 0.5 : 1;
+    const alpha   = Math.min(fadeIn, fadeOut);
+    const slideY  = 72 - (1 - fadeIn) * 16;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = "center";
+    const bw = 200, bh = 32;
+    const bx = canvasWidth / 2 - bw / 2;
+    ctx.fillStyle = "rgba(0,0,0,0.65)";
+    ctx.beginPath();
+    ctx.roundRect(bx, slideY - 22, bw, bh, 8);
+    ctx.fill();
+    ctx.strokeStyle = `${theme.groundAccent}88`;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillStyle = theme.groundAccent;
+    ctx.shadowColor = theme.groundAccent;
+    ctx.shadowBlur = 8;
+    ctx.fillText("✓ Checkpoint saved!", canvasWidth / 2, slideY);
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+
   // hit flash
   if (hitFlash > 0) {
     ctx.fillStyle = `rgba(220,38,38,${Math.min(hitFlash, 0.4)})`;
@@ -207,6 +238,61 @@ export function renderGame(
   }
 }
 
+function drawCheckpoints(
+  ctx: CanvasRenderingContext2D,
+  checkpoints: Checkpoint[],
+  theme: LevelTheme,
+  time: number
+) {
+  for (const cp of checkpoints) {
+    const poleH = 54;
+    const cx = cp.x;
+    const baseY = cp.y;
+    const topY = baseY - poleH;
+
+    if (cp.activated) {
+      ctx.shadowColor = theme.groundAccent;
+      ctx.shadowBlur = 14;
+    }
+
+    // pole
+    ctx.fillStyle = cp.activated ? theme.groundAccent : "#374151";
+    ctx.fillRect(cx - 2, topY, 4, poleH);
+    ctx.shadowBlur = 0;
+
+    // flag
+    const wave = cp.activated ? Math.sin(time * 5) * 3 : 0;
+    ctx.beginPath();
+    ctx.moveTo(cx + 2, topY);
+    ctx.lineTo(cx + 24, topY + 8 + wave);
+    ctx.lineTo(cx + 2,  topY + 16 + wave * 0.5);
+    ctx.closePath();
+    ctx.fillStyle = cp.activated ? theme.cardAccent : "#4b5563";
+    ctx.fill();
+
+    // "CP" label on flag
+    if (cp.activated) {
+      ctx.font = "bold 7px sans-serif";
+      ctx.fillStyle = "rgba(0,0,0,0.6)";
+      ctx.textAlign = "center";
+      ctx.fillText("CP", cx + 13, topY + 10 + wave);
+      ctx.textAlign = "left";
+    }
+
+    // base disc
+    const pulse = cp.activated ? 0.5 + 0.5 * Math.sin(time * 4) : 0;
+    if (cp.activated) {
+      ctx.shadowColor = theme.groundAccent;
+      ctx.shadowBlur = 6 + pulse * 8;
+    }
+    ctx.beginPath();
+    ctx.arc(cx, baseY, 6, 0, Math.PI * 2);
+    ctx.fillStyle = cp.activated ? theme.groundAccent : "#6b7280";
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+}
+
 function drawMovingPlatformArrows(ctx: CanvasRenderingContext2D, plat: Platform, time: number) {
   const cx = plat.x + plat.width / 2;
   const cy = plat.y + plat.height / 2;
@@ -232,13 +318,11 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number, _theme
   const cx = x + width / 2, cy = y + height / 2;
   const wobble = Math.sin(time * 6 + id * 1.3) * 1.5;
 
-  // shadow
   ctx.beginPath();
   ctx.ellipse(cx, y + height + 3, width * 0.4, 4, 0, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(0,0,0,0.3)";
   ctx.fill();
 
-  // body gradient
   const bodyGrad = ctx.createRadialGradient(cx - 4, cy - 4 + wobble, 2, cx, cy + wobble, width * 0.62);
   bodyGrad.addColorStop(0, "#fb7185");
   bodyGrad.addColorStop(0.5, "#be123c");
@@ -248,7 +332,6 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number, _theme
   ctx.fillStyle = bodyGrad;
   ctx.fill();
 
-  // spikes
   for (let i = 0; i < 3; i++) {
     const sx = cx + (i - 1) * (width * 0.28);
     const baseY = cy + wobble - height * 0.3;
@@ -261,7 +344,6 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number, _theme
     ctx.fill();
   }
 
-  // eyes
   const eyeOffX = width * 0.18;
   const eyeY = cy + wobble - height * 0.08;
   const eyeR = 5;
