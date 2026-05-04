@@ -538,15 +538,18 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   const iceVentsTicked = state.iceVents.map((v) => ({ ...v, timer: v.timer - dt }));
   let nextIceBallId = state.nextIceBallId;
   const spawnedIceBalls: Fireball[] = [];
+  const ICE_BALL_MAX = 5;
   const iceVents = iceVentsTicked.map((v) => {
     if (v.timer <= 0) {
-      spawnedIceBalls.push({
-        id: nextIceBallId++,
-        x: v.x, y: v.y,
-        radius: ICE_BALL_RADIUS,
-        velX: v.velX > 0 ? ICE_BALL_SPEED : -ICE_BALL_SPEED,
-        isIce: true,
-      });
+      if (state.iceBalls.length + spawnedIceBalls.length < ICE_BALL_MAX) {
+        spawnedIceBalls.push({
+          id: nextIceBallId++,
+          x: v.x, y: v.y,
+          radius: ICE_BALL_RADIUS,
+          velX: v.velX > 0 ? ICE_BALL_SPEED : -ICE_BALL_SPEED,
+          isIce: true,
+        });
+      }
       return { ...v, timer: v.interval + v.timer };
     }
     return v;
