@@ -226,7 +226,7 @@ export default function MainMenu({
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center py-10"
+      className="min-h-screen flex flex-col items-center py-10 overflow-y-auto"
       style={{ background: "linear-gradient(160deg, #0f0e17 0%, #1a1a2e 100%)" }}
     >
       {showColorModal && (
