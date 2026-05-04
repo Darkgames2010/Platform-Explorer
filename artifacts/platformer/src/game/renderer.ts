@@ -211,7 +211,7 @@ export function renderGame(
   ctx.fillText("Move: ←→/AD", 12, 20);
   ctx.fillText("Jump: ↑/W/Space", 12, 38);
   ctx.fillStyle = "rgba(255,255,255,0.55)";
-  ctx.fillText("Dash: Shift/X", 162, 20);
+  ctx.fillText("Dash: Shift/E", 162, 20);
   ctx.fillStyle = "rgba(255,255,255,0.45)";
   ctx.fillText("Wall: hold ← or → vs wall + jump", 162, 38);
 

@@ -14,8 +14,8 @@ export const COIN_COLLECT_DIST = 22;
 export const COMPLETION_DURATION = 2.6;
 
 export const DASH_SPEED = 560;
-export const DASH_DURATION = 0.13;
-export const DASH_COOLDOWN = 0.85;
+export const DASH_DURATION = 0.26;
+export const DASH_COOLDOWN = 2.0;
 
 // Wall jump config per level: harder levels give less horizontal boost and faster wall slide.
 // forceX: horizontal kick away from wall

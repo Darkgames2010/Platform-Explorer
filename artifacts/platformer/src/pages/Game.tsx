@@ -98,7 +98,7 @@ export default function Game({ levelId, bestTime, activeSkinId, onBack, onComple
         jumpPressedRef.current = true;
         e.preventDefault();
       }
-      if (["Shift", "x", "X"].includes(e.key)) {
+      if (["Shift", "e", "E"].includes(e.key)) {
         dashPressedRef.current = true;
         e.preventDefault();
       }
@@ -214,7 +214,7 @@ export default function Game({ levelId, bestTime, activeSkinId, onBack, onComple
         >⚡</button>
       </div>
       <p className="text-[#64748b] text-xs mt-3 select-none">
-        ←→/WASD move · ↑/W/Space jump · hold ←→ vs wall + jump = wall jump · Shift/X dash · Esc menu
+        ←→/WASD move · ↑/W/Space jump · hold ←→ vs wall + jump = wall jump · Shift/E dash · Esc menu
       </p>
     </div>
   );
