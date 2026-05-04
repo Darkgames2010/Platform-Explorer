@@ -1,6 +1,6 @@
 import type { GameState, Enemy, Platform, Checkpoint, Player } from "./types";
 import type { Skin } from "./skins";
-import { PLAYER_WIDTH, PLAYER_HEIGHT, goalX, COMPLETION_DURATION, DASH_COOLDOWN } from "./engine";
+import { PLAYER_WIDTH, PLAYER_HEIGHT, goalX, COMPLETION_DURATION, DASH_COOLDOWN, DASH_DURATION } from "./engine";
 import { THEMES, LevelTheme } from "./levels";
 
 let stars: Array<{ x: number; y: number; r: number; twinkle: number }> = [];
