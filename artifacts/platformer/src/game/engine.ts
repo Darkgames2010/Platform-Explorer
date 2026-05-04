@@ -1,7 +1,7 @@
 import { LEVELS } from "./levels";
-import type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState } from "./types";
+import type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, LavaVent, Fireball } from "./types";
 
-export type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState };
+export type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, LavaVent, Fireball };
 
 export const GRAVITY = 1800;
 export const PLAYER_SPEED = 260;
@@ -61,6 +61,8 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
   const spawnX = 60;
   const spawnY = canvasHeight - 60 - PLAYER_HEIGHT;
 
+  const lavaVents = def.buildLavaVents ? def.buildLavaVents(canvasHeight) : [];
+
   return {
     levelId, platforms, coins, enemies, checkpoints,
     player: freshPlayer(spawnX, spawnY),
@@ -70,6 +72,7 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
     completed: false, completionTimer: 0, hitFlash: 0,
     respawnX: spawnX, respawnY: spawnY,
     checkpointFlash: 0,
+    lavaVents, fireballs: [], nextFireballId: 0,
   };
 }
 
@@ -271,6 +274,47 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
     }
   }
 
+  // 12b. Lava vent tick + fireball movement + collision
+  const FIREBALL_SPEED = 380; // px/s upward
+  const FIREBALL_RADIUS = 14;
+
+  // Tick vent timers down
+  const ventsTicked = state.lavaVents.map((v) => ({ ...v, timer: v.timer - dt }));
+
+  // Spawn fireballs from vents whose timer expired, then reset timer
+  let nextFireballId = state.nextFireballId;
+  const spawnedFireballs: Fireball[] = [];
+  const lavaVents = ventsTicked.map((v) => {
+    if (v.timer <= 0) {
+      spawnedFireballs.push({ id: nextFireballId++, x: v.x, y: state.canvasHeight + FIREBALL_RADIUS, radius: FIREBALL_RADIUS });
+      return { ...v, timer: v.interval + v.timer }; // carry over overshoot
+    }
+    return v;
+  });
+
+  // Move existing fireballs upward (no gravity — lava magic)
+  const fireballs: Fireball[] = [
+    ...state.fireballs.map((fb) => ({ ...fb, y: fb.y - FIREBALL_SPEED * dt })).filter((fb) => fb.y > -FIREBALL_RADIUS * 2),
+    ...spawnedFireballs,
+  ];
+
+  // Fireball ↔ player collision (use same invincibility window)
+  if (hitFlash <= 0) {
+    for (const fb of fireballs) {
+      const nearX = Math.max(p.x, Math.min(p.x + p.width, fb.x));
+      const nearY = Math.max(p.y, Math.min(p.y + p.height, fb.y));
+      const dx = fb.x - nearX, dy = fb.y - nearY;
+      if (dx * dx + dy * dy < fb.radius * fb.radius) {
+        return {
+          ...state, platforms,
+          player: respawnPlayer(state),
+          enemies, lavaVents, fireballs: [], nextFireballId,
+          hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
+        };
+      }
+    }
+  }
+
   // 13. Coin collection
   let collectedCoins = state.collectedCoins;
   const pcx = p.x + p.width / 2, pcy = p.y + p.height / 2;
@@ -316,6 +360,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
     respawnX, respawnY, checkpointFlash,
     completed,
     completionTimer: completed && !state.completed ? 0 : state.completionTimer,
+    lavaVents, fireballs, nextFireballId,
   };
 }
 

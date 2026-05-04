@@ -1,4 +1,4 @@
-import type { GameState, Enemy, Platform, Checkpoint, Player } from "./types";
+import type { GameState, Enemy, Platform, Checkpoint, Player, Fireball } from "./types";
 import type { Skin } from "./skins";
 import { PLAYER_WIDTH, PLAYER_HEIGHT, goalX, COMPLETION_DURATION, DASH_COOLDOWN, DASH_DURATION } from "./engine";
 import { THEMES, LevelTheme } from "./levels";
@@ -46,7 +46,7 @@ export function renderGame(
 ) {
   const { canvasWidth, canvasHeight, cameraX, player, platforms, coins, enemies,
           checkpoints, collectedCoins, totalCoins, levelId, completed, completionTimer,
-          hitFlash, checkpointFlash } = state;
+          hitFlash, checkpointFlash, lavaVents, fireballs } = state;
   const theme: LevelTheme = THEMES[levelId] ?? THEMES[1];
   const gx = goalX(state.worldWidth);
   const gy = canvasHeight - 60;
@@ -71,6 +71,59 @@ export function renderGame(
 
   ctx.save();
   ctx.translate(-cameraX, 0);
+
+  // Lava floor (Level 4 only — drawn behind everything so platforms overlay it)
+  if (lavaVents.length > 0) {
+    const lavaY = canvasHeight - 22;
+    const lavaH = 22;
+    const worldW = state.worldWidth;
+
+    // Animated lava glow
+    const lavaGlow = ctx.createLinearGradient(0, lavaY, 0, canvasHeight);
+    lavaGlow.addColorStop(0, `rgba(255,120,0,${0.85 + 0.12 * Math.sin(time * 3)})`);
+    lavaGlow.addColorStop(0.5, "rgba(200,30,0,0.9)");
+    lavaGlow.addColorStop(1, "rgba(100,0,0,1)");
+    ctx.fillStyle = lavaGlow;
+    ctx.fillRect(0, lavaY, worldW, lavaH);
+
+    // Wavy surface line
+    ctx.beginPath();
+    const waveStep = 18;
+    ctx.moveTo(0, lavaY);
+    for (let wx = 0; wx <= worldW; wx += waveStep) {
+      const waveOff = Math.sin(wx * 0.025 + time * 2.8) * 4;
+      ctx.lineTo(wx, lavaY + waveOff);
+    }
+    ctx.lineTo(worldW, canvasHeight);
+    ctx.lineTo(0, canvasHeight);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(255,160,20,${0.55 + 0.15 * Math.sin(time * 2.1)})`;
+    ctx.fill();
+
+    // Bright shimmer dots on the lava surface
+    const shimmerCount = Math.floor(worldW / 90);
+    for (let i = 0; i < shimmerCount; i++) {
+      const sx = (i * 90 + ((time * 30) % 90)) % worldW;
+      const sy = lavaY + 3 + Math.sin(sx * 0.04 + time * 2) * 3;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,230,100,${0.5 + 0.4 * Math.sin(time * 5 + i)})`;
+      ctx.fill();
+    }
+
+    // Vent glow rings on the lava surface
+    for (const v of lavaVents) {
+      const pulse = 0.5 + 0.5 * Math.sin(-v.timer * Math.PI * 2 / v.interval);
+      ctx.save();
+      ctx.shadowColor = "#ff6000";
+      ctx.shadowBlur = 14 + pulse * 12;
+      ctx.beginPath();
+      ctx.ellipse(v.x, lavaY + 4, 12 + pulse * 6, 5 + pulse * 3, 0, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,200,50,${0.6 + pulse * 0.35})`;
+      ctx.fill();
+      ctx.restore();
+    }
+  }
 
   // Platforms
   for (const plat of platforms) {
@@ -200,6 +253,11 @@ export function renderGame(
     ctx.fillStyle = p.color; ctx.globalAlpha = p.life; ctx.fill(); ctx.globalAlpha = 1;
   }
   particles = particles.filter((p) => p.life > 0);
+
+  // Fireballs (drawn last so they're always visible)
+  for (const fb of fireballs) {
+    drawFireball(ctx, fb, time);
+  }
 
   ctx.restore();
 
@@ -405,6 +463,39 @@ function drawMovingPlatformArrows(ctx: CanvasRenderingContext2D, plat: Platform,
   ctx.globalAlpha = 1;
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
+}
+
+function drawFireball(ctx: CanvasRenderingContext2D, fb: Fireball, time: number) {
+  const { x, y, radius: r } = fb;
+  const flicker = 0.88 + 0.12 * Math.sin(time * 18 + fb.id * 2.3);
+
+  // Outer glow
+  ctx.save();
+  ctx.shadowColor = "#ff6000";
+  ctx.shadowBlur = 22 * flicker;
+
+  // Elongated teardrop body (stretched upward to suggest motion)
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, 1.55);
+  const grad = ctx.createRadialGradient(0, -r * 0.2, r * 0.1, 0, 0, r);
+  grad.addColorStop(0, "#fff7a0");
+  grad.addColorStop(0.25, "#ffcc00");
+  grad.addColorStop(0.55, "#ff6600");
+  grad.addColorStop(1, "rgba(180,0,0,0)");
+  ctx.beginPath();
+  ctx.arc(0, 0, r * flicker, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.restore();
+
+  // White-hot core
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.32 * flicker, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255,255,220,0.9)";
+  ctx.fill();
+
+  ctx.restore();
 }
 
 function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number, _theme: LevelTheme) {

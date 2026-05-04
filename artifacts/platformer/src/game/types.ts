@@ -62,6 +62,20 @@ export interface Player {
   jumpBuffer: number;    // counts down after jump pressed; auto-fires on next landing
 }
 
+export interface LavaVent {
+  id: number;
+  x: number;        // world x position
+  timer: number;    // countdown to next fireball (starts at offset)
+  interval: number; // seconds between fireballs
+}
+
+export interface Fireball {
+  id: number;
+  x: number;
+  y: number;
+  radius: number;
+}
+
 export interface GameState {
   levelId: number;
   player: Player;
@@ -82,4 +96,7 @@ export interface GameState {
   respawnX: number;
   respawnY: number;
   checkpointFlash: number;
+  lavaVents: LavaVent[];
+  fireballs: Fireball[];
+  nextFireballId: number;
 }

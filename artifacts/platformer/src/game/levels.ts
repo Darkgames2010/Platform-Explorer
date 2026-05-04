@@ -1,4 +1,4 @@
-import { Platform, Coin, Enemy, Checkpoint } from "./types";
+import { Platform, Coin, Enemy, Checkpoint, LavaVent } from "./types";
 
 export interface LevelDef {
   id: number;
@@ -11,6 +11,7 @@ export interface LevelDef {
   buildCoins: (ch: number) => Omit<Coin, "collected">[];
   buildEnemies: (ch: number) => Enemy[];
   buildCheckpoints: (ch: number) => Checkpoint[];
+  buildLavaVents?: (ch: number) => LavaVent[];
 }
 
 export interface LevelTheme {
@@ -64,6 +65,11 @@ function enemy(
   id: number, x: number, minX: number, maxX: number, speed: number, y: number
 ): Enemy {
   return { id, x, y, width: 34, height: 32, velX: speed, speed, minX, maxX, facingRight: true };
+}
+
+/** Lava vent: shoots a fireball every `interval` seconds, staggered by `offset` */
+function vent(id: number, x: number, offset: number, interval = 2.0): LavaVent {
+  return { id, x, timer: offset, interval };
 }
 
 export const LEVELS: LevelDef[] = [
@@ -330,18 +336,27 @@ export const LEVELS: LevelDef[] = [
       coin(56, 3360, ch-280), coin(57, 3680, ch-290),
       coin(58, 3840, ch-460), coin(59, 4050, ch-180),
     ],
-    buildEnemies: (ch) => [
-      // Enemy 0 moved to far end of starting pad (x=150-275), away from player spawn at x=60
-      enemy(0,  220, 150, 275, 100, ch - 92),
-      enemy(1, 1345, 1325, 1446, 110, ch - 92),
-      enemy(2, 2220, 2205, 2326, 115, ch - 92),
-      enemy(3, 3100, 3085, 3206, 120, ch - 92),
-      enemy(4, 3990, 3965, 4166, 125, ch - 92),
-    ],
+    buildEnemies: () => [], // replaced by lava vents
     buildCheckpoints: (ch) => [
       { id: 0, x: 1380, y: ch - 60, activated: false },
       { id: 1, x: 2260, y: ch - 60, activated: false },
       { id: 2, x: 3140, y: ch - 60, activated: false },
+    ],
+    // Fireballs shoot from the lava floor between the ground pads.
+    // Vents are placed in the gaps between platforms, staggered so they never
+    // all fire at once. Offsets are spread across the 2-second cycle.
+    buildLavaVents: (_ch) => [
+      // Gap 1 (x 280–1320): between the hopping platforms
+      vent(0,  470, 0.00), vent(1,  632, 0.33), vent(2,  792, 0.67),
+      vent(3,  952, 1.00), vent(4, 1112, 1.33), vent(5, 1272, 1.67),
+      // Gap 2 (x 1480–2200)
+      vent(6, 1650, 0.80), vent(7, 2005, 0.20), vent(8, 2155, 1.40),
+      // Gap 3 (x 2360–3080)
+      vent(9,  2395, 0.50), vent(10, 2554, 1.20),
+      vent(11, 2714, 0.10), vent(12, 3035, 1.80),
+      // Gap 4 (x 3240–3960)
+      vent(13, 3275, 0.60), vent(14, 3434, 1.30),
+      vent(15, 3594, 0.00), vent(16, 3754, 1.70), vent(17, 3914, 0.90),
     ],
   },
 
