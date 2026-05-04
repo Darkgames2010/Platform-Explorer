@@ -84,6 +84,11 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
     else if (m === oR)                { p.x = plat.x + plat.width; }
   }
 
+  // walked off a ledge without jumping — consume the jump so no free air jump
+  if (!p.onGround && p.jumpCount === 0) {
+    p.jumpCount = MAX_JUMP_COUNT;
+  }
+
   if (p.y > state.worldHeight + 100) {
     p.y = state.canvasHeight - 60 - PLAYER_HEIGHT;
     p.x = 60; p.velX = 0; p.velY = 0; p.jumpCount = 0; p.onGround = false;
