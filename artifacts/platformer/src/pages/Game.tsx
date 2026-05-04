@@ -29,6 +29,7 @@ export default function Game({ levelId, bestTime, activeSkinId, onBack, onComple
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const jumpPressedRef = useRef(false);
+  const dashPressedRef = useRef(false);
   const stateRef = useRef<GameState | null>(null);
   const [gameState, setGameStateRaw] = useState<GameState | null>(null);
   const completedCalledRef = useRef(false);
@@ -97,6 +98,10 @@ export default function Game({ levelId, bestTime, activeSkinId, onBack, onComple
         jumpPressedRef.current = true;
         e.preventDefault();
       }
+      if (["Shift", "x", "X"].includes(e.key)) {
+        dashPressedRef.current = true;
+        e.preventDefault();
+      }
       if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) {
         e.preventDefault();
       }
@@ -110,7 +115,7 @@ export default function Game({ levelId, bestTime, activeSkinId, onBack, onComple
     };
   }, [onBack]);
 
-  useGameLoop(() => stateRef.current!, setGameState, keysRef, jumpPressedRef);
+  useGameLoop(() => stateRef.current!, setGameState, keysRef, jumpPressedRef, dashPressedRef);
 
   // completion detection
   useEffect(() => {
@@ -145,6 +150,7 @@ export default function Game({ levelId, bestTime, activeSkinId, onBack, onComple
     if (down) keysRef.current.add("ArrowRight"); else keysRef.current.delete("ArrowRight");
   }, []);
   const handleTouchJump  = useCallback(() => { jumpPressedRef.current = true; }, []);
+  const handleTouchDash  = useCallback(() => { dashPressedRef.current = true; }, []);
 
   const displayMs = finalTimeRef.current !== null ? finalTimeRef.current * 1000 : elapsedMs;
 
@@ -196,13 +202,19 @@ export default function Game({ levelId, bestTime, activeSkinId, onBack, onComple
         </div>
       </div>
 
-      <div className="flex gap-4 mt-5 select-none">
+      {/* touch controls */}
+      <div className="flex gap-3 mt-5 select-none">
         <button className="touch-btn" onPointerDown={() => handleTouchLeft(true)} onPointerUp={() => handleTouchLeft(false)} onPointerLeave={() => handleTouchLeft(false)}>◀</button>
         <button className="touch-btn" onPointerDown={handleTouchJump}>▲</button>
         <button className="touch-btn" onPointerDown={() => handleTouchRight(true)} onPointerUp={() => handleTouchRight(false)} onPointerLeave={() => handleTouchRight(false)}>▶</button>
+        <button
+          className="touch-btn"
+          onPointerDown={handleTouchDash}
+          style={{ color: accentColor, borderColor: `${accentColor}66` }}
+        >⚡</button>
       </div>
       <p className="text-[#64748b] text-xs mt-3 select-none">
-        Arrow keys / WASD to move · Space or ↑ to jump · Esc to return to menu
+        ←→/WASD move · ↑/W/Space jump · hold ←→ vs wall + jump = wall jump · Shift/X dash · Esc menu
       </p>
     </div>
   );

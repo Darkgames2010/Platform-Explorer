@@ -1,11 +1,12 @@
 import { useEffect, useRef, useCallback } from "react";
-import { GameState, updateGame, handleJump } from "./engine";
+import { GameState, updateGame, handleJump, handleDash } from "./engine";
 
 export function useGameLoop(
   getState: () => GameState,
   setState: (updater: (s: GameState) => GameState) => void,
   keys: React.MutableRefObject<Set<string>>,
-  jumpPressed: React.MutableRefObject<boolean>
+  jumpPressed: React.MutableRefObject<boolean>,
+  dashPressed: React.MutableRefObject<boolean>
 ) {
   const rafRef = useRef<number>(0);
   const lastTimeRef = useRef<number | null>(null);
@@ -25,12 +26,16 @@ export function useGameLoop(
           next = handleJump(next);
           jumpPressed.current = false;
         }
+        if (dashPressed.current) {
+          next = handleDash(next);
+          dashPressed.current = false;
+        }
         return next;
       });
 
       rafRef.current = requestAnimationFrame(loop);
     },
-    [setState, keys, jumpPressed]
+    [setState, keys, jumpPressed, dashPressed]
   );
 
   useEffect(() => {

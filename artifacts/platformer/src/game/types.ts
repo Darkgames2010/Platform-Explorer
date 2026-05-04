@@ -50,6 +50,13 @@ export interface Player {
   onGround: boolean;
   facingRight: boolean;
   jumpCount: number;
+  // Wall jump state
+  wallSliding: boolean;
+  wallDir: number;       // -1 = left wall, 1 = right wall, 0 = none
+  // Dash state
+  dashCooldown: number;  // time until dash is available again
+  dashTimer: number;     // time remaining in active dash
+  isDashing: boolean;
 }
 
 export interface GameState {

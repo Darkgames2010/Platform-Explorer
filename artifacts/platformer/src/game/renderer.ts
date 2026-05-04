@@ -1,11 +1,13 @@
-import type { GameState, Enemy, Platform, Checkpoint } from "./types";
+import type { GameState, Enemy, Platform, Checkpoint, Player } from "./types";
 import type { Skin } from "./skins";
-import { PLAYER_WIDTH, PLAYER_HEIGHT, goalX, COMPLETION_DURATION } from "./engine";
+import { PLAYER_WIDTH, PLAYER_HEIGHT, goalX, COMPLETION_DURATION, DASH_COOLDOWN } from "./engine";
 import { THEMES, LevelTheme } from "./levels";
 
 let stars: Array<{ x: number; y: number; r: number; twinkle: number }> = [];
 type Particle = { x: number; y: number; vx: number; vy: number; r: number; color: string; life: number };
 let particles: Particle[] = [];
+type TrailPoint = { x: number; y: number; facing: boolean; alpha: number };
+let dashTrail: TrailPoint[] = [];
 
 export function initStars(canvasWidth: number, canvasHeight: number, count = 120) {
   stars = Array.from({ length: count }, () => ({
@@ -15,6 +17,7 @@ export function initStars(canvasWidth: number, canvasHeight: number, count = 120
     twinkle: Math.random() * Math.PI * 2,
   }));
   particles = [];
+  dashTrail = [];
 }
 
 function spawnParticles(x: number, y: number, theme: LevelTheme) {
@@ -47,14 +50,14 @@ export function renderGame(
   const gx = goalX(state.worldWidth);
   const gy = canvasHeight - 60;
 
-  // sky
+  // Sky
   const grad = ctx.createLinearGradient(0, 0, 0, canvasHeight);
   grad.addColorStop(0, theme.skyTop);
   grad.addColorStop(1, theme.skyBottom);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
-  // stars
+  // Stars
   for (const star of stars) {
     const screenX = star.x - cameraX * 0.3;
     if (screenX < -10 || screenX > canvasWidth + 10) continue;
@@ -68,7 +71,7 @@ export function renderGame(
   ctx.save();
   ctx.translate(-cameraX, 0);
 
-  // platforms
+  // Platforms
   for (const plat of platforms) {
     const isGround = plat.height === 60;
     const isMoving = plat.moveVelX !== undefined || plat.moveVelY !== undefined;
@@ -109,13 +112,40 @@ export function renderGame(
     }
   }
 
-  // checkpoints
+  // Wall-slide glow strip on wall
+  if (player.wallSliding && player.wallDir !== 0) {
+    const wallX = player.wallDir === 1 ? player.x + player.width : player.x;
+    const stripW = 4;
+    const sx = player.wallDir === 1 ? wallX : wallX - stripW;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 12);
+    ctx.save();
+    ctx.shadowColor = theme.platColor;
+    ctx.shadowBlur = 10 + pulse * 8;
+    ctx.fillStyle = `${theme.platColor}cc`;
+    ctx.fillRect(sx, player.y + 4, stripW, player.height - 8);
+    ctx.restore();
+
+    // Spawn wall-slide dust particles
+    if (Math.random() < 0.45) {
+      particles.push({
+        x: wallX + (player.wallDir === 1 ? 3 : -3),
+        y: player.y + player.height * 0.65 + Math.random() * player.height * 0.3,
+        vx: player.wallDir === -1 ? (15 + Math.random() * 25) : -(15 + Math.random() * 25),
+        vy: -(10 + Math.random() * 30),
+        r: 2 + Math.random() * 3,
+        color: theme.platColor,
+        life: 0.4 + Math.random() * 0.25,
+      });
+    }
+  }
+
+  // Checkpoints
   drawCheckpoints(ctx, checkpoints, theme, time);
 
-  // goal portal
+  // Goal portal
   drawGoalPortal(ctx, gx, gy, time, theme, completed, completionTimer);
 
-  // coins
+  // Coins
   for (const coin of coins) {
     if (coin.collected) continue;
     const sy = coin.y + Math.sin(time * 2.5 + coin.id * 0.7) * 4;
@@ -132,10 +162,23 @@ export function renderGame(
     ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
   }
 
-  // enemies
+  // Enemies
   for (const e of enemies) drawEnemy(ctx, e, time, theme);
 
-  // player
+  // Dash trail (before player so player renders on top)
+  // Update trail: push current pos when dashing, decay all
+  if (player.isDashing) {
+    dashTrail.push({ x: player.x, y: player.y, facing: player.facingRight, alpha: 0.55 });
+  }
+  dashTrail = dashTrail
+    .map((t) => ({ ...t, alpha: t.alpha - dt * 4.5 }))
+    .filter((t) => t.alpha > 0);
+
+  for (const t of dashTrail) {
+    drawPlayer(ctx, { ...player, x: t.x, y: t.y, facingRight: t.facing }, time, 1, t.alpha, skin);
+  }
+
+  // Player
   if (!completed) {
     drawPlayer(ctx, player, time, 1, 1, skin);
   } else {
@@ -148,7 +191,7 @@ export function renderGame(
     }
   }
 
-  // particles
+  // Particles
   for (const p of particles) {
     p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.life -= dt * 0.7;
     if (p.life <= 0) continue;
@@ -159,17 +202,61 @@ export function renderGame(
 
   ctx.restore();
 
-  // HUD bar
-  ctx.fillStyle = "rgba(0,0,0,0.55)";
+  // ── HUD bar ───────────────────────────────────────────────────────────────
+  ctx.fillStyle = "rgba(0,0,0,0.58)";
   ctx.fillRect(0, 0, canvasWidth, 48);
-  ctx.font = "bold 14px monospace";
+
+  ctx.font = "bold 12px monospace";
   ctx.fillStyle = theme.groundAccent;
-  ctx.fillText("← → / A D  Move", 16, 28);
-  ctx.fillText("↑ / W / Space  Jump", 185, 28);
+  ctx.fillText("Move: ←→/AD", 12, 20);
+  ctx.fillText("Jump: ↑/W/Space", 12, 38);
+  ctx.fillStyle = "rgba(255,255,255,0.55)";
+  ctx.fillText("Dash: Shift/X", 162, 20);
+  ctx.fillStyle = "rgba(255,255,255,0.45)";
+  ctx.fillText("Wall: hold ← or → vs wall + jump", 162, 38);
+
+  // Dash cooldown ring (right side of HUD, left of coin counter)
+  const dashReady = player.dashCooldown <= 0;
+  const dashProgress = dashReady ? 1 : 1 - (player.dashCooldown / DASH_COOLDOWN);
+  const ringCx = canvasWidth - 140;
+  const ringCy = 24;
+  const ringR = 14;
+
+  // Background ring
+  ctx.beginPath();
+  ctx.arc(ringCx, ringCy, ringR, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(255,255,255,0.12)";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Progress arc
+  if (dashProgress > 0) {
+    ctx.beginPath();
+    ctx.arc(ringCx, ringCy, ringR, -Math.PI / 2, -Math.PI / 2 + dashProgress * Math.PI * 2);
+    ctx.strokeStyle = dashReady ? theme.groundAccent : "rgba(255,255,255,0.5)";
+    ctx.lineWidth = 3;
+    if (dashReady) {
+      ctx.shadowColor = theme.groundAccent;
+      ctx.shadowBlur = 8;
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  // Dash icon inside ring
+  ctx.font = "bold 11px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = dashReady ? theme.groundAccent : "rgba(255,255,255,0.35)";
+  ctx.fillText("⚡", ringCx, ringCy + 1);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+
+  // Coin counter
   const coinText = `🪙 ${collectedCoins} / ${totalCoins}`;
   ctx.font = "bold 16px monospace";
   ctx.fillStyle = "#fbbf24";
-  ctx.fillText(coinText, canvasWidth - ctx.measureText(coinText).width - 16, 29);
+  ctx.fillText(coinText, canvasWidth - ctx.measureText(coinText).width - 14, 29);
 
   // Checkpoint toast
   if (checkpointFlash > 0) {
@@ -198,13 +285,23 @@ export function renderGame(
     ctx.restore();
   }
 
-  // hit flash
+  // Hit flash
   if (hitFlash > 0) {
     ctx.fillStyle = `rgba(220,38,38,${Math.min(hitFlash, 0.4)})`;
     ctx.fillRect(0, 0, canvasWidth, canvasHeight);
   }
 
-  // completion overlay
+  // Dash flash — brief white streak on activation
+  if (player.isDashing && player.dashTimer > DASH_DURATION * 0.75) {
+    const flashAlpha = (player.dashTimer / DASH_DURATION - 0.75) / 0.25;
+    ctx.save();
+    ctx.globalAlpha = flashAlpha * 0.18;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+    ctx.restore();
+  }
+
+  // Completion overlay
   if (completed) {
     const overlayT = Math.max(0, Math.min((completionTimer - 0.7) / 0.5, 1));
     if (overlayT > 0) {
@@ -255,12 +352,10 @@ function drawCheckpoints(
       ctx.shadowBlur = 14;
     }
 
-    // pole
     ctx.fillStyle = cp.activated ? theme.groundAccent : "#374151";
     ctx.fillRect(cx - 2, topY, 4, poleH);
     ctx.shadowBlur = 0;
 
-    // flag
     const wave = cp.activated ? Math.sin(time * 5) * 3 : 0;
     ctx.beginPath();
     ctx.moveTo(cx + 2, topY);
@@ -270,7 +365,6 @@ function drawCheckpoints(
     ctx.fillStyle = cp.activated ? theme.cardAccent : "#4b5563";
     ctx.fill();
 
-    // "CP" label on flag
     if (cp.activated) {
       ctx.font = "bold 7px sans-serif";
       ctx.fillStyle = "rgba(0,0,0,0.6)";
@@ -279,7 +373,6 @@ function drawCheckpoints(
       ctx.textAlign = "left";
     }
 
-    // base disc
     const pulse = cp.activated ? 0.5 + 0.5 * Math.sin(time * 4) : 0;
     if (cp.activated) {
       ctx.shadowColor = theme.groundAccent;
@@ -408,22 +501,33 @@ function drawGoalPortal(
 
 function drawPlayer(
   ctx: CanvasRenderingContext2D,
-  player: { x: number; y: number; width: number; height: number; velY: number; facingRight: boolean },
+  player: Pick<Player, "x" | "y" | "width" | "height" | "velY" | "facingRight" | "wallSliding" | "isDashing">,
   time: number,
   scale: number,
   alpha: number,
   skin: Skin
 ) {
-  const { x, y, width: bw, height: bh, facingRight, velY } = player;
+  const { x, y, width: bw, height: bh, facingRight, velY, wallSliding, isDashing } = player;
   ctx.save();
   ctx.globalAlpha = alpha;
 
-  const squishY = velY < -80 ? 0.85 : 1.0;
-  const squishX = velY < -80 ? 1.15 : 1.0;
+  let squishY = velY < -80 ? 0.85 : 1.0;
+  let squishX = velY < -80 ? 1.15 : 1.0;
+  // Wall slide: lean slightly toward wall
+  if (wallSliding) { squishX = 0.88; squishY = 1.1; }
+  // Dash: horizontal stretch
+  if (isDashing) { squishX = 1.3; squishY = 0.82; }
+
   const cx2 = x + bw / 2, cy2 = y + bh / 2;
   ctx.translate(cx2, cy2);
   ctx.scale(squishX * scale, squishY * scale);
   ctx.translate(-cx2, -cy2);
+
+  // Dash body glow
+  if (isDashing) {
+    ctx.shadowColor = skin.bodyColor;
+    ctx.shadowBlur = 14;
+  }
 
   ctx.fillStyle = skin.bodyColor;
   ctx.beginPath();
@@ -438,6 +542,7 @@ function drawPlayer(
   ctx.quadraticCurveTo(x, y, x + 8, y);
   ctx.closePath();
   ctx.fill();
+  ctx.shadowBlur = 0;
 
   ctx.fillStyle = "rgba(0,0,0,0.15)";
   ctx.fillRect(x + 4, y + bh / 2, bw - 8, bh / 2 - 4);
@@ -448,7 +553,7 @@ function drawPlayer(
   ctx.fillStyle = skin.eyeColor; ctx.fill();
   ctx.beginPath(); ctx.arc(eyeX + (facingRight ? 2 : -2), eyeY + 1, eyeR * 0.5, 0, Math.PI * 2);
   ctx.fillStyle = skin.pupilColor; ctx.fill();
-  if (Math.sin(time * 0.7) > 0.97) {
+  if (!isDashing && Math.sin(time * 0.7) > 0.97) {
     ctx.fillStyle = skin.bodyColor;
     ctx.fillRect(eyeX - eyeR, eyeY - 2, eyeR * 2, 4);
   }

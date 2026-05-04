@@ -109,6 +109,10 @@ export const LEVELS: LevelDef[] = [
       coin(23,2810, ch - 350), coin(24,2850,ch - 350),
       coin(25,3260, ch - 240), coin(26,3300,ch - 240),
       coin(27,3350, ch - 100), coin(28,3390,ch - 100), coin(29,3430,ch - 100),
+      coin(50, 650,  ch-150), coin(51, 1250, ch-150), coin(52, 1850, ch-150),
+      coin(53, 2450, ch-150), coin(54, 3150, ch-150),
+      coin(55, 360,  ch-400), coin(56, 580,  ch-430),
+      coin(57, 1680, ch-410), coin(58, 2270, ch-440), coin(59, 2860, ch-430),
     ],
     buildEnemies: (ch) => [
       enemy(0,  750, 710, 1160, 60,  ch - 92),
@@ -173,6 +177,10 @@ export const LEVELS: LevelDef[] = [
       coin(28, 2910,ch-400), coin(29, 2950,ch-400),
       coin(30, 3180,ch-270), coin(31, 3430,ch-410),
       coin(32, 3500,ch-100), coin(33, 3550,ch-100), coin(34, 3600,ch-100),
+      coin(50, 450,  ch-150), coin(51, 850,  ch-150), coin(52, 1240, ch-150),
+      coin(53, 1675, ch-150), coin(54, 2090, ch-150), coin(55, 2575, ch-150),
+      coin(56, 3025, ch-150),
+      coin(57, 620,  ch-430), coin(58, 1250, ch-460), coin(59, 2460, ch-460),
     ],
     buildEnemies: (ch) => [
       enemy(0,  520, 510, 756,  75, ch - 92),
@@ -238,6 +246,11 @@ export const LEVELS: LevelDef[] = [
       coin(21,3275, ch-210), coin(22,3455, ch-360),
       coin(23,3635, ch-240), coin(24,3675, ch-240),
       coin(25,3810, ch-100), coin(26,3860, ch-100), coin(27,3900, ch-100),
+      coin(50, 570,  ch-400), coin(51, 620,  ch-400),
+      coin(52, 2240, ch-370), coin(53, 2280, ch-370),
+      coin(54, 1735, ch-150), coin(55, 1775, ch-150),
+      coin(56, 3460, ch-420), coin(57, 3640, ch-330),
+      coin(58, 700,  ch-200), coin(59, 2950, ch-230),
     ],
     buildEnemies: (ch) => [
       enemy(0, 1340, 1305, 1560, 90,  ch - 92),
@@ -311,6 +324,11 @@ export const LEVELS: LevelDef[] = [
       coin(22,3355, ch-220), coin(23,3515, ch-360),
       coin(24,3675, ch-230), coin(25,3835, ch-390),
       coin(26,3990, ch-100), coin(27,4040, ch-100), coin(28,4080, ch-100),
+      coin(50, 395,  ch-200), coin(51, 555,  ch-310),
+      coin(52, 715,  ch-230), coin(53, 875,  ch-350),
+      coin(54, 1670, ch-340), coin(55, 2915, ch-450),
+      coin(56, 3360, ch-280), coin(57, 3680, ch-290),
+      coin(58, 3840, ch-460), coin(59, 4050, ch-180),
     ],
     buildEnemies: (ch) => [
       // Enemy 0 moved to far end of starting pad (x=150-275), away from player spawn at x=60
@@ -396,6 +414,11 @@ export const LEVELS: LevelDef[] = [
       coin(23,3915, ch-400),
       coin(24,4015, ch-240), coin(25,4175, ch-440),
       coin(26,4290, ch-100), coin(27,4340, ch-100), coin(28,4380, ch-100),
+      coin(50, 400,  ch-240), coin(51, 560,  ch-360),
+      coin(52, 720,  ch-260), coin(53, 1255, ch-460),
+      coin(54, 1670, ch-460), coin(55, 2535, ch-450),
+      coin(56, 2990, ch-490), coin(57, 3725, ch-280),
+      coin(58, 4110, ch-310), coin(59, 4320, ch-200),
     ],
     buildEnemies: (ch) => [
       // Enemy 0 moved to far end of starting pad (x=140-235), away from player spawn at x=60
@@ -480,6 +503,12 @@ export const LEVELS: LevelDef[] = [
       coin(32,4400, ch-220), coin(33,4540, ch-400),
       coin(34,4740, ch-100), coin(35,4790, ch-100),
       coin(36,4840, ch-100), coin(37,4890, ch-100), coin(38,4940, ch-100),
+      coin(50, 465,  ch-280), coin(51, 615,  ch-400),
+      coin(52, 1195, ch-330), coin(53, 1470, ch-410),
+      coin(54, 1785, ch-450), coin(55, 2385, ch-460),
+      coin(56, 2755, ch-480), coin(57, 3210, ch-370),
+      coin(58, 3455, ch-350), coin(59, 3990, ch-370),
+      coin(60, 4240, ch-460), coin(61, 4720, ch-180),
     ],
     buildEnemies: (ch) => [
       // Enemy 0 moved to far end of starting pad (x=110-215), away from player spawn at x=60
