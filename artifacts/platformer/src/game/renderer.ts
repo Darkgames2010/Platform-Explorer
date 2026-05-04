@@ -47,7 +47,7 @@ export function renderGame(
 ) {
   const { canvasWidth, canvasHeight, cameraX, player, platforms, coins, enemies,
           checkpoints, collectedCoins, totalCoins, levelId, completed, completionTimer,
-          hitFlash, checkpointFlash, lavaVents, fireballs, projectiles } = state;
+          hitFlash, checkpointFlash, lavaVents, fireballs, projectiles, glitchTimer } = state;
   const theme: LevelTheme = THEMES[levelId] ?? THEMES[1];
   const gx = goalX(state.worldWidth);
   const gy = canvasHeight - 60;
@@ -231,7 +231,7 @@ export function renderGame(
   drawCheckpoints(ctx, checkpoints, theme, time);
 
   // Goal portal
-  drawGoalPortal(ctx, gx, gy, time, theme, completed, completionTimer);
+  drawGoalPortal(ctx, gx, gy, time, theme, completed, completionTimer, levelId === 6, glitchTimer ?? 0);
 
   // Coins
   for (const coin of coins) {
@@ -766,40 +766,68 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number, _theme
 function drawGoalPortal(
   ctx: CanvasRenderingContext2D,
   x: number, y: number, time: number,
-  theme: LevelTheme, completed: boolean, completionTimer: number
+  theme: LevelTheme, completed: boolean, completionTimer: number,
+  broken = false, glitchTimer = 0
 ) {
   const portalW = 44;
   const cy2 = y - 35;
-  const cx2 = x + portalW / 2;
+  // Shake portal horizontally when glitching
+  const shakeX = glitchTimer > 0 ? (Math.random() - 0.5) * 10 * (glitchTimer / 1.4) : 0;
+  const cx2 = x + portalW / 2 + shakeX;
   const pulse = completed ? Math.max(0, 1 - completionTimer / 0.5) : 0.5 + 0.5 * Math.sin(time * 3);
   const outerR = 26 + pulse * 10;
 
+  // Broken portal: red/glitchy colours instead of theme colour
+  const portalColor = broken ? "#ff2244" : theme.platColor;
+  const accentColor = broken ? "#ff6688" : theme.groundAccent;
+
   const glow = ctx.createRadialGradient(cx2, cy2, 0, cx2, cy2, outerR * 2);
-  glow.addColorStop(0, `${theme.platColor}aa`);
-  glow.addColorStop(0.5, `${theme.platColor}44`);
-  glow.addColorStop(1, `${theme.platColor}00`);
+  glow.addColorStop(0, `${portalColor}aa`);
+  glow.addColorStop(0.5, `${portalColor}44`);
+  glow.addColorStop(1, `${portalColor}00`);
   ctx.beginPath(); ctx.ellipse(cx2, cy2, outerR * 2, outerR * 2.4, 0, 0, Math.PI * 2);
   ctx.fillStyle = glow; ctx.fill();
 
   ctx.beginPath(); ctx.ellipse(cx2, cy2, outerR * 0.55, outerR * 0.7, 0, 0, Math.PI * 2);
   ctx.fillStyle = completed
     ? `rgba(255,255,255,${Math.max(0, 1 - completionTimer * 2)})`
-    : `${theme.platColor}cc`;
+    : `${portalColor}cc`;
   ctx.fill();
 
+  // Glitch horizontal scan-slices on the portal face
+  if (broken && glitchTimer > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    const slices = 6;
+    for (let i = 0; i < slices; i++) {
+      const sy = cy2 - outerR * 0.7 + (i / slices) * outerR * 1.4;
+      const sh = outerR * 1.4 / slices;
+      const offsetX = (Math.random() - 0.5) * 20 * (glitchTimer / 1.4);
+      ctx.globalAlpha = 0.55 * (glitchTimer / 1.4);
+      ctx.drawImage(ctx.canvas,
+        cx2 - outerR * 0.55, sy, outerR * 1.1, sh,
+        cx2 - outerR * 0.55 + offsetX, sy, outerR * 1.1, sh
+      );
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
   for (let i = 0; i < 3; i++) {
-    const a = time * 2 + (i * Math.PI * 2) / 3;
+    const speed = broken ? 6 : 2;
+    const a = time * speed + (i * Math.PI * 2) / 3;
     const ox = cx2 + Math.cos(a) * outerR * 0.9;
     const oy = cy2 + Math.sin(a) * outerR * 0.4;
     ctx.beginPath(); ctx.arc(ox, oy, 4 + pulse * 2, 0, Math.PI * 2);
-    ctx.fillStyle = theme.groundAccent; ctx.fill();
+    ctx.fillStyle = accentColor; ctx.fill();
   }
 
   ctx.beginPath(); ctx.ellipse(cx2, cy2, outerR * 0.55, outerR * 0.7, 0, 0, Math.PI * 2);
-  ctx.strokeStyle = theme.platColor; ctx.lineWidth = 3 + pulse * 2; ctx.stroke();
+  ctx.strokeStyle = portalColor; ctx.lineWidth = 3 + pulse * 2; ctx.stroke();
 
   ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
-  ctx.fillStyle = theme.groundAccent; ctx.fillText("GOAL", cx2, y + 16);
+  ctx.fillStyle = accentColor;
+  ctx.fillText(broken ? "ERROR" : "GOAL", cx2, y + 16);
   ctx.textAlign = "left";
 }
 

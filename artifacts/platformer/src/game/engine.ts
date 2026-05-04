@@ -71,7 +71,7 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
     collectedCoins: 0, totalCoins: coins.length,
     cameraX: 0, worldWidth: def.worldWidth,
     worldHeight: canvasHeight, canvasWidth, canvasHeight,
-    completed: false, completionTimer: 0, hitFlash: 0,
+    completed: false, completionTimer: 0, hitFlash: 0, glitchTimer: 0,
     respawnX: spawnX, respawnY: spawnY,
     checkpointFlash: 0,
     lavaVents, fireballs: [], nextFireballId: 0,
@@ -440,14 +440,31 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   const newCameraX = state.cameraX + (targetCamX - state.cameraX) * Math.min(1, CAM_LERP * dt);
 
   const gx = goalX(state.worldWidth);
-  const completed = p.x + p.width / 2 >= gx && p.x + p.width / 2 <= gx + 60;
+  const inPortalZone = p.x + p.width / 2 >= gx && p.x + p.width / 2 <= gx + 60;
+
+  // Level 6: portal is broken — glitch & push player back instead of completing
+  let glitchTimer = Math.max(0, state.glitchTimer - dt);
+  let completed = false;
+  let completionTimer = state.completionTimer;
+
+  if (state.levelId === 6) {
+    if (inPortalZone && glitchTimer <= 0) {
+      glitchTimer = 1.4;
+      p.velX = -320;
+      p.velY = -400;
+    }
+    completed = false;
+    completionTimer = 0;
+  } else {
+    completed = inPortalZone;
+    completionTimer = completed && !state.completed ? 0 : state.completionTimer;
+  }
 
   return {
     ...state, player: p, platforms, coins, enemies, checkpoints, collectedCoins,
     cameraX: newCameraX, hitFlash: hitFlashOut,
     respawnX, respawnY, checkpointFlash,
-    completed,
-    completionTimer: completed && !state.completed ? 0 : state.completionTimer,
+    completed, completionTimer, glitchTimer,
     lavaVents, fireballs, nextFireballId,
     projectiles, nextProjectileId,
   };
