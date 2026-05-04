@@ -72,6 +72,18 @@ function vent(id: number, x: number, offset: number, interval = 2.0): LavaVent {
   return { id, x, timer: offset, interval };
 }
 
+/** Flying enemy: hovers in the air and shoots at the player */
+function flyingEnemy(
+  id: number, x: number, y: number, minX: number, maxX: number,
+  speed: number, shootInterval: number, shootOffset: number
+): Enemy {
+  return {
+    id, x, y, width: 36, height: 36,
+    velX: speed, speed, minX, maxX, facingRight: true,
+    flying: true, shootTimer: shootOffset, shootInterval,
+  };
+}
+
 export const LEVELS: LevelDef[] = [
   // ── LEVEL 1 ─────────────────────────────────────────────────────────────────
   {
@@ -436,13 +448,23 @@ export const LEVELS: LevelDef[] = [
       coin(58, 4110, ch-310), coin(59, 4320, ch-200),
     ],
     buildEnemies: (ch) => [
-      // Enemy 0 moved to far end of starting pad (x=140-235), away from player spawn at x=60
+      // Ground enemies — kept away from all coins and checkpoints
+      // enemy 0: far end of starting pad, coins are at x=50/90 so patrol 140–235 is clear
       enemy(0,  185, 140, 235, 110, ch - 92),
-      enemy(1,  965, 962, 1022, 120, ch - 92),
-      enemy(2, 1810, 1804, 1862, 125, ch - 92),
-      enemy(3, 2650, 2644, 2702, 130, ch - 92),
-      enemy(4, 3490, 3484, 3542, 135, ch - 92),
-      enemy(5, 4360, 4264, 4466, 140, ch - 92),
+      // enemy 5: rightmost part of ending pad, PAST checkpoint (x=4350) and coins (x≤4380)
+      enemy(5, 4430, 4400, 4470, 140, ch - 92),
+
+      // Flying enemies — patrol in the air between ground sections, shoot at player
+      //   gap 1 (x 240–960):   x=550, y=ch-240
+      flyingEnemy(10,  550, ch - 240,  400,  720, 80, 2.5, 0.0),
+      //   gap 2 (x 1060–1800): x=1380, y=ch-310
+      flyingEnemy(11, 1380, ch - 310, 1200, 1560, 90, 2.5, 1.0),
+      //   gap 3 (x 1900–2640): x=2120, y=ch-270
+      flyingEnemy(12, 2120, ch - 270, 1960, 2320, 85, 2.5, 0.5),
+      //   gap 4 (x 2740–3480): x=2980, y=ch-295
+      flyingEnemy(13, 2980, ch - 295, 2810, 3150, 95, 2.5, 1.7),
+      //   gap 5 (x 3580–4260): x=3820, y=ch-260
+      flyingEnemy(14, 3820, ch - 260, 3650, 3980, 90, 2.5, 0.8),
     ],
     buildCheckpoints: (ch) => [
       { id: 0, x: 1010, y: ch - 60, activated: false },

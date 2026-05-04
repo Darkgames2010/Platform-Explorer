@@ -1,7 +1,7 @@
 import { LEVELS } from "./levels";
-import type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, LavaVent, Fireball } from "./types";
+import type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, LavaVent, Fireball, Projectile } from "./types";
 
-export type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, LavaVent, Fireball };
+export type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, LavaVent, Fireball, Projectile };
 
 export const GRAVITY = 1800;
 export const PLAYER_SPEED = 260;
@@ -73,6 +73,7 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
     respawnX: spawnX, respawnY: spawnY,
     checkpointFlash: 0,
     lavaVents, fireballs: [], nextFireballId: 0,
+    projectiles: [], nextProjectileId: 0,
   };
 }
 
@@ -251,12 +252,31 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
     };
   }
 
-  // 11. Update enemies
+  // 11. Update enemies (ground patrol + flying shoot)
+  let nextProjectileId = state.nextProjectileId;
+  const newProjectiles: Projectile[] = [];
   const enemies = state.enemies.map((e) => {
     let { x, velX, facingRight } = e;
     x += velX * dt;
     if (x <= e.minX)            { x = e.minX; velX =  e.speed; facingRight = true; }
     if (x + e.width >= e.maxX) { x = e.maxX - e.width; velX = -e.speed; facingRight = false; }
+
+    if (e.flying && e.shootInterval != null) {
+      const shootTimer = (e.shootTimer ?? 0) - dt;
+      if (shootTimer <= 0) {
+        // Aim at player centre
+        const ex = x + e.width / 2, ey = e.y + e.height / 2;
+        const tx = p.x + p.width / 2,  ty = p.y + p.height / 2;
+        const dx = tx - ex, dy = ty - ey;
+        const len = Math.sqrt(dx * dx + dy * dy) || 1;
+        const spd = 310;
+        newProjectiles.push({ id: nextProjectileId++, x: ex, y: ey,
+          velX: dx / len * spd, velY: dy / len * spd, radius: 8 });
+        return { ...e, x, velX, facingRight, shootTimer: e.shootInterval + shootTimer };
+      }
+      return { ...e, x, velX, facingRight, shootTimer };
+    }
+
     return { ...e, x, velX, facingRight };
   });
 
@@ -274,7 +294,34 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
     }
   }
 
-  // 12b. Lava vent tick + fireball movement + collision
+  // 12b. Projectile movement + player collision
+  const projectiles: Projectile[] = [
+    ...state.projectiles
+      .map((proj) => ({ ...proj, x: proj.x + proj.velX * dt, y: proj.y + proj.velY * dt }))
+      .filter((proj) =>
+        proj.x > -30 && proj.x < state.worldWidth + 30 &&
+        proj.y > -30 && proj.y < state.canvasHeight + 30
+      ),
+    ...newProjectiles,
+  ];
+
+  if (hitFlash <= 0) {
+    for (const proj of projectiles) {
+      const nearX = Math.max(p.x, Math.min(p.x + p.width, proj.x));
+      const nearY = Math.max(p.y, Math.min(p.y + p.height, proj.y));
+      const dx = proj.x - nearX, dy = proj.y - nearY;
+      if (dx * dx + dy * dy < proj.radius * proj.radius) {
+        return {
+          ...state, platforms,
+          player: respawnPlayer(state),
+          enemies, projectiles: [], nextProjectileId,
+          hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
+        };
+      }
+    }
+  }
+
+  // 12c. Lava vent tick + fireball movement + collision
   const FIREBALL_SPEED = 380; // px/s upward
   const FIREBALL_RADIUS = 14;
 
@@ -361,6 +408,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
     completed,
     completionTimer: completed && !state.completed ? 0 : state.completionTimer,
     lavaVents, fireballs, nextFireballId,
+    projectiles, nextProjectileId,
   };
 }
 

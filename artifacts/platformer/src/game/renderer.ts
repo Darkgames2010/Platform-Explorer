@@ -1,4 +1,4 @@
-import type { GameState, Enemy, Platform, Checkpoint, Player, Fireball } from "./types";
+import type { GameState, Enemy, Platform, Checkpoint, Player, Fireball, Projectile } from "./types";
 import type { Skin } from "./skins";
 import { PLAYER_WIDTH, PLAYER_HEIGHT, goalX, COMPLETION_DURATION, DASH_COOLDOWN, DASH_DURATION } from "./engine";
 import { THEMES, LevelTheme } from "./levels";
@@ -46,7 +46,7 @@ export function renderGame(
 ) {
   const { canvasWidth, canvasHeight, cameraX, player, platforms, coins, enemies,
           checkpoints, collectedCoins, totalCoins, levelId, completed, completionTimer,
-          hitFlash, checkpointFlash, lavaVents, fireballs } = state;
+          hitFlash, checkpointFlash, lavaVents, fireballs, projectiles } = state;
   const theme: LevelTheme = THEMES[levelId] ?? THEMES[1];
   const gx = goalX(state.worldWidth);
   const gy = canvasHeight - 60;
@@ -216,8 +216,12 @@ export function renderGame(
     ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
   }
 
-  // Enemies
-  for (const e of enemies) drawEnemy(ctx, e, time, theme);
+  // Enemies (ground) + flying enemies + projectiles
+  for (const e of enemies) {
+    if (e.flying) drawFlyingEnemy(ctx, e, time, theme);
+    else drawEnemy(ctx, e, time, theme);
+  }
+  for (const proj of projectiles) drawProjectile(ctx, proj, time);
 
   // Dash trail (before player so player renders on top)
   // Update trail: push current pos when dashing, decay all
@@ -463,6 +467,144 @@ function drawMovingPlatformArrows(ctx: CanvasRenderingContext2D, plat: Platform,
   ctx.globalAlpha = 1;
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
+}
+
+function drawProjectile(ctx: CanvasRenderingContext2D, proj: Projectile, time: number) {
+  const { x, y, radius: r, velX, velY } = proj;
+  const angle = Math.atan2(velY, velX);
+  const speed = Math.sqrt(velX * velX + velY * velY);
+  const stretch = Math.min(2.5, speed / 140);
+  const flicker = 0.9 + 0.1 * Math.sin(time * 22 + proj.id * 3.1);
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+
+  // Outer glow
+  ctx.shadowColor = "#c4b5fd";
+  ctx.shadowBlur = 18 * flicker;
+
+  // Elongated bolt in direction of travel
+  const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 1.6);
+  grad.addColorStop(0, "#ffffff");
+  grad.addColorStop(0.25, "#e879f9");
+  grad.addColorStop(0.6, "#7c3aed");
+  grad.addColorStop(1, "rgba(60,0,120,0)");
+
+  ctx.save();
+  ctx.scale(1 + stretch, 1);
+  ctx.beginPath();
+  ctx.arc(0, 0, r * flicker, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.restore();
+
+  // Bright core
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.28 * flicker, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255,255,255,0.95)";
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawFlyingEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number, theme: LevelTheme) {
+  const { x, y, width: w, height: h, facingRight, id, shootTimer, shootInterval } = e;
+  const cx = x + w / 2, cy = y + h / 2;
+
+  // Hover bob
+  const bob = Math.sin(time * 2.8 + id * 1.7) * 4;
+  const actualCy = cy + bob;
+
+  // Shadow on ground
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, y + h + 6 + bob * 0.5, w * 0.38, 4, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(0,0,0,0.22)";
+  ctx.fill();
+  ctx.restore();
+
+  // Charging glow ring (pulses bigger as shoot timer approaches 0)
+  if (shootInterval != null && shootTimer != null) {
+    const charge = 1 - Math.max(0, Math.min(1, shootTimer / shootInterval));
+    const ringR = w * 0.55 + charge * w * 0.4;
+    ctx.save();
+    ctx.globalAlpha = 0.18 + charge * 0.45;
+    ctx.shadowColor = "#e879f9";
+    ctx.shadowBlur = 20 + charge * 24;
+    ctx.beginPath();
+    ctx.arc(cx, actualCy, ringR, 0, Math.PI * 2);
+    ctx.strokeStyle = "#e879f9";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Body — glowing dark orb
+  ctx.save();
+  ctx.shadowColor = "#7c3aed";
+  ctx.shadowBlur = 14 + Math.sin(time * 3 + id) * 6;
+  const bodyGrad = ctx.createRadialGradient(cx - w * 0.18, actualCy - h * 0.18, w * 0.05, cx, actualCy, w * 0.52);
+  bodyGrad.addColorStop(0, "#c4b5fd");
+  bodyGrad.addColorStop(0.35, "#7c3aed");
+  bodyGrad.addColorStop(0.75, "#3b0764");
+  bodyGrad.addColorStop(1, "#1a0030");
+  ctx.beginPath();
+  ctx.arc(cx, actualCy, w * 0.48, 0, Math.PI * 2);
+  ctx.fillStyle = bodyGrad;
+  ctx.fill();
+  ctx.restore();
+
+  // Wing slashes (left + right)
+  const wingSwing = Math.sin(time * 5 + id * 1.2) * 0.3;
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(cx + side * w * 0.46, actualCy);
+    ctx.rotate(side * (0.5 + wingSwing));
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(side * w * 0.7, -h * 0.45);
+    ctx.lineTo(side * w * 0.55, h * 0.2);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(167,139,250,${0.55 + Math.abs(wingSwing) * 0.4})`;
+    ctx.shadowColor = "#a78bfa";
+    ctx.shadowBlur = 8;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Eye — tracks player direction
+  const eyeOffX = facingRight ? w * 0.1 : -w * 0.1;
+  ctx.beginPath();
+  ctx.arc(cx + eyeOffX, actualCy - h * 0.05, w * 0.16, 0, Math.PI * 2);
+  ctx.fillStyle = "#fff";
+  ctx.fill();
+  // Pupil
+  ctx.beginPath();
+  ctx.arc(cx + eyeOffX + (facingRight ? 2 : -2), actualCy - h * 0.05 + 1, w * 0.09, 0, Math.PI * 2);
+  ctx.fillStyle = "#e879f9";
+  ctx.shadowColor = "#e879f9";
+  ctx.shadowBlur = 6;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Spike crown
+  const spikes = 5;
+  for (let i = 0; i < spikes; i++) {
+    const ang = -Math.PI * 0.8 + (i / (spikes - 1)) * Math.PI * 0.6;
+    const sx = cx + Math.cos(ang) * w * 0.5;
+    const sy = actualCy + Math.sin(ang) * w * 0.5;
+    const tipX = cx + Math.cos(ang) * (w * 0.5 + 8 + Math.sin(time * 4 + i) * 2);
+    const tipY = actualCy + Math.sin(ang) * (w * 0.5 + 8 + Math.sin(time * 4 + i) * 2);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(tipX, tipY);
+    ctx.strokeStyle = `rgba(196,165,250,${0.7 + 0.3 * Math.sin(time * 3 + i)})`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  void theme;
 }
 
 function drawFireball(ctx: CanvasRenderingContext2D, fb: Fireball, time: number) {

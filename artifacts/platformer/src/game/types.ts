@@ -38,6 +38,19 @@ export interface Enemy {
   minX: number;
   maxX: number;
   facingRight: boolean;
+  /** Aerial enemy that shoots at the player */
+  flying?: boolean;
+  shootTimer?: number;    // counts down; fires when ≤ 0
+  shootInterval?: number; // seconds between shots
+}
+
+export interface Projectile {
+  id: number;
+  x: number;
+  y: number;
+  velX: number;
+  velY: number;
+  radius: number;
 }
 
 export interface Player {
@@ -99,4 +112,6 @@ export interface GameState {
   lavaVents: LavaVent[];
   fireballs: Fireball[];
   nextFireballId: number;
+  projectiles: Projectile[];
+  nextProjectileId: number;
 }
