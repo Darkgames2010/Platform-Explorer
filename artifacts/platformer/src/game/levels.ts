@@ -1,4 +1,4 @@
-import { Platform, Coin } from "./types";
+import { Platform, Coin, Enemy } from "./types";
 
 export interface LevelDef {
   id: number;
@@ -9,6 +9,7 @@ export interface LevelDef {
   worldWidth: number;
   buildPlatforms: (ch: number) => Platform[];
   buildCoins: (ch: number) => Omit<Coin, "collected">[];
+  buildEnemies: (ch: number) => Enemy[];
 }
 
 export interface LevelTheme {
@@ -58,6 +59,12 @@ function coin(id: number, x: number, y: number): Omit<Coin, "collected"> {
   return { id, x, y, radius: 10 };
 }
 
+function enemy(
+  id: number, x: number, minX: number, maxX: number, speed: number, y: number
+): Enemy {
+  return { id, x, y, width: 34, height: 32, velX: speed, speed, minX, maxX, facingRight: true };
+}
+
 export const LEVELS: LevelDef[] = [
   {
     id: 1,
@@ -100,6 +107,12 @@ export const LEVELS: LevelDef[] = [
       coin(23,2810, ch - 350), coin(24,2850,ch - 350),
       coin(25,3260, ch - 240), coin(26,3300,ch - 240),
       coin(27,3350, ch - 100), coin(28,3390,ch - 100), coin(29,3430,ch - 100),
+    ],
+    // 3 slow enemies on wide ground platforms
+    buildEnemies: (ch) => [
+      enemy(0,  750, 710, 1160, 60,  ch - 92),
+      enemy(1, 1960, 1910, 2370, 65, ch - 92),
+      enemy(2, 2650, 2510, 3060, 60, ch - 92),
     ],
   },
 
@@ -155,6 +168,13 @@ export const LEVELS: LevelDef[] = [
       coin(30, 3180,ch-270), coin(31, 3430,ch-410),
       coin(32, 3500,ch-100), coin(33, 3550,ch-100), coin(34, 3600,ch-100),
     ],
+    // 4 enemies — two on ground, two on wide floating platforms
+    buildEnemies: (ch) => [
+      enemy(0,  520, 510, 756,  75, ch - 92),
+      enemy(1, 1310, 1305, 1556, 80, ch - 92),
+      enemy(2, 2170, 2155, 2456, 80, ch - 92),
+      enemy(3, 3200, 3105, 3756, 85, ch - 92),
+    ],
   },
 
   {
@@ -198,6 +218,13 @@ export const LEVELS: LevelDef[] = [
       coin(21,3275, ch-210), coin(22,3455, ch-360),
       coin(23,3635, ch-240), coin(24,3675, ch-240),
       coin(25,3810, ch-100), coin(26,3860, ch-100), coin(27,3900, ch-100),
+    ],
+    // 4 enemies — on the rest pads + one on a spire
+    buildEnemies: (ch) => [
+      enemy(0, 1340, 1305, 1560, 90,  ch - 92),
+      enemy(1, 2620, 2605, 2760, 95,  ch - 92),
+      enemy(2, 3800, 3785, 3962, 100, ch - 92),
+      enemy(3,  940, 940, 1000,  80,  ch - 320 - 32),  // on floating platform id 4
     ],
   },
 
@@ -248,6 +275,14 @@ export const LEVELS: LevelDef[] = [
       coin(22, 3355,ch-220), coin(23, 3515,ch-360),
       coin(24, 3675,ch-230), coin(25, 3835,ch-390),
       coin(26, 3990,ch-100), coin(27, 4040,ch-100), coin(28,4080,ch-100),
+    ],
+    // 5 enemies — on the ground rest pads, speeding up
+    buildEnemies: (ch) => [
+      enemy(0,   20,   5, 240, 100, ch - 92),
+      enemy(1, 1345, 1325, 1446, 110, ch - 92),
+      enemy(2, 2220, 2205, 2326, 115, ch - 92),
+      enemy(3, 3100, 3085, 3206, 120, ch - 92),
+      enemy(4, 3990, 3965, 4166, 125, ch - 92),
     ],
   },
 
@@ -304,6 +339,15 @@ export const LEVELS: LevelDef[] = [
       coin(24, 4015,ch-240), coin(25, 4175,ch-440),
       coin(26, 4290,ch-100), coin(27, 4340,ch-100), coin(28,4380,ch-100),
     ],
+    // 6 enemies — on each rest pad, getting faster
+    buildEnemies: (ch) => [
+      enemy(0,   20,   5, 202, 110, ch - 92),
+      enemy(1,  965, 962, 1022, 120, ch - 92),
+      enemy(2, 1810, 1804, 1862, 125, ch - 92),
+      enemy(3, 2650, 2644, 2702, 130, ch - 92),
+      enemy(4, 3490, 3484, 3542, 135, ch - 92),
+      enemy(5, 4360, 4264, 4466, 140, ch - 92),
+    ],
   },
 
   // ── SECRET LEVEL ────────────────────────────────────────────────────────────
@@ -315,35 +359,27 @@ export const LEVELS: LevelDef[] = [
     theme: THEMES[6],
     worldWidth: 5200,
     buildPlatforms: (ch) => [
-      // start pad
       { id: 0,  x: 0,    y: ch - 60,  width: 220,  height: 60 },
-      // section 1: staircase into the void
       { id: 1,  x: 300,  y: ch - 120, width: 70,   height: 20, color: "#e879f9" },
       { id: 2,  x: 450,  y: ch - 200, width: 70,   height: 20, color: "#c026d3" },
       { id: 3,  x: 600,  y: ch - 300, width: 70,   height: 20, color: "#a855f7" },
       { id: 4,  x: 750,  y: ch - 220, width: 70,   height: 20, color: "#818cf8" },
       { id: 5,  x: 900,  y: ch - 350, width: 70,   height: 20, color: "#38bdf8" },
-      // rest pad 1
       { id: 6,  x: 1040, y: ch - 60,  width: 180,  height: 60 },
-      // section 2: tight vertical zigzag
       { id: 7,  x: 1300, y: ch - 170, width: 65,   height: 20, color: "#e879f9" },
       { id: 8,  x: 1450, y: ch - 310, width: 65,   height: 20, color: "#c026d3" },
       { id: 9,  x: 1600, y: ch - 180, width: 65,   height: 20, color: "#a855f7" },
       { id: 10, x: 1750, y: ch - 360, width: 65,   height: 20, color: "#818cf8" },
       { id: 11, x: 1900, y: ch - 200, width: 65,   height: 20, color: "#38bdf8" },
       { id: 12, x: 2050, y: ch - 400, width: 65,   height: 20, color: "#e879f9" },
-      // rest pad 2
       { id: 13, x: 2190, y: ch - 60,  width: 160,  height: 60 },
-      // section 3: rising sky towers
       { id: 14, x: 2440, y: ch - 250, width: 60,   height: 20, color: "#c026d3" },
       { id: 15, x: 2580, y: ch - 160, width: 60,   height: 20, color: "#a855f7" },
       { id: 16, x: 2720, y: ch - 380, width: 60,   height: 20, color: "#818cf8" },
       { id: 17, x: 2860, y: ch - 240, width: 60,   height: 20, color: "#38bdf8" },
       { id: 18, x: 3000, y: ch - 420, width: 60,   height: 20, color: "#e879f9" },
       { id: 19, x: 3140, y: ch - 280, width: 60,   height: 20, color: "#c026d3" },
-      // rest pad 3
       { id: 20, x: 3280, y: ch - 60,  width: 160,  height: 60 },
-      // section 4: chaos corridor — tiny platforms, huge gaps
       { id: 21, x: 3530, y: ch - 200, width: 55,   height: 20, color: "#e879f9" },
       { id: 22, x: 3670, y: ch - 380, width: 55,   height: 20, color: "#a855f7" },
       { id: 23, x: 3810, y: ch - 160, width: 55,   height: 20, color: "#818cf8" },
@@ -352,38 +388,37 @@ export const LEVELS: LevelDef[] = [
       { id: 26, x: 4230, y: ch - 400, width: 55,   height: 20, color: "#e879f9" },
       { id: 27, x: 4370, y: ch - 180, width: 55,   height: 20, color: "#a855f7" },
       { id: 28, x: 4510, y: ch - 360, width: 55,   height: 20, color: "#818cf8" },
-      // final platform
       { id: 29, x: 4700, y: ch - 60,  width: 500,  height: 60 },
     ],
     buildCoins: (ch) => [
-      // start
       coin(0,  60,  ch-100), coin(1, 110, ch-100),
-      // section 1
       coin(2,  330, ch-160), coin(3,  480, ch-240),
       coin(4,  630, ch-340), coin(5,  780, ch-260),
       coin(6,  930, ch-390), coin(7,  970, ch-390),
-      // rest pad 1
       coin(8, 1080, ch-100), coin(9, 1120, ch-100),
-      // section 2
       coin(10,1330, ch-210), coin(11,1480, ch-350),
       coin(12,1630, ch-220), coin(13,1780, ch-400),
       coin(14,1930, ch-240), coin(15,2080, ch-440),
-      // rest pad 2
       coin(16,2230, ch-100), coin(17,2270, ch-100),
-      // section 3
       coin(18,2470, ch-290), coin(19,2610, ch-200),
       coin(20,2750, ch-420), coin(21,2890, ch-280),
       coin(22,3030, ch-460), coin(23,3170, ch-320),
-      // rest pad 3
       coin(24,3320, ch-100), coin(25,3360, ch-100),
-      // chaos corridor
       coin(26,3560, ch-240), coin(27,3700, ch-420),
       coin(28,3840, ch-200), coin(29,3980, ch-460),
       coin(30,4120, ch-280), coin(31,4260, ch-440),
       coin(32,4400, ch-220), coin(33,4540, ch-400),
-      // finale
       coin(34,4740, ch-100), coin(35,4790, ch-100),
       coin(36,4840, ch-100), coin(37,4890, ch-100), coin(38,4940, ch-100),
+    ],
+    // 6 fast enemies across the rest pads
+    buildEnemies: (ch) => [
+      enemy(0,   20,   5, 182, 130, ch - 92),
+      enemy(1, 1060, 1044, 1186, 140, ch - 92),
+      enemy(2, 2210, 2194, 2316, 150, ch - 92),
+      enemy(3, 3300, 3284, 3406, 155, ch - 92),
+      enemy(4, 4780, 4704, 5150, 130, ch - 92),
+      enemy(5, 4970, 4704, 5150, 148, ch - 92),
     ],
   },
 ];

@@ -1,4 +1,4 @@
-import type { GameState } from "./types";
+import type { GameState, Enemy } from "./types";
 import { PLAYER_WIDTH, PLAYER_HEIGHT, goalX, COMPLETION_DURATION } from "./engine";
 import { THEMES, LevelTheme } from "./levels";
 
@@ -43,18 +43,20 @@ export function renderGame(
   time: number,
   dt: number
 ) {
-  const { canvasWidth, canvasHeight, cameraX, player, platforms, coins,
-          collectedCoins, totalCoins, levelId, completed, completionTimer } = state;
+  const { canvasWidth, canvasHeight, cameraX, player, platforms, coins, enemies,
+          collectedCoins, totalCoins, levelId, completed, completionTimer, hitFlash } = state;
   const theme: LevelTheme = THEMES[levelId] ?? THEMES[1];
   const gx = goalX(state.worldWidth);
   const gy = canvasHeight - 60;
 
+  // sky
   const grad = ctx.createLinearGradient(0, 0, 0, canvasHeight);
   grad.addColorStop(0, theme.skyTop);
   grad.addColorStop(1, theme.skyBottom);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
+  // stars
   for (const star of stars) {
     const screenX = star.x - cameraX * 0.3;
     if (screenX < -10 || screenX > canvasWidth + 10) continue;
@@ -68,6 +70,7 @@ export function renderGame(
   ctx.save();
   ctx.translate(-cameraX, 0);
 
+  // platforms
   for (const plat of platforms) {
     const isGround = plat.height === 60;
     ctx.fillStyle = isGround ? theme.groundColor : (plat.color ?? theme.platColor);
@@ -94,8 +97,10 @@ export function renderGame(
     }
   }
 
+  // goal portal
   drawGoalPortal(ctx, gx, gy, time, theme, completed, completionTimer);
 
+  // coins
   for (const coin of coins) {
     if (coin.collected) continue;
     const sy = coin.y + Math.sin(time * 2.5 + coin.id * 0.7) * 4;
@@ -112,6 +117,12 @@ export function renderGame(
     ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
   }
 
+  // enemies
+  for (const e of enemies) {
+    drawEnemy(ctx, e, time, theme);
+  }
+
+  // player
   if (!completed) {
     drawPlayer(ctx, player, time, 1, 1);
   } else {
@@ -125,6 +136,7 @@ export function renderGame(
     }
   }
 
+  // particles
   for (const p of particles) {
     p.x += p.vx * dt;
     p.y += p.vy * dt;
@@ -142,6 +154,7 @@ export function renderGame(
 
   ctx.restore();
 
+  // HUD
   ctx.fillStyle = "rgba(0,0,0,0.55)";
   ctx.fillRect(0, 0, canvasWidth, 48);
   ctx.font = "bold 14px monospace";
@@ -153,6 +166,13 @@ export function renderGame(
   ctx.fillStyle = "#fbbf24";
   ctx.fillText(coinText, canvasWidth - ctx.measureText(coinText).width - 16, 29);
 
+  // hit flash
+  if (hitFlash > 0) {
+    ctx.fillStyle = `rgba(220,38,38,${Math.min(hitFlash, 0.4)})`;
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+  }
+
+  // completion overlay
   if (completed) {
     const overlayT = Math.max(0, Math.min((completionTimer - 0.7) / 0.5, 1));
     if (overlayT > 0) {
@@ -192,6 +212,83 @@ export function renderGame(
       ctx.fillRect(0, 0, canvasWidth, canvasHeight);
     }
   }
+}
+
+function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number, theme: LevelTheme) {
+  const { x, y, width, height, facingRight } = e;
+  const cx = x + width / 2;
+  const cy = y + height / 2;
+
+  // wobble
+  const wobble = Math.sin(time * 6 + e.id * 1.3) * 1.5;
+
+  // shadow
+  ctx.beginPath();
+  ctx.ellipse(cx, y + height + 3, width * 0.4, 4, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
+  ctx.fill();
+
+  // body — dark red blob
+  const bodyColor = "#be123c";
+  const bodyGrad = ctx.createRadialGradient(cx - 4, cy - 4 + wobble, 2, cx, cy + wobble, width * 0.62);
+  bodyGrad.addColorStop(0, "#fb7185");
+  bodyGrad.addColorStop(0.5, bodyColor);
+  bodyGrad.addColorStop(1, "#7f1d1d");
+
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + wobble, width * 0.5, height * 0.48, 0, 0, Math.PI * 2);
+  ctx.fillStyle = bodyGrad;
+  ctx.fill();
+
+  // spikes on top
+  const spikeCount = 3;
+  const spikeBaseY = cy + wobble - height * 0.3;
+  for (let i = 0; i < spikeCount; i++) {
+    const sx = cx + (i - 1) * (width * 0.28);
+    ctx.beginPath();
+    ctx.moveTo(sx - 5, spikeBaseY);
+    ctx.lineTo(sx, spikeBaseY - 10);
+    ctx.lineTo(sx + 5, spikeBaseY);
+    ctx.closePath();
+    ctx.fillStyle = "#be123c";
+    ctx.fill();
+  }
+
+  // eyes
+  const eyeOffX = width * 0.18;
+  const eyeY = cy + wobble - height * 0.08;
+  const eyeR = 5;
+  const dirMult = facingRight ? 1 : -1;
+
+  for (const side of [-1, 1]) {
+    const ex = cx + side * eyeOffX;
+    ctx.beginPath();
+    ctx.arc(ex, eyeY, eyeR, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+
+    // angry eyebrow
+    ctx.beginPath();
+    ctx.moveTo(ex - eyeR, eyeY - eyeR - 1);
+    ctx.lineTo(ex + eyeR * side * dirMult * 0.5, eyeY - eyeR - 4);
+    ctx.strokeStyle = "#be123c";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // pupil — looking in direction of travel
+    const pupilX = ex + dirMult * 2;
+    ctx.beginPath();
+    ctx.arc(pupilX, eyeY + 1, eyeR * 0.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#1e293b";
+    ctx.fill();
+  }
+
+  // outline
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + wobble, width * 0.5, height * 0.48, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = "#7f1d1d";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
 }
 
 function drawGoalPortal(

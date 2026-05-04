@@ -1,7 +1,7 @@
 import { LEVELS } from "./levels";
-import type { Vec2, Rect, Platform, Coin, Player, GameState } from "./types";
+import type { Vec2, Rect, Platform, Coin, Enemy, Player, GameState } from "./types";
 
-export type { Vec2, Rect, Platform, Coin, Player, GameState };
+export type { Vec2, Rect, Platform, Coin, Enemy, Player, GameState };
 
 export const GRAVITY = 1800;
 export const PLAYER_SPEED = 260;
@@ -23,6 +23,7 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
   const platforms = def.buildPlatforms(canvasHeight);
   const rawCoins  = def.buildCoins(canvasHeight);
   const coins: Coin[] = rawCoins.map((c) => ({ ...c, collected: false }));
+  const enemies: Enemy[] = def.buildEnemies(canvasHeight);
 
   const player: Player = {
     x: 60,
@@ -34,17 +35,26 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
   };
 
   return {
-    levelId, player, platforms, coins,
+    levelId, player, platforms, coins, enemies,
     collectedCoins: 0, totalCoins: coins.length,
     cameraX: 0, worldWidth: def.worldWidth,
     worldHeight: canvasHeight, canvasWidth, canvasHeight,
-    completed: false, completionTimer: 0,
+    completed: false, completionTimer: 0, hitFlash: 0,
   };
 }
 
 function rectsOverlap(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.width && a.x + a.width > b.x &&
          a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+function respawnPlayer(state: GameState) {
+  return {
+    ...state.player,
+    x: 60,
+    y: state.canvasHeight - 60 - PLAYER_HEIGHT,
+    velX: 0, velY: 0, onGround: false, jumpCount: 0,
+  };
 }
 
 export function updateGame(state: GameState, keys: Set<string>, dt: number): GameState {
@@ -58,6 +68,8 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
     }
     return { ...state, player: p, completionTimer };
   }
+
+  const hitFlash = Math.max(0, state.hitFlash - dt);
 
   const p = { ...state.player };
   const left  = keys.has("ArrowLeft")  || keys.has("a") || keys.has("A");
@@ -76,24 +88,43 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
   for (const plat of state.platforms) {
     if (!rectsOverlap(p, plat)) continue;
     const oL = p.x + p.width  - plat.x,    oR = plat.x + plat.width  - p.x;
-    const oT = p.y + p.height - plat.y,    oB = plat.y + plat.height  - p.y;
+    const oT = p.y + p.height - plat.y,     oB = plat.y + plat.height - p.y;
     const m = Math.min(oL, oR, oT, oB);
     if      (m === oT && p.velY >= 0) { p.y = plat.y - p.height; p.velY = 0; p.onGround = true; p.jumpCount = 0; }
-    else if (m === oB && p.velY  < 0) { p.y = plat.y + plat.height;  p.velY = 0; }
+    else if (m === oB && p.velY  < 0) { p.y = plat.y + plat.height; p.velY = 0; }
     else if (m === oL)                { p.x = plat.x - p.width; }
     else if (m === oR)                { p.x = plat.x + plat.width; }
   }
 
-  // walked off a ledge without jumping — consume the jump so no free air jump
+  // walked off a ledge — consume jump so no free air jump
   if (!p.onGround && p.jumpCount === 0) {
     p.jumpCount = MAX_JUMP_COUNT;
   }
 
+  // fell into void → respawn
   if (p.y > state.worldHeight + 100) {
-    p.y = state.canvasHeight - 60 - PLAYER_HEIGHT;
-    p.x = 60; p.velX = 0; p.velY = 0; p.jumpCount = 0; p.onGround = false;
+    return { ...state, player: respawnPlayer(state), hitFlash: 0.5 };
   }
 
+  // update enemies
+  const enemies = state.enemies.map((e) => {
+    let { x, velX, facingRight } = e;
+    x += velX * dt;
+    if (x <= e.minX)                { x = e.minX; velX =  e.speed; facingRight = true; }
+    if (x + e.width >= e.maxX)      { x = e.maxX - e.width; velX = -e.speed; facingRight = false; }
+    return { ...e, x, velX, facingRight };
+  });
+
+  // enemy collision → respawn (with flash, but only if not already flashing)
+  if (hitFlash <= 0) {
+    for (const e of enemies) {
+      if (rectsOverlap(p, e)) {
+        return { ...state, player: respawnPlayer(state), enemies, hitFlash: 0.6 };
+      }
+    }
+  }
+
+  // coin collection
   let collectedCoins = state.collectedCoins;
   const pcx = p.x + p.width / 2, pcy = p.y + p.height / 2;
   const coins = state.coins.map((coin) => {
@@ -112,14 +143,18 @@ export function updateGame(state: GameState, keys: Set<string>, dt: number): Gam
   const gx = goalX(state.worldWidth);
   const completed = p.x + p.width / 2 >= gx && p.x + p.width / 2 <= gx + 60;
 
-  return { ...state, player: p, coins, collectedCoins, cameraX: newCameraX,
-           completed, completionTimer: completed && !state.completed ? 0 : state.completionTimer };
+  return {
+    ...state, player: p, coins, enemies, collectedCoins,
+    cameraX: newCameraX, hitFlash,
+    completed,
+    completionTimer: completed && !state.completed ? 0 : state.completionTimer,
+  };
 }
 
 export function handleJump(state: GameState): GameState {
   if (state.completed) return state;
   const p = { ...state.player };
-  if (p.jumpCount < MAX_JUMP_COUNT || p.onGround) {
+  if (p.onGround || p.jumpCount < MAX_JUMP_COUNT) {
     p.velY = JUMP_FORCE; p.onGround = false; p.jumpCount++;
     return { ...state, player: p };
   }

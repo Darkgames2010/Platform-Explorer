@@ -14,6 +14,19 @@ export interface Coin {
   collected: boolean;
 }
 
+export interface Enemy {
+  id: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  velX: number;
+  speed: number;
+  minX: number;
+  maxX: number;
+  facingRight: boolean;
+}
+
 export interface Player {
   x: number;
   y: number;
@@ -31,6 +44,7 @@ export interface GameState {
   player: Player;
   platforms: Platform[];
   coins: Coin[];
+  enemies: Enemy[];
   collectedCoins: number;
   totalCoins: number;
   cameraX: number;
@@ -40,4 +54,5 @@ export interface GameState {
   canvasHeight: number;
   completed: boolean;
   completionTimer: number;
+  hitFlash: number;
 }
