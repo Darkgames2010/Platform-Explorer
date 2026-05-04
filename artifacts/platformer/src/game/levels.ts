@@ -67,6 +67,7 @@ function enemy(
 }
 
 export const LEVELS: LevelDef[] = [
+  // ── LEVEL 1 ─────────────────────────────────────────────────────────────────
   {
     id: 1,
     name: "Green Hills",
@@ -109,7 +110,6 @@ export const LEVELS: LevelDef[] = [
       coin(25,3260, ch - 240), coin(26,3300,ch - 240),
       coin(27,3350, ch - 100), coin(28,3390,ch - 100), coin(29,3430,ch - 100),
     ],
-    // 3 slow enemies on wide ground platforms
     buildEnemies: (ch) => [
       enemy(0,  750, 710, 1160, 60,  ch - 92),
       enemy(1, 1960, 1910, 2370, 65, ch - 92),
@@ -121,6 +121,7 @@ export const LEVELS: LevelDef[] = [
     ],
   },
 
+  // ── LEVEL 2 ─────────────────────────────────────────────────────────────────
   {
     id: 2,
     name: "Sky Docks",
@@ -173,7 +174,6 @@ export const LEVELS: LevelDef[] = [
       coin(30, 3180,ch-270), coin(31, 3430,ch-410),
       coin(32, 3500,ch-100), coin(33, 3550,ch-100), coin(34, 3600,ch-100),
     ],
-    // 4 enemies — two on ground, two on wide floating platforms
     buildEnemies: (ch) => [
       enemy(0,  520, 510, 756,  75, ch - 92),
       enemy(1, 1310, 1305, 1556, 80, ch - 92),
@@ -186,6 +186,13 @@ export const LEVELS: LevelDef[] = [
     ],
   },
 
+  // ── LEVEL 3 ─────────────────────────────────────────────────────────────────
+  // Fixed: moved static platforms so movers never share x-range with them.
+  // Section 1: id1 shifted left to x=340, id2→x=760, id3→x=900, id4→x=1060, id5→x=1200.
+  //   Mover 100: range 460–760 (right edge) — clear of id1(340-440) and id2(760+).
+  // Section 2: id10→x=2400, id11→x=2540.
+  //   Mover 101: range 2160–2400 (right edge) — clear of id9(2060-2160) and id10(2400+).
+  // Enemy 3 position updated to match moved platform id4.
   {
     id: 3,
     name: "Mystic Spires",
@@ -195,17 +202,17 @@ export const LEVELS: LevelDef[] = [
     worldWidth: 4000,
     buildPlatforms: (ch) => [
       { id: 0,  x: 0,    y: ch - 60,  width: 300,  height: 60 },
-      { id: 1,  x: 400,  y: ch - 150, width: 100,  height: 20, color: "#a78bfa" },
-      { id: 2,  x: 580,  y: ch - 250, width: 100,  height: 20, color: "#a78bfa" },
-      { id: 3,  x: 760,  y: ch - 180, width: 100,  height: 20, color: "#a78bfa" },
-      { id: 4,  x: 940,  y: ch - 320, width: 100,  height: 20, color: "#a78bfa" },
-      { id: 5,  x: 1120, y: ch - 220, width: 100,  height: 20, color: "#a78bfa" },
+      { id: 1,  x: 340,  y: ch - 160, width: 100,  height: 20, color: "#a78bfa" },
+      { id: 2,  x: 760,  y: ch - 260, width: 100,  height: 20, color: "#a78bfa" },
+      { id: 3,  x: 900,  y: ch - 180, width: 100,  height: 20, color: "#a78bfa" },
+      { id: 4,  x: 1060, y: ch - 320, width: 100,  height: 20, color: "#a78bfa" },
+      { id: 5,  x: 1200, y: ch - 220, width: 100,  height: 20, color: "#a78bfa" },
       { id: 6,  x: 1300, y: ch - 60,  width: 300,  height: 60 },
       { id: 7,  x: 1700, y: ch - 60,  width: 100,  height: 60 },
       { id: 8,  x: 1880, y: ch - 200, width: 100,  height: 20, color: "#a78bfa" },
       { id: 9,  x: 2060, y: ch - 330, width: 100,  height: 20, color: "#a78bfa" },
-      { id: 10, x: 2240, y: ch - 200, width: 100,  height: 20, color: "#a78bfa" },
-      { id: 11, x: 2420, y: ch - 350, width: 100,  height: 20, color: "#a78bfa" },
+      { id: 10, x: 2400, y: ch - 200, width: 100,  height: 20, color: "#a78bfa" },
+      { id: 11, x: 2540, y: ch - 350, width: 100,  height: 20, color: "#a78bfa" },
       { id: 12, x: 2600, y: ch - 60,  width: 200,  height: 60 },
       { id: 13, x: 2880, y: ch - 140, width: 100,  height: 20, color: "#a78bfa" },
       { id: 14, x: 3060, y: ch - 280, width: 100,  height: 20, color: "#a78bfa" },
@@ -213,29 +220,31 @@ export const LEVELS: LevelDef[] = [
       { id: 16, x: 3420, y: ch - 320, width: 100,  height: 20, color: "#a78bfa" },
       { id: 17, x: 3600, y: ch - 200, width: 100,  height: 20, color: "#a78bfa" },
       { id: 18, x: 3780, y: ch - 60,  width: 220,  height: 60 },
-      { id: 100, x: 530,  y: ch - 300, width: 80, height: 20, color: "#a78bfa", moveVelX:  70, moveMinX: 460,  moveMaxX: 750 },
-      { id: 101, x: 2100, y: ch - 270, width: 80, height: 20, color: "#a78bfa", moveVelX:  85, moveMinX: 2040, moveMaxX: 2380 },
+      // Mover 100: left edge oscillates 460→680, right edge 540→760. id1 ends 440, id2 starts 760.
+      { id: 100, x: 570, y: ch - 300, width: 80, height: 20, color: "#a78bfa", moveVelX: 70, moveMinX: 460, moveMaxX: 760 },
+      // Mover 101: left edge oscillates 2160→2320, right edge 2240→2400. id9 ends 2160, id10 starts 2400.
+      { id: 101, x: 2240, y: ch - 270, width: 80, height: 20, color: "#a78bfa", moveVelX: 85, moveMinX: 2160, moveMaxX: 2400 },
     ],
     buildCoins: (ch) => [
       coin(0,  60,  ch-100), coin(1, 100,  ch-100), coin(2,  140, ch-100),
-      coin(3,  435, ch-190), coin(4,  620, ch-290), coin(5,  800, ch-220),
-      coin(6,  975, ch-360), coin(7, 1020, ch-360), coin(8, 1155, ch-260),
+      coin(3,  375, ch-200), coin(4,  800, ch-300), coin(5,  940, ch-220),
+      coin(6, 1095, ch-360), coin(7, 1140, ch-360), coin(8, 1240, ch-260),
       coin(9, 1350, ch-100), coin(10,1390, ch-100),
       coin(11,1735, ch-100),
-      coin(12,1915, ch-240), coin(13,2095, ch-370), coin(14,2275, ch-240),
-      coin(15,2455, ch-390), coin(16,2500, ch-390),
+      coin(12,1915, ch-240), coin(13,2095, ch-370), coin(14,2430, ch-240),
+      coin(15,2565, ch-390), coin(16,2605, ch-390),
       coin(17,2635, ch-100), coin(18,2675, ch-100),
       coin(19,2915, ch-180), coin(20,3095, ch-320),
       coin(21,3275, ch-210), coin(22,3455, ch-360),
       coin(23,3635, ch-240), coin(24,3675, ch-240),
       coin(25,3810, ch-100), coin(26,3860, ch-100), coin(27,3900, ch-100),
     ],
-    // 4 enemies — on the rest pads + one on a spire
     buildEnemies: (ch) => [
       enemy(0, 1340, 1305, 1560, 90,  ch - 92),
       enemy(1, 2620, 2605, 2760, 95,  ch - 92),
       enemy(2, 3800, 3785, 3962, 100, ch - 92),
-      enemy(3,  940, 940, 1000,  80,  ch - 320 - 32),  // on floating platform id 4
+      // On platform id4 (now at x=1060-1160, ch-320)
+      enemy(3, 1090, 1060, 1150, 80, ch - 320 - 32),
     ],
     buildCheckpoints: (ch) => [
       { id: 0, x: 1450, y: ch - 60, activated: false },
@@ -244,6 +253,11 @@ export const LEVELS: LevelDef[] = [
     ],
   },
 
+  // ── LEVEL 4 ─────────────────────────────────────────────────────────────────
+  // Fixed: Enemy 0 moved to far end of starting pad (away from player spawn at x=60).
+  // Fixed: id8→x=1500, id9→x=1800, id10→x=1900 so mover 100 (range 1580–1800 right edge)
+  //        never overlaps any static platform.
+  // Fixed: Vertical mover 101 moveMinY raised to ch-300 so it never reaches static id16 (ch-350).
   {
     id: 4,
     name: "Lava Run",
@@ -260,9 +274,10 @@ export const LEVELS: LevelDef[] = [
       { id: 5,  x: 1000, y: ch - 160, width: 80,   height: 20, color: "#f87171" },
       { id: 6,  x: 1160, y: ch - 300, width: 80,   height: 20, color: "#f87171" },
       { id: 7,  x: 1320, y: ch - 60,  width: 160,  height: 60 },
-      { id: 8,  x: 1560, y: ch - 180, width: 80,   height: 20, color: "#f87171" },
-      { id: 9,  x: 1720, y: ch - 310, width: 80,   height: 20, color: "#f87171" },
-      { id: 10, x: 1880, y: ch - 180, width: 80,   height: 20, color: "#f87171" },
+      // id8 shifted left — mover 100 sits between id8 and id9 with no overlap
+      { id: 8,  x: 1500, y: ch - 180, width: 80,   height: 20, color: "#f87171" },
+      { id: 9,  x: 1800, y: ch - 310, width: 80,   height: 20, color: "#f87171" },
+      { id: 10, x: 1900, y: ch - 180, width: 80,   height: 20, color: "#f87171" },
       { id: 11, x: 2040, y: ch - 330, width: 80,   height: 20, color: "#f87171" },
       { id: 12, x: 2200, y: ch - 60,  width: 160,  height: 60 },
       { id: 13, x: 2440, y: ch - 200, width: 80,   height: 20, color: "#f87171" },
@@ -275,28 +290,31 @@ export const LEVELS: LevelDef[] = [
       { id: 20, x: 3640, y: ch - 190, width: 80,   height: 20, color: "#f87171" },
       { id: 21, x: 3800, y: ch - 350, width: 80,   height: 20, color: "#f87171" },
       { id: 22, x: 3960, y: ch - 60,  width: 240,  height: 60 },
-      { id: 100, x: 1640, y: ch - 250, width: 80, height: 20, color: "#f87171", moveVelX:  95, moveMinX: 1500, moveMaxX: 1840 },
-      { id: 101, x: 2870, y: ch - 270, width: 80, height: 20, color: "#f87171", moveVelY: -75, moveMinY: ch - 390, moveMaxY: ch - 160 },
+      // Mover 100: left edge 1580→1720, right edge 1660→1800. id8 ends 1580, id9 starts 1800.
+      { id: 100, x: 1640, y: ch - 250, width: 80, height: 20, color: "#f87171", moveVelX: 95, moveMinX: 1580, moveMaxX: 1800 },
+      // Mover 101 (vertical): moveMinY raised to ch-300 so it never reaches id16 (ch-350).
+      { id: 101, x: 2870, y: ch - 270, width: 80, height: 20, color: "#f87171", moveVelY: -75, moveMinY: ch - 300, moveMaxY: ch - 160 },
     ],
     buildCoins: (ch) => [
       coin(0,  60,  ch-100), coin(1,  120, ch-100),
       coin(2,  390, ch-160), coin(3,  555, ch-260),
       coin(4,  715, ch-180), coin(5,  875, ch-300),
-      coin(6,  1035,ch-200), coin(7,  1195,ch-340),
-      coin(8,  1370,ch-100), coin(9,  1410,ch-100),
-      coin(10, 1595,ch-220), coin(11, 1755,ch-350),
-      coin(12, 1915,ch-220), coin(13, 2075,ch-370),
-      coin(14, 2240,ch-100), coin(15, 2280,ch-100),
-      coin(16, 2475,ch-240), coin(17, 2635,ch-380),
-      coin(18, 2795,ch-240), coin(19, 2955,ch-390),
-      coin(20, 3115,ch-100), coin(21, 3155,ch-100),
-      coin(22, 3355,ch-220), coin(23, 3515,ch-360),
-      coin(24, 3675,ch-230), coin(25, 3835,ch-390),
-      coin(26, 3990,ch-100), coin(27, 4040,ch-100), coin(28,4080,ch-100),
+      coin(6, 1035, ch-200), coin(7, 1195, ch-340),
+      coin(8, 1370, ch-100), coin(9, 1410, ch-100),
+      // Adjusted to match shifted id8 and id9
+      coin(10,1535, ch-220), coin(11,1835, ch-350),
+      coin(12,1935, ch-220), coin(13,2075, ch-370),
+      coin(14,2240, ch-100), coin(15,2280, ch-100),
+      coin(16,2475, ch-240), coin(17,2635, ch-380),
+      coin(18,2795, ch-240), coin(19,2955, ch-390),
+      coin(20,3115, ch-100), coin(21,3155, ch-100),
+      coin(22,3355, ch-220), coin(23,3515, ch-360),
+      coin(24,3675, ch-230), coin(25,3835, ch-390),
+      coin(26,3990, ch-100), coin(27,4040, ch-100), coin(28,4080, ch-100),
     ],
-    // 5 enemies — on the ground rest pads, speeding up
     buildEnemies: (ch) => [
-      enemy(0,   20,   5, 240, 100, ch - 92),
+      // Enemy 0 moved to far end of starting pad (x=150-275), away from player spawn at x=60
+      enemy(0,  220, 150, 275, 100, ch - 92),
       enemy(1, 1345, 1325, 1446, 110, ch - 92),
       enemy(2, 2220, 2205, 2326, 115, ch - 92),
       enemy(3, 3100, 3085, 3206, 120, ch - 92),
@@ -309,6 +327,11 @@ export const LEVELS: LevelDef[] = [
     ],
   },
 
+  // ── LEVEL 5 ─────────────────────────────────────────────────────────────────
+  // Fixed: Enemy 0 moved to far end of starting pad (away from player spawn at x=60).
+  // Fixed: id6→x=1060, id8→x=1480 so mover 100 (range 1140–1480 right edge) has clear space.
+  // Fixed: Vertical mover 101 moveMinY raised to ch-330 so it never reaches id14 (ch-360).
+  // Fixed: id22→x=3880 so mover 102 right edge (max 3870) never overlaps it.
   {
     id: 5,
     name: "Golden Summit",
@@ -323,9 +346,11 @@ export const LEVELS: LevelDef[] = [
       { id: 3,  x: 640,  y: ch - 160, width: 80,   height: 20, color: "#fbbf24" },
       { id: 4,  x: 800,  y: ch - 320, width: 80,   height: 20, color: "#fbbf24" },
       { id: 5,  x: 960,  y: ch - 60,  width: 100,  height: 60 },
-      { id: 6,  x: 1140, y: ch - 200, width: 80,   height: 20, color: "#fbbf24" },
+      // id6 shifted left so mover 100 doesn't overlap it
+      { id: 6,  x: 1060, y: ch - 200, width: 80,   height: 20, color: "#fbbf24" },
       { id: 7,  x: 1300, y: ch - 360, width: 80,   height: 20, color: "#fbbf24" },
-      { id: 8,  x: 1460, y: ch - 220, width: 80,   height: 20, color: "#fbbf24" },
+      // id8 shifted right so mover 100 doesn't overlap it
+      { id: 8,  x: 1480, y: ch - 220, width: 80,   height: 20, color: "#fbbf24" },
       { id: 9,  x: 1620, y: ch - 380, width: 80,   height: 20, color: "#fbbf24" },
       { id: 10, x: 1800, y: ch - 60,  width: 100,  height: 60 },
       { id: 11, x: 1980, y: ch - 160, width: 80,   height: 20, color: "#fbbf24" },
@@ -339,12 +364,16 @@ export const LEVELS: LevelDef[] = [
       { id: 19, x: 3300, y: ch - 400, width: 80,   height: 20, color: "#fbbf24" },
       { id: 20, x: 3480, y: ch - 60,  width: 100,  height: 60 },
       { id: 21, x: 3660, y: ch - 180, width: 80,   height: 20, color: "#fbbf24" },
-      { id: 22, x: 3820, y: ch - 360, width: 80,   height: 20, color: "#fbbf24" },
+      // id22 shifted right so mover 102 right edge (3870) doesn't reach it
+      { id: 22, x: 3880, y: ch - 360, width: 80,   height: 20, color: "#fbbf24" },
       { id: 23, x: 3980, y: ch - 200, width: 80,   height: 20, color: "#fbbf24" },
       { id: 24, x: 4140, y: ch - 400, width: 80,   height: 20, color: "#fbbf24" },
       { id: 25, x: 4260, y: ch - 60,  width: 240,  height: 60 },
-      { id: 100, x: 1160, y: ch - 300, width: 80, height: 20, color: "#fbbf24", moveVelX: 105, moveMinX: 1080, moveMaxX: 1470 },
-      { id: 101, x: 2480, y: ch - 250, width: 80, height: 20, color: "#fbbf24", moveVelY: -85, moveMinY: ch - 440, moveMaxY: ch - 185 },
+      // Mover 100: left edge 1140→1400, right edge 1220→1480. id6 ends 1140, id8 starts 1480.
+      { id: 100, x: 1200, y: ch - 300, width: 80, height: 20, color: "#fbbf24", moveVelX: 105, moveMinX: 1140, moveMaxX: 1480 },
+      // Mover 101 (vertical): moveMinY raised to ch-330 so it stays below id14 (ch-360).
+      { id: 101, x: 2480, y: ch - 250, width: 80, height: 20, color: "#fbbf24", moveVelY: -85, moveMinY: ch - 330, moveMaxY: ch - 185 },
+      // Mover 102: right edge max 3870, id22 now starts at 3880 — no overlap.
       { id: 102, x: 3620, y: ch - 290, width: 80, height: 20, color: "#fbbf24", moveVelX: 115, moveMinX: 3560, moveMaxX: 3870 },
     ],
     buildCoins: (ch) => [
@@ -352,22 +381,25 @@ export const LEVELS: LevelDef[] = [
       coin(2,  355, ch-180), coin(3,  515, ch-300),
       coin(4,  675, ch-200), coin(5,  835, ch-360),
       coin(6,  995, ch-100),
-      coin(7,  1175,ch-240), coin(8,  1335,ch-400),
-      coin(9,  1495,ch-260), coin(10, 1655,ch-420),
-      coin(11, 1835,ch-100),
-      coin(12, 2015,ch-200), coin(13, 2175,ch-350),
-      coin(14, 2335,ch-200), coin(15, 2495,ch-400),
-      coin(16, 2675,ch-100),
-      coin(17, 2855,ch-240), coin(18, 3015,ch-420),
-      coin(19, 3175,ch-260), coin(20, 3335,ch-440),
-      coin(21, 3515,ch-100),
-      coin(22, 3695,ch-220), coin(23, 3855,ch-400),
-      coin(24, 4015,ch-240), coin(25, 4175,ch-440),
-      coin(26, 4290,ch-100), coin(27, 4340,ch-100), coin(28,4380,ch-100),
+      // Adjusted to match id6 (now x=1060-1140) and id8 (now x=1480-1560)
+      coin(7, 1095, ch-240), coin(8, 1335, ch-400),
+      coin(9, 1515, ch-260), coin(10,1655, ch-420),
+      coin(11,1835, ch-100),
+      coin(12,2015, ch-200), coin(13,2175, ch-350),
+      coin(14,2335, ch-200), coin(15,2495, ch-400),
+      coin(16,2675, ch-100),
+      coin(17,2855, ch-240), coin(18,3015, ch-420),
+      coin(19,3175, ch-260), coin(20,3335, ch-440),
+      coin(21,3515, ch-100),
+      coin(22,3695, ch-220),
+      // Adjusted to match id22 (now x=3880-3960)
+      coin(23,3915, ch-400),
+      coin(24,4015, ch-240), coin(25,4175, ch-440),
+      coin(26,4290, ch-100), coin(27,4340, ch-100), coin(28,4380, ch-100),
     ],
-    // 6 enemies — on each rest pad, getting faster
     buildEnemies: (ch) => [
-      enemy(0,   20,   5, 202, 110, ch - 92),
+      // Enemy 0 moved to far end of starting pad (x=140-235), away from player spawn at x=60
+      enemy(0,  185, 140, 235, 110, ch - 92),
       enemy(1,  965, 962, 1022, 120, ch - 92),
       enemy(2, 1810, 1804, 1862, 125, ch - 92),
       enemy(3, 2650, 2644, 2702, 130, ch - 92),
@@ -381,7 +413,9 @@ export const LEVELS: LevelDef[] = [
     ],
   },
 
-  // ── SECRET LEVEL ────────────────────────────────────────────────────────────
+  // ── SECRET LEVEL ─────────────────────────────────────────────────────────────
+  // Fixed: Enemy 0 moved to far end of starting pad (away from player spawn at x=60).
+  // Fixed: Mover 102 moveMaxX reduced to 3530 so its right edge never overlaps id21 (x=3530).
   {
     id: 6,
     name: "The Void",
@@ -422,7 +456,8 @@ export const LEVELS: LevelDef[] = [
       { id: 29, x: 4700, y: ch - 60,  width: 500,  height: 60 },
       { id: 100, x: 1150, y: ch - 210, width: 70,  height: 20, color: "#e879f9", moveVelX:  105, moveMinX: 1080, moveMaxX: 1480 },
       { id: 101, x: 2360, y: ch - 310, width: 65,  height: 20, color: "#c026d3", moveVelY:  -95, moveMinY: ch - 460, moveMaxY: ch - 200 },
-      { id: 102, x: 3360, y: ch - 250, width: 60,  height: 20, color: "#818cf8", moveVelX:  125, moveMinX: 3300, moveMaxX: 3640 },
+      // Mover 102: right edge max reduced to 3530 so it never overlaps id21 (starts at x=3530).
+      { id: 102, x: 3360, y: ch - 250, width: 60,  height: 20, color: "#818cf8", moveVelX:  125, moveMinX: 3300, moveMaxX: 3530 },
       { id: 103, x: 4300, y: ch - 310, width: 55,  height: 20, color: "#38bdf8", moveVelY: -105, moveMinY: ch - 470, moveMaxY: ch - 165 },
     ],
     buildCoins: (ch) => [
@@ -446,9 +481,9 @@ export const LEVELS: LevelDef[] = [
       coin(34,4740, ch-100), coin(35,4790, ch-100),
       coin(36,4840, ch-100), coin(37,4890, ch-100), coin(38,4940, ch-100),
     ],
-    // 6 fast enemies across the rest pads
     buildEnemies: (ch) => [
-      enemy(0,   20,   5, 182, 130, ch - 92),
+      // Enemy 0 moved to far end of starting pad (x=110-215), away from player spawn at x=60
+      enemy(0,  165, 110, 215, 130, ch - 92),
       enemy(1, 1060, 1044, 1186, 140, ch - 92),
       enemy(2, 2210, 2194, 2316, 150, ch - 92),
       enemy(3, 3300, 3284, 3406, 155, ch - 92),
