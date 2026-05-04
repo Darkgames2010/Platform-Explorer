@@ -495,9 +495,9 @@ export const LEVELS: LevelDef[] = [
     subtitle: "Just keep running",
     difficulty: 1,
     theme: THEMES[6],
-    worldWidth: 4000,
+    worldWidth: 2000,
     buildPlatforms: (ch) => [
-      { id: 0, x: 0, y: ch - 60, width: 4000, height: 60 },
+      { id: 0, x: 0, y: ch - 60, width: 2000, height: 60 },
     ],
     buildCoins: () => [],
     buildEnemies: () => [],
