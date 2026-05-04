@@ -42,7 +42,8 @@ export function renderGame(
   state: GameState,
   time: number,
   dt: number,
-  skin: Skin
+  skin: Skin,
+  ability: import("./abilities").AbilityId = "dash"
 ) {
   const { canvasWidth, canvasHeight, cameraX, player, platforms, coins, enemies,
           checkpoints, collectedCoins, totalCoins, levelId, completed, completionTimer,
@@ -378,6 +379,42 @@ export function renderGame(
     ctx.shadowBlur = 8;
     ctx.fillText("✓ Checkpoint saved!", canvasWidth / 2, slideY);
     ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+
+  // Shield aura around player
+  if (ability === "shield" && player.shieldActive) {
+    ctx.save();
+    ctx.translate(-cameraX, 0);
+    const pcx = player.x + player.width / 2;
+    const pcy = player.y + player.height / 2;
+    const pulse = 0.65 + 0.35 * Math.sin(time * 5);
+    ctx.globalAlpha = pulse * 0.55;
+    ctx.strokeStyle = "#818cf8";
+    ctx.shadowColor = "#818cf8";
+    ctx.shadowBlur = 18;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(pcx, pcy, 34, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Slam trail — orange streaks while ground pounding
+  if (ability === "slam" && player.slamming) {
+    ctx.save();
+    ctx.translate(-cameraX, 0);
+    const pcx = player.x + player.width / 2;
+    for (let i = 0; i < 5; i++) {
+      const trailY = player.y - i * 14;
+      ctx.globalAlpha = (0.6 - i * 0.11) * 0.85;
+      ctx.fillStyle = i % 2 === 0 ? "#f97316" : "#fbbf24";
+      ctx.shadowColor = "#f97316";
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.ellipse(pcx, trailY + player.height / 2, (player.width / 2 - i * 2) * 0.8, 6 - i, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 

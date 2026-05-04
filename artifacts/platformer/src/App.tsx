@@ -5,6 +5,8 @@ import Store from "@/pages/Store";
 import { MAIN_LEVEL_IDS } from "@/game/levels";
 import { SKINS, loadSkinData, saveSkinData, SkinSave, resolveActiveSkin, CUSTOM_SKIN_ID } from "@/game/skins";
 import type { CustomColors } from "@/game/skins";
+import { loadAbility, saveAbility } from "@/game/abilities";
+import type { AbilityId } from "@/game/abilities";
 
 type Screen = "menu" | "game" | "store";
 
@@ -34,6 +36,7 @@ export default function App() {
   const [currentLevel, setCurrentLevel] = useState(1);
   const [progress, setProgress] = useState<Record<number, LevelProgress>>(loadProgress);
   const [skinSave, setSkinSave] = useState<SkinSave>(loadSkinData);
+  const [activeAbility, setActiveAbility] = useState<AbilityId>(loadAbility);
 
   const totalCoinsCollected = Object.values(progress).reduce((sum, p) => sum + p.collected, 0);
   const wallet = totalCoinsCollected - skinSave.totalSpent;
@@ -97,6 +100,11 @@ export default function App() {
     saveSkinData(newSave);
   }, [skinSave]);
 
+  const handleChangeAbility = useCallback((id: AbilityId) => {
+    setActiveAbility(id);
+    saveAbility(id);
+  }, []);
+
   const completedLevels = new Set(
     Object.entries(progress).filter(([, v]) => v.completed).map(([k]) => Number(k))
   );
@@ -119,6 +127,7 @@ export default function App() {
         levelId={currentLevel}
         bestTime={progress[currentLevel]?.bestTime}
         activeSkin={activeSkin}
+        activeAbility={activeAbility}
         onBack={handleBack}
         onComplete={handleComplete}
       />
@@ -151,6 +160,8 @@ export default function App() {
       customColors={skinSave.customColors}
       onChangeColors={handleCustomize}
       activeSkin={activeSkin}
+      activeAbility={activeAbility}
+      onChangeAbility={handleChangeAbility}
     />
   );
 }

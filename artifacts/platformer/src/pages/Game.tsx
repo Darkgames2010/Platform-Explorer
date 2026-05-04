@@ -1,16 +1,20 @@
 import { useEffect, useRef, useCallback, useState } from "react";
-import { createLevelState, GameState, COMPLETION_DURATION } from "@/game/engine";
+import { createLevelState, GameState, COMPLETION_DURATION, DASH_COOLDOWN, DASH_DURATION } from "@/game/engine";
 import { renderGame, initStars } from "@/game/renderer";
 import { useGameLoop } from "@/game/useGameLoop";
 import { LEVELS } from "@/game/levels";
 import type { Skin } from "@/game/skins";
+import { ABILITIES } from "@/game/abilities";
+import type { AbilityId } from "@/game/abilities";
 
 const CANVAS_HEIGHT = 520;
+const SHIELD_RECHARGE = 5.0;
 
 interface Props {
   levelId: number;
   bestTime?: number;
   activeSkin: Skin;
+  activeAbility: AbilityId;
   onBack: () => void;
   onComplete: (levelId: number, collected: number, total: number, time: number) => void;
 }
@@ -24,11 +28,70 @@ function formatTime(ms: number): string {
   return `${mins}:${secs.toString().padStart(2, "0")}.${tenths}`;
 }
 
-export default function Game({ levelId, bestTime, activeSkin, onBack, onComplete }: Props) {
+function AbilityHUD({ state, ability }: { state: GameState; ability: AbilityId }) {
+  const def = ABILITIES.find((a) => a.id === ability)!;
+  const p = state.player;
+
+  let label = "";
+  let barFill = 1;
+  let barColor = def.color;
+  let statusText = "";
+
+  if (ability === "dash") {
+    const cd = p.dashCooldown;
+    barFill = cd > 0 ? 1 - cd / DASH_COOLDOWN : 1;
+    label = cd > 0 ? `${cd.toFixed(1)}s` : "Ready";
+    statusText = p.isDashing ? "Dashing!" : cd > 0 ? "Charging" : "Ready";
+  } else if (ability === "double_jump") {
+    const jumpsLeft = Math.max(0, 2 - p.jumpCount);
+    barFill = jumpsLeft / 2;
+    label = `${jumpsLeft}/2`;
+    statusText = p.onGround ? "Ready" : jumpsLeft > 0 ? `${jumpsLeft} jump${jumpsLeft > 1 ? "s" : ""} left` : "No jumps";
+  } else if (ability === "shield") {
+    if (p.shieldActive) {
+      barFill = 1;
+      label = "Active";
+      statusText = "Protected";
+    } else {
+      const cd = p.shieldCooldown;
+      barFill = 1 - cd / SHIELD_RECHARGE;
+      label = `${cd.toFixed(1)}s`;
+      statusText = "Recharging";
+      barColor = "#64748b";
+    }
+  } else if (ability === "slam") {
+    label = p.slamming ? "Slamming!" : "Ready";
+    statusText = p.slamming ? "💥" : p.onGround ? "Jump first" : "Press Shift";
+    barFill = p.slamming ? 0.5 : 1;
+  }
+
+  return (
+    <div
+      className="flex items-center gap-2 px-3 py-1.5 rounded-xl select-none"
+      style={{ background: "rgba(0,0,0,0.55)", border: `1px solid ${def.color}44` }}
+    >
+      <span className="text-base leading-none">{def.icon}</span>
+      <div className="flex flex-col gap-0.5">
+        <span className="text-[10px] font-bold tracking-wide" style={{ color: def.color }}>
+          {def.name}
+        </span>
+        <div className="w-20 h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.1)" }}>
+          <div
+            className="h-full rounded-full transition-all duration-100"
+            style={{ width: `${Math.max(0, Math.min(1, barFill)) * 100}%`, background: barColor }}
+          />
+        </div>
+      </div>
+      <span className="text-[10px] text-slate-400 min-w-[32px] text-right">{label}</span>
+    </div>
+  );
+}
+
+export default function Game({ levelId, bestTime, activeSkin, activeAbility, onBack, onComplete }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const jumpPressedRef = useRef(false);
-  const dashPressedRef = useRef(false);
+  const abilityPressedRef = useRef(false);
   const stateRef = useRef<GameState | null>(null);
   const [gameState, setGameStateRaw] = useState<GameState | null>(null);
   const completedCalledRef = useRef(false);
@@ -39,9 +102,12 @@ export default function Game({ levelId, bestTime, activeSkin, onBack, onComplete
   const [elapsedMs, setElapsedMs] = useState(0);
   const [isNewRecord, setIsNewRecord] = useState(false);
   const skinRef = useRef<Skin>(activeSkin);
+  const abilityRef = useRef<AbilityId>(activeAbility);
+  abilityRef.current = activeAbility;
 
   const level = LEVELS.find((l) => l.id === levelId)!;
   const accentColor = level?.theme?.cardAccent ?? "#4ade80";
+  const abilityDef = ABILITIES.find((a) => a.id === activeAbility)!;
 
   const setGameState = useCallback((updater: (s: GameState) => GameState) => {
     setGameStateRaw((prev) => {
@@ -98,7 +164,7 @@ export default function Game({ levelId, bestTime, activeSkin, onBack, onComplete
         e.preventDefault();
       }
       if (["Shift", "e", "E"].includes(e.key)) {
-        dashPressedRef.current = true;
+        abilityPressedRef.current = true;
         e.preventDefault();
       }
       if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) {
@@ -114,7 +180,7 @@ export default function Game({ levelId, bestTime, activeSkin, onBack, onComplete
     };
   }, [onBack]);
 
-  useGameLoop(() => stateRef.current!, setGameState, keysRef, jumpPressedRef, dashPressedRef);
+  useGameLoop(() => stateRef.current!, setGameState, keysRef, jumpPressedRef, abilityPressedRef, activeAbility);
 
   // completion detection
   useEffect(() => {
@@ -139,7 +205,7 @@ export default function Game({ levelId, bestTime, activeSkin, onBack, onComplete
     const now = performance.now();
     const dt = Math.min((now - lastRenderTimeRef.current) / 1000, 0.05);
     lastRenderTimeRef.current = now;
-    renderGame(ctx, gameState, now / 1000, dt, skinRef.current);
+    renderGame(ctx, gameState, now / 1000, dt, skinRef.current, abilityRef.current);
   }, [gameState]);
 
   const handleTouchLeft  = useCallback((down: boolean) => {
@@ -149,7 +215,7 @@ export default function Game({ levelId, bestTime, activeSkin, onBack, onComplete
     if (down) keysRef.current.add("ArrowRight"); else keysRef.current.delete("ArrowRight");
   }, []);
   const handleTouchJump  = useCallback(() => { jumpPressedRef.current = true; }, []);
-  const handleTouchDash  = useCallback(() => { dashPressedRef.current = true; }, []);
+  const handleTouchAbility = useCallback(() => { abilityPressedRef.current = true; }, []);
 
   const displayMs = finalTimeRef.current !== null ? finalTimeRef.current * 1000 : elapsedMs;
 
@@ -199,6 +265,13 @@ export default function Game({ levelId, bestTime, activeSkin, onBack, onComplete
             </div>
           )}
         </div>
+
+        {/* ability HUD — bottom-right of canvas */}
+        {gameState && (
+          <div className="absolute bottom-2 right-2 pointer-events-none">
+            <AbilityHUD state={gameState} ability={activeAbility} />
+          </div>
+        )}
       </div>
 
       {/* touch controls */}
@@ -208,12 +281,14 @@ export default function Game({ levelId, bestTime, activeSkin, onBack, onComplete
         <button className="touch-btn" onPointerDown={() => handleTouchRight(true)} onPointerUp={() => handleTouchRight(false)} onPointerLeave={() => handleTouchRight(false)}>▶</button>
         <button
           className="touch-btn"
-          onPointerDown={handleTouchDash}
-          style={{ color: accentColor, borderColor: `${accentColor}66` }}
-        >⚡</button>
+          onPointerDown={handleTouchAbility}
+          style={{ color: abilityDef.color, borderColor: `${abilityDef.color}66` }}
+        >
+          {abilityDef.icon}
+        </button>
       </div>
       <p className="text-[#64748b] text-xs mt-3 select-none">
-        ←→/WASD move · ↑/W/Space jump · hold ←→ vs wall + jump = wall jump · Shift/E dash · Esc menu
+        ←→/WASD move · ↑/W/Space jump · wall jump · Shift/E {abilityDef.name} · Esc menu
       </p>
     </div>
   );

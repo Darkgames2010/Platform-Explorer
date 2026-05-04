@@ -1,15 +1,19 @@
 import { useEffect, useRef, useCallback } from "react";
-import { GameState, updateGame, handleJump, handleDash } from "./engine";
+import { GameState, updateGame, handleJump, handleAbility } from "./engine";
+import type { AbilityId } from "./abilities";
 
 export function useGameLoop(
   getState: () => GameState,
   setState: (updater: (s: GameState) => GameState) => void,
   keys: React.MutableRefObject<Set<string>>,
   jumpPressed: React.MutableRefObject<boolean>,
-  dashPressed: React.MutableRefObject<boolean>
+  abilityPressed: React.MutableRefObject<boolean>,
+  ability: AbilityId
 ) {
   const rafRef = useRef<number>(0);
   const lastTimeRef = useRef<number | null>(null);
+  const abilityRef = useRef<AbilityId>(ability);
+  abilityRef.current = ability;
 
   const loop = useCallback(
     (timestamp: number) => {
@@ -21,21 +25,22 @@ export function useGameLoop(
       lastTimeRef.current = timestamp;
 
       setState((prev) => {
-        let next = updateGame(prev, keys.current, dt);
+        const ab = abilityRef.current;
+        let next = updateGame(prev, keys.current, dt, ab);
         if (jumpPressed.current) {
-          next = handleJump(next);
+          next = handleJump(next, ab);
           jumpPressed.current = false;
         }
-        if (dashPressed.current) {
-          next = handleDash(next);
-          dashPressed.current = false;
+        if (abilityPressed.current) {
+          next = handleAbility(next, ab);
+          abilityPressed.current = false;
         }
         return next;
       });
 
       rafRef.current = requestAnimationFrame(loop);
     },
-    [setState, keys, jumpPressed, dashPressed]
+    [setState, keys, jumpPressed, abilityPressed]
   );
 
   useEffect(() => {

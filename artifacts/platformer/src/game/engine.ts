@@ -1,5 +1,6 @@
 import { LEVELS } from "./levels";
 import type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, LavaVent, Fireball, Projectile } from "./types";
+import type { AbilityId } from "./abilities";
 
 export type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, LavaVent, Fireball, Projectile };
 
@@ -47,6 +48,7 @@ function freshPlayer(x: number, y: number): Player {
     wallSliding: false, wallDir: 0,
     dashCooldown: 0, dashTimer: 0, isDashing: false,
     coyoteTimer: 0, jumpBuffer: 0,
+    shieldActive: true, shieldCooldown: 0, slamming: false,
   };
 }
 
@@ -120,7 +122,7 @@ function movePlatforms(platforms: Platform[], dt: number): Platform[] {
   });
 }
 
-export function updateGame(state: GameState, keys: Set<string>, rawDt: number): GameState {
+export function updateGame(state: GameState, keys: Set<string>, rawDt: number, ability: AbilityId = "dash"): GameState {
   const dt = Math.min(rawDt, 1 / 30); // cap physics step
 
   if (state.completed) {
@@ -134,6 +136,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
   }
 
   const hitFlash = Math.max(0, state.hitFlash - dt);
+  let hitFlashOut = hitFlash; // may be raised by shield absorption
   const checkpointFlashTick = Math.max(0, state.checkpointFlash - dt);
 
   // 1. Move platforms
@@ -146,6 +149,11 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
   if (p.isDashing) {
     p.dashTimer = Math.max(0, p.dashTimer - dt);
     if (p.dashTimer <= 0) p.isDashing = false;
+  }
+  // Shield recharge
+  if (ability === "shield" && !p.shieldActive && p.shieldCooldown > 0) {
+    p.shieldCooldown = Math.max(0, p.shieldCooldown - dt);
+    if (p.shieldCooldown <= 0) p.shieldActive = true;
   }
 
   // 3. Horizontal input and physics
@@ -171,6 +179,12 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
     }
 
     p.velY = Math.min(p.velY + GRAVITY * dt, MAX_FALL_SPEED);
+  }
+
+  // Slam: lock horizontal, keep falling fast
+  if (p.slamming) {
+    p.velX = 0;
+    p.velY = Math.max(p.velY, 820);
   }
 
   p.x += p.velX * dt;
@@ -208,11 +222,11 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
 
   // Spike kill (uses hitFlash invincibility window)
   if (hitSpike && hitFlash <= 0) {
-    return {
-      ...state, platforms,
-      player: respawnPlayer(state),
-      hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
-    };
+    if (ability === "shield" && p.shieldActive) {
+      p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
+    } else {
+      return { ...state, platforms, player: respawnPlayer(state), hitFlash: 0.6, checkpointFlash: checkpointFlashTick };
+    }
   }
 
   // 5. Coyote time: track how long since player was on ground
@@ -266,7 +280,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
   // 11. Update enemies (ground patrol + flying shoot)
   let nextProjectileId = state.nextProjectileId;
   const newProjectiles: Projectile[] = [];
-  const enemies = state.enemies.map((e) => {
+  let enemies = state.enemies.map((e) => {
     let { x, velX, facingRight } = e;
     x += velX * dt;
     if (x <= e.minX)            { x = e.minX; velX =  e.speed; facingRight = true; }
@@ -295,16 +309,28 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
     return { ...e, x, velX, facingRight };
   });
 
+  // Slam landing: kill enemies in radius when slamming player hits ground
+  if (ability === "slam" && p.slamming && p.onGround) {
+    p.slamming = false;
+    const slamCx = p.x + p.width / 2, slamCy = p.y + p.height;
+    const slamR = 90;
+    enemies = enemies.filter((e) => {
+      const ecx = e.x + e.width / 2, ecy = e.y + e.height / 2;
+      const dx = ecx - slamCx, dy = ecy - slamCy;
+      return dx * dx + dy * dy >= slamR * slamR;
+    });
+  }
+
   // 12. Enemy collision → respawn
   if (hitFlash <= 0) {
     for (const e of enemies) {
       if (rectsOverlap(p, e)) {
-        return {
-          ...state, platforms,
-          player: respawnPlayer(state),
-          enemies, hitFlash: 0.6,
-          checkpointFlash: checkpointFlashTick,
-        };
+        if (ability === "shield" && p.shieldActive) {
+          p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
+        } else {
+          return { ...state, platforms, player: respawnPlayer(state), enemies, hitFlash: 0.6, checkpointFlash: checkpointFlashTick };
+        }
+        break;
       }
     }
   }
@@ -326,12 +352,12 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
       const nearY = Math.max(p.y, Math.min(p.y + p.height, proj.y));
       const dx = proj.x - nearX, dy = proj.y - nearY;
       if (dx * dx + dy * dy < proj.radius * proj.radius) {
-        return {
-          ...state, platforms,
-          player: respawnPlayer(state),
-          enemies, projectiles: [], nextProjectileId,
-          hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
-        };
+        if (ability === "shield" && p.shieldActive) {
+          p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
+        } else {
+          return { ...state, platforms, player: respawnPlayer(state), enemies, projectiles: [], nextProjectileId, hitFlash: 0.6, checkpointFlash: checkpointFlashTick };
+        }
+        break;
       }
     }
   }
@@ -367,12 +393,12 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
       const nearY = Math.max(p.y, Math.min(p.y + p.height, fb.y));
       const dx = fb.x - nearX, dy = fb.y - nearY;
       if (dx * dx + dy * dy < fb.radius * fb.radius) {
-        return {
-          ...state, platforms,
-          player: respawnPlayer(state),
-          enemies, lavaVents, fireballs: [], nextFireballId,
-          hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
-        };
+        if (ability === "shield" && p.shieldActive) {
+          p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
+        } else {
+          return { ...state, platforms, player: respawnPlayer(state), enemies, lavaVents, fireballs: [], nextFireballId, hitFlash: 0.6, checkpointFlash: checkpointFlashTick };
+        }
+        break;
       }
     }
   }
@@ -418,7 +444,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
 
   return {
     ...state, player: p, platforms, coins, enemies, checkpoints, collectedCoins,
-    cameraX: newCameraX, hitFlash,
+    cameraX: newCameraX, hitFlash: hitFlashOut,
     respawnX, respawnY, checkpointFlash,
     completed,
     completionTimer: completed && !state.completed ? 0 : state.completionTimer,
@@ -427,11 +453,11 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number): 
   };
 }
 
-export function handleJump(state: GameState): GameState {
+export function handleJump(state: GameState, ability: AbilityId = "dash"): GameState {
   if (state.completed) return state;
   const p = { ...state.player };
 
-  // Wall jump
+  // Wall jump (always available regardless of ability)
   if (p.wallSliding && p.wallDir !== 0) {
     const cfg = WALL_JUMP_CFG[state.levelId] ?? WALL_JUMP_CFG[1];
     p.velX = -p.wallDir * cfg.forceX;
@@ -445,13 +471,15 @@ export function handleJump(state: GameState): GameState {
     return { ...state, player: p };
   }
 
-  // Normal jump: on ground OR within coyote window
-  const canJump = p.onGround || p.coyoteTimer > 0 || p.jumpCount < MAX_JUMP_COUNT;
+  // Double jump: allow a second air jump
+  const maxAirJumps = ability === "double_jump" ? 2 : MAX_JUMP_COUNT;
+  const canJump = p.onGround || p.coyoteTimer > 0 || p.jumpCount < maxAirJumps;
   if (canJump) {
     p.velY = JUMP_FORCE;
     p.onGround = false;
+    p.slamming = false; // cancel slam on jump
     p.jumpCount++;
-    p.coyoteTimer = 0;  // consume coyote window
+    p.coyoteTimer = 0;
     p.jumpBuffer = 0;
     return { ...state, player: p };
   }
@@ -461,14 +489,30 @@ export function handleJump(state: GameState): GameState {
   return { ...state, player: p };
 }
 
-export function handleDash(state: GameState): GameState {
+export function handleAbility(state: GameState, ability: AbilityId): GameState {
   if (state.completed) return state;
   const p = { ...state.player };
-  if (p.dashCooldown > 0 || p.isDashing) return state;
 
-  p.isDashing = true;
-  p.dashTimer = DASH_DURATION;
-  p.dashCooldown = DASH_COOLDOWN;
-  p.velY = 0;
-  return { ...state, player: p };
+  switch (ability) {
+    case "dash":
+      if (p.dashCooldown > 0 || p.isDashing) return state;
+      p.isDashing = true;
+      p.dashTimer = DASH_DURATION;
+      p.dashCooldown = DASH_COOLDOWN;
+      p.velY = 0;
+      return { ...state, player: p };
+    case "slam":
+      if (p.onGround || p.slamming) return state; // must be airborne and not already slamming
+      p.slamming = true;
+      p.velY = 820;
+      p.velX = 0;
+      return { ...state, player: p };
+    default:
+      return state; // double_jump and shield have no manual trigger
+  }
+}
+
+/** @deprecated use handleAbility */
+export function handleDash(state: GameState): GameState {
+  return handleAbility(state, "dash");
 }

@@ -74,6 +74,10 @@ export interface Player {
   // Smooth gameplay state
   coyoteTimer: number;   // counts down from COYOTE_TIME after leaving ground
   jumpBuffer: number;    // counts down after jump pressed; auto-fires on next landing
+  // Ability state
+  shieldActive: boolean;   // shield ability: is shield currently up?
+  shieldCooldown: number;  // shield ability: seconds until shield recharges
+  slamming: boolean;       // slam ability: actively ground-pounding
 }
 
 export interface LavaVent {

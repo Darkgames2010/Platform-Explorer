@@ -3,6 +3,8 @@ import { LEVELS, THEMES, MAIN_LEVEL_IDS, SECRET_LEVEL_ID } from "@/game/levels";
 import { CUSTOM_SKIN_ID } from "@/game/skins";
 import type { CustomColors, Skin } from "@/game/skins";
 import { drawPlayerSkin } from "@/game/costumes";
+import { ABILITIES } from "@/game/abilities";
+import type { AbilityId } from "@/game/abilities";
 
 const _CUSTOM_SKIN_ID = CUSTOM_SKIN_ID;
 
@@ -18,6 +20,98 @@ interface Props {
   customColors: CustomColors;
   onChangeColors: (colors: CustomColors) => void;
   activeSkin: Skin;
+  activeAbility: AbilityId;
+  onChangeAbility: (id: AbilityId) => void;
+}
+
+function AbilityModal({
+  activeAbility,
+  onChangeAbility,
+  onClose,
+}: {
+  activeAbility: AbilityId;
+  onChangeAbility: (id: AbilityId) => void;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ background: "rgba(0,0,0,0.75)" }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div
+        className="w-full max-w-md rounded-2xl p-6"
+        style={{
+          background: "linear-gradient(135deg, #1e1b4b 0%, #0f0e17 100%)",
+          border: "1px solid rgba(99,102,241,0.3)",
+          boxShadow: "0 0 40px rgba(99,102,241,0.2)",
+        }}
+      >
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <h2 className="text-white font-black text-lg">🎮 Ability</h2>
+            <p className="text-slate-500 text-xs mt-0.5">Choose your special ability before playing</p>
+          </div>
+          <button
+            onClick={onClose}
+            className="text-slate-400 hover:text-white text-xl leading-none transition w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-3">
+          {ABILITIES.map((ab) => {
+            const active = activeAbility === ab.id;
+            return (
+              <button
+                key={ab.id}
+                onClick={() => { onChangeAbility(ab.id); }}
+                className="w-full text-left rounded-xl p-4 transition-all duration-150 hover:scale-[1.02] active:scale-[0.98] focus:outline-none relative"
+                style={{
+                  background: active
+                    ? `linear-gradient(135deg, ${ab.color}22 0%, ${ab.color}0a 100%)`
+                    : "rgba(255,255,255,0.03)",
+                  border: `2px solid ${active ? ab.color + "77" : "rgba(255,255,255,0.07)"}`,
+                  boxShadow: active ? `0 0 18px ${ab.color}33` : "none",
+                }}
+              >
+                <div className="flex items-center gap-3">
+                  <span className="text-3xl leading-none">{ab.icon}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span className="font-bold text-white text-sm">{ab.name}</span>
+                      {active && (
+                        <span
+                          className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                          style={{ background: `${ab.color}22`, color: ab.color, border: `1px solid ${ab.color}44` }}
+                        >
+                          ACTIVE
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-slate-400 text-xs leading-snug">{ab.description}</p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <span
+                      className="text-[10px] font-mono px-2 py-1 rounded-lg"
+                      style={{ background: "rgba(255,255,255,0.06)", color: "#94a3b8" }}
+                    >
+                      {ab.keybind}
+                    </span>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="text-slate-600 text-xs mt-4 text-center">
+          Your selection is saved automatically
+        </p>
+      </div>
+    </div>
+  );
 }
 
 const DIFFICULTY_LABELS = ["", "Easy", "Moderate", "Hard", "Very Hard", "Expert"];
@@ -210,9 +304,13 @@ function ColorModal({
 export default function MainMenu({
   onSelectLevel, onOpenStore, completedLevels, coinsByLevel, bestTimesByLevel,
   secretUnlocked, wallet, activeSkinId, customColors, onChangeColors, activeSkin,
+  activeAbility, onChangeAbility,
 }: Props) {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showColorModal, setShowColorModal] = useState(false);
+  const [showAbilityModal, setShowAbilityModal] = useState(false);
+
+  const abilityDef = ABILITIES.find((a) => a.id === activeAbility)!
 
   const hasAnyTime = Object.keys(bestTimesByLevel).length > 0;
 
@@ -236,6 +334,13 @@ export default function MainMenu({
           activeSkin={activeSkin}
           onChangeColors={onChangeColors}
           onClose={() => setShowColorModal(false)}
+        />
+      )}
+      {showAbilityModal && (
+        <AbilityModal
+          activeAbility={activeAbility}
+          onChangeAbility={onChangeAbility}
+          onClose={() => setShowAbilityModal(false)}
         />
       )}
 
@@ -276,6 +381,17 @@ export default function MainMenu({
           {activeSkinId === _CUSTOM_SKIN_ID && (
             <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-indigo-400 border border-[#0f0e17]" />
           )}
+        </button>
+        <button
+          onClick={() => setShowAbilityModal(true)}
+          className="flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm transition-all hover:scale-105 active:scale-95 relative"
+          style={{
+            background: `${abilityDef.color}18`,
+            border: `1px solid ${abilityDef.color}44`,
+            color: abilityDef.color,
+          }}
+        >
+          {abilityDef.icon} {abilityDef.name}
         </button>
       </div>
 
