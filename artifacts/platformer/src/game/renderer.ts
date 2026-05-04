@@ -945,71 +945,69 @@ function drawScreenGlitch(
 function drawGroundCrack(
   ctx: CanvasRenderingContext2D,
   progress: number,
-  worldWidth: number,
+  _worldWidth: number,
   canvasHeight: number,
-  cameraX: number,
+  _cameraX: number,
   canvasWidth: number,
   time: number
 ) {
   const groundY = canvasHeight - 60;
-  const worldCx = worldWidth * 0.5;
-  const screenCx = worldCx - cameraX;
-  const halfSpread = progress * (canvasWidth * 0.62 + 80);
-  const gapDepth = progress * 85;
-  if (halfSpread <= 0) return;
+  const voidDepth = progress * 90;
+  if (progress <= 0) return;
 
   ctx.save();
 
-  // Purple void showing through the crack
-  const voidGrad = ctx.createLinearGradient(0, groundY, 0, groundY + gapDepth + 24);
-  voidGrad.addColorStop(0,   "rgba(160,0,255,0.98)");
-  voidGrad.addColorStop(0.4, "rgba(60,0,130,1)");
+  // Full-width purple void rising from the bottom
+  const voidGrad = ctx.createLinearGradient(0, groundY, 0, groundY + voidDepth + 30);
+  voidGrad.addColorStop(0,   "rgba(160,0,255,1)");
+  voidGrad.addColorStop(0.5, "rgba(70,0,140,0.95)");
   voidGrad.addColorStop(1,   "rgba(0,0,0,0)");
   ctx.fillStyle = voidGrad;
-  ctx.fillRect(screenCx - halfSpread, groundY, halfSpread * 2, gapDepth + 24);
+  ctx.fillRect(0, groundY, canvasWidth, voidDepth + 30);
 
-  // Particles inside the rift
-  for (let i = 0; i < 10; i++) {
-    const px = screenCx + Math.sin(time * 1.8 + i * 1.3) * halfSpread * 0.75;
-    const py = groundY + 6 + (i / 10) * gapDepth * 0.8;
-    ctx.globalAlpha = progress * 0.75;
+  // Particles scattered across the full crack
+  ctx.globalAlpha = progress * 0.8;
+  for (let i = 0; i < 18; i++) {
+    const px = ((i * 173 + time * 22) % (canvasWidth + 40) + canvasWidth + 40) % (canvasWidth + 40);
+    const py = groundY + 6 + Math.sin(time * 2.5 + i) * voidDepth * 0.5;
     ctx.fillStyle = i % 2 === 0 ? "#dd55ff" : "#ff44cc";
     ctx.beginPath();
-    ctx.arc(px, py, 3 + (i % 3), 0, Math.PI * 2);
+    ctx.arc(px, py, 2 + (i % 3), 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = 1;
 
-  // Deterministic jagged crack line
-  const JAGS = [0, -7, 5, -11, 8, -4, 9, -6, 4, -9, 6, -3, 0];
+  // Full-width jagged crack line across the screen
+  const JAGS = [0, -6, 4, -10, 7, -3, 8, -12, 5, -7, 9, -4, 6, -8, 3, -5, 0];
   const n = JAGS.length - 1;
   ctx.beginPath();
-  ctx.moveTo(screenCx - halfSpread, groundY + JAGS[0] * progress);
+  ctx.moveTo(0, groundY + JAGS[0] * progress);
   for (let i = 1; i <= n; i++) {
-    ctx.lineTo(screenCx - halfSpread + (i / n) * halfSpread * 2, groundY + JAGS[i] * progress);
+    ctx.lineTo((i / n) * canvasWidth, groundY + JAGS[i] * progress);
   }
   // Outer glow
   ctx.shadowColor = "#aa00ff";
-  ctx.shadowBlur = 22;
-  ctx.strokeStyle = `rgba(190,80,255,${progress * 0.55})`;
-  ctx.lineWidth = 10 + progress * 16;
+  ctx.shadowBlur = 24;
+  ctx.strokeStyle = `rgba(190,80,255,${progress * 0.6})`;
+  ctx.lineWidth = 12 + progress * 18;
   ctx.stroke();
-  // Inner bright crack
+  // Inner bright crack line
   ctx.shadowColor = "#ffffff";
   ctx.shadowBlur = 8;
   ctx.strokeStyle = "#ee88ff";
-  ctx.lineWidth = 2 + progress * 3;
+  ctx.lineWidth = 2 + progress * 4;
   ctx.stroke();
   ctx.shadowBlur = 0;
 
-  // Crumbling edge chunks
-  ctx.fillStyle = "#7700bb";
+  // Crumbling chunks along the full crack edge
+  ctx.fillStyle = "#8800cc";
   ctx.shadowColor = "#cc00ff";
-  ctx.shadowBlur = 12;
-  for (let i = -6; i <= 6; i++) {
-    const ex = screenCx + (i / 6) * halfSpread;
-    const ey = groundY - 2 + Math.sin(time * 4 + i) * 3 * progress;
-    ctx.fillRect(ex - 3, ey, 6, 5 + progress * 6);
+  ctx.shadowBlur = 14;
+  const chunkCount = Math.floor(12 * progress) + 4;
+  for (let i = 0; i < chunkCount; i++) {
+    const ex = (i / (chunkCount - 1)) * canvasWidth;
+    const ey = groundY - 2 + Math.sin(time * 3.5 + i * 0.9) * 4 * progress;
+    ctx.fillRect(ex - 4, ey, 8, 5 + progress * 8);
   }
   ctx.shadowBlur = 0;
   ctx.restore();
