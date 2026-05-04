@@ -468,10 +468,6 @@ export const LEVELS: LevelDef[] = [
       coin(58, 4110, ch-310), coin(59, 4320, ch-200),
     ],
     buildEnemies: (ch) => [
-      // Ground enemies — kept away from all coins and checkpoints
-      // enemy 5: rightmost part of ending pad, PAST checkpoint (x=4350) and coins (x≤4380)
-      enemy(5, 4430, 4400, 4470, 140, ch - 92),
-
       // Flying enemies — patrol in the air between ground sections, shoot at player
       //   gap 1 (x 240–960):   x=550, y=ch-240
       flyingEnemy(10,  550, ch - 240,  400,  720, 80, 2.5, 0.0),
