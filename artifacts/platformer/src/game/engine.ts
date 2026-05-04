@@ -71,7 +71,7 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
     collectedCoins: 0, totalCoins: coins.length,
     cameraX: 0, worldWidth: def.worldWidth,
     worldHeight: canvasHeight, canvasWidth, canvasHeight,
-    completed: false, completionTimer: 0, hitFlash: 0, glitchTimer: 0,
+    completed: false, completionTimer: 0, hitFlash: 0, glitchTimer: 0, glitchPhase: 0, crackProgress: 0,
     respawnX: spawnX, respawnY: spawnY,
     checkpointFlash: 0,
     lavaVents, fireballs: [], nextFireballId: 0,
@@ -140,7 +140,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   const checkpointFlashTick = Math.max(0, state.checkpointFlash - dt);
 
   // 1. Move platforms
-  const platforms = movePlatforms(state.platforms, dt);
+  let platforms = movePlatforms(state.platforms, dt);
 
   // 2. Tick timers
   const p = { ...state.player };
@@ -442,19 +442,42 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   const gx = goalX(state.worldWidth);
   const inPortalZone = p.x + p.width / 2 >= gx && p.x + p.width / 2 <= gx + 60;
 
-  // Level 6: portal is broken — glitch & push player back instead of completing
   let glitchTimer = Math.max(0, state.glitchTimer - dt);
+  let glitchPhase = state.glitchPhase ?? 0;
+  let crackProgress = state.crackProgress ?? 0;
   let completed = false;
   let completionTimer = state.completionTimer;
 
   if (state.levelId === 6) {
-    if (inPortalZone && glitchTimer <= 0) {
+    // Phase 0 → 1: player hits broken portal → screen glitch + pushback
+    if (inPortalZone && glitchTimer <= 0 && glitchPhase === 0) {
       glitchTimer = 1.4;
+      glitchPhase = 1;
       p.velX = -320;
       p.velY = -400;
     }
-    completed = false;
-    completionTimer = 0;
+    // Phase 1 → 2: glitch over → crack starts forming
+    if (glitchPhase === 1 && glitchTimer <= 0) {
+      glitchPhase = 2;
+      crackProgress = 0;
+    }
+    // Phase 2: crack grows; when full, ground opens
+    if (glitchPhase === 2) {
+      crackProgress = Math.min(1, crackProgress + dt * 0.5);
+      if (crackProgress >= 1) {
+        glitchPhase = 3;
+        platforms = platforms.filter((pl) => pl.y < state.canvasHeight - 55);
+      }
+    }
+    // Phase 3: ground is gone, player falls into dimension
+    if (glitchPhase === 3) {
+      platforms = platforms.filter((pl) => pl.y < state.canvasHeight - 55);
+      if (p.y > state.canvasHeight + 120) {
+        completed = true;
+        completionTimer = 0;
+      }
+    }
+    if (!completed) completionTimer = 0;
   } else {
     completed = inPortalZone;
     completionTimer = completed && !state.completed ? 0 : state.completionTimer;
@@ -464,7 +487,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     ...state, player: p, platforms, coins, enemies, checkpoints, collectedCoins,
     cameraX: newCameraX, hitFlash: hitFlashOut,
     respawnX, respawnY, checkpointFlash,
-    completed, completionTimer, glitchTimer,
+    completed, completionTimer, glitchTimer, glitchPhase, crackProgress,
     lavaVents, fireballs, nextFireballId,
     projectiles, nextProjectileId,
   };

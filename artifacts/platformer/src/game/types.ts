@@ -112,6 +112,8 @@ export interface GameState {
   completionTimer: number;
   hitFlash: number;
   glitchTimer: number;
+  glitchPhase: number;
+  crackProgress: number;
   respawnX: number;
   respawnY: number;
   checkpointFlash: number;

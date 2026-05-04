@@ -48,26 +48,64 @@ export function renderGame(
   const { canvasWidth, canvasHeight, cameraX, player, platforms, coins, enemies,
           checkpoints, collectedCoins, totalCoins, levelId, completed, completionTimer,
           hitFlash, checkpointFlash, lavaVents, fireballs, projectiles, glitchTimer } = state;
+  const glitchPhase = state.glitchPhase ?? 0;
+  const crackProgress = state.crackProgress ?? 0;
   const theme: LevelTheme = THEMES[levelId] ?? THEMES[1];
   const gx = goalX(state.worldWidth);
   const gy = canvasHeight - 60;
 
-  // Sky
-  const grad = ctx.createLinearGradient(0, 0, 0, canvasHeight);
-  grad.addColorStop(0, theme.skyTop);
-  grad.addColorStop(1, theme.skyBottom);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-
-  // Stars
-  for (const star of stars) {
-    const screenX = star.x - cameraX * 0.3;
-    if (screenX < -10 || screenX > canvasWidth + 10) continue;
-    const alpha = 0.4 + 0.3 * Math.sin(star.twinkle + time * 1.5);
-    ctx.beginPath();
-    ctx.arc(screenX, star.y, star.r, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(255,255,255,${alpha})`;
-    ctx.fill();
+  // Phase 3: dimension void background replaces normal sky
+  if (glitchPhase === 3) {
+    const voidGrad = ctx.createLinearGradient(0, 0, 0, canvasHeight);
+    voidGrad.addColorStop(0, "#05000f");
+    voidGrad.addColorStop(1, "#1a003a");
+    ctx.fillStyle = voidGrad;
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+    // Dimension grid
+    ctx.strokeStyle = "rgba(130,0,220,0.12)";
+    ctx.lineWidth = 1;
+    for (let x = (-cameraX * 0.4) % 90; x < canvasWidth; x += 90) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvasHeight); ctx.stroke();
+    }
+    for (let y = 0; y < canvasHeight; y += 90) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvasWidth, y); ctx.stroke();
+    }
+    // Floating dimension particles
+    for (let i = 0; i < 55; i++) {
+      const px = ((i * 137 + time * 18 * (i % 2 === 0 ? 1 : -0.7)) % (canvasWidth + 40) + canvasWidth + 40) % (canvasWidth + 40);
+      const py = ((i * 83 + time * 12) % canvasHeight + canvasHeight) % canvasHeight;
+      const ps = (i % 4 + 1) * 1.3;
+      ctx.globalAlpha = 0.25 + 0.35 * Math.sin(time * 2.5 + i);
+      ctx.fillStyle = i % 3 === 0 ? "#cc44ff" : i % 3 === 1 ? "#6622cc" : "#ff44aa";
+      ctx.fillRect(px, py, ps, ps);
+    }
+    ctx.globalAlpha = 1;
+    // "HIDDEN DIMENSION" watermark
+    ctx.save();
+    ctx.globalAlpha = 0.07 + 0.04 * Math.sin(time * 1.2);
+    ctx.font = "bold 38px monospace";
+    ctx.fillStyle = "#cc44ff";
+    ctx.textAlign = "center";
+    ctx.fillText("HIDDEN DIMENSION", canvasWidth / 2, canvasHeight / 2 - 20);
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  } else {
+    // Normal sky
+    const grad = ctx.createLinearGradient(0, 0, 0, canvasHeight);
+    grad.addColorStop(0, theme.skyTop);
+    grad.addColorStop(1, theme.skyBottom);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+    // Stars
+    for (const star of stars) {
+      const screenX = star.x - cameraX * 0.3;
+      if (screenX < -10 || screenX > canvasWidth + 10) continue;
+      const alpha = 0.4 + 0.3 * Math.sin(star.twinkle + time * 1.5);
+      ctx.beginPath();
+      ctx.arc(screenX, star.y, star.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+      ctx.fill();
+    }
   }
 
   ctx.save();
@@ -232,6 +270,11 @@ export function renderGame(
 
   // Goal portal
   drawGoalPortal(ctx, gx, gy, time, theme, completed, completionTimer, levelId === 6, glitchTimer ?? 0);
+
+  // Ground crack (phases 2+3) — drawn in world space
+  if (levelId === 6 && (glitchPhase === 2 || glitchPhase === 3) && crackProgress > 0) {
+    drawGroundCrack(ctx, crackProgress, state.worldWidth, canvasHeight, cameraX, canvasWidth, time);
+  }
 
   // Coins
   for (const coin of coins) {
@@ -422,6 +465,16 @@ export function renderGame(
   if (hitFlash > 0) {
     ctx.fillStyle = `rgba(220,38,38,${Math.min(hitFlash, 0.4)})`;
     ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+  }
+
+  // Screen glitch (phase 1 build-up)
+  if (levelId === 6 && glitchPhase === 1 && glitchTimer > 0) {
+    const intensity = Math.pow(1 - glitchTimer / 1.4, 0.6);
+    drawScreenGlitch(ctx, intensity, canvasWidth, canvasHeight);
+  }
+  // Phase 2+: persistent glitch flicker on crack appearance
+  if (levelId === 6 && glitchPhase === 2 && crackProgress < 0.3) {
+    drawScreenGlitch(ctx, 0.4, canvasWidth, canvasHeight);
   }
 
   // Dash flash — brief white streak on activation
@@ -761,6 +814,113 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number, _theme
   ctx.beginPath();
   ctx.ellipse(cx, cy + wobble, width * 0.5, height * 0.48, 0, 0, Math.PI * 2);
   ctx.strokeStyle = "#7f1d1d"; ctx.lineWidth = 1.5; ctx.stroke();
+}
+
+function drawScreenGlitch(
+  ctx: CanvasRenderingContext2D,
+  intensity: number,
+  w: number,
+  h: number
+) {
+  if (intensity <= 0) return;
+  ctx.save();
+  // Horizontal scan bands with x-offset
+  const numBands = Math.floor(intensity * 10);
+  for (let i = 0; i < numBands; i++) {
+    const by = Math.floor(Math.random() * h);
+    const bh = Math.floor(Math.random() * 14 + 4);
+    const bx = (Math.random() - 0.5) * 36 * intensity;
+    ctx.globalAlpha = intensity * 0.65;
+    try { ctx.drawImage(ctx.canvas, 0, by, w, bh, bx, by, w, bh); } catch {}
+  }
+  // Color noise lines
+  ctx.globalAlpha = intensity * 0.12;
+  for (let i = 0; i < 5; i++) {
+    ctx.fillStyle = i % 2 === 0 ? "#ff0088" : "#00ffcc";
+    ctx.fillRect(0, Math.random() * h, w, Math.random() * 6 + 2);
+  }
+  // Static pixels
+  ctx.globalAlpha = intensity * 0.4;
+  const px = Math.floor(80 * intensity);
+  for (let i = 0; i < px; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? "#ffffff" : "#cc00ff";
+    ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function drawGroundCrack(
+  ctx: CanvasRenderingContext2D,
+  progress: number,
+  worldWidth: number,
+  canvasHeight: number,
+  cameraX: number,
+  canvasWidth: number,
+  time: number
+) {
+  const groundY = canvasHeight - 60;
+  const worldCx = worldWidth * 0.5;
+  const screenCx = worldCx - cameraX;
+  const halfSpread = progress * (canvasWidth * 0.62 + 80);
+  const gapDepth = progress * 85;
+  if (halfSpread <= 0) return;
+
+  ctx.save();
+
+  // Purple void showing through the crack
+  const voidGrad = ctx.createLinearGradient(0, groundY, 0, groundY + gapDepth + 24);
+  voidGrad.addColorStop(0,   "rgba(160,0,255,0.98)");
+  voidGrad.addColorStop(0.4, "rgba(60,0,130,1)");
+  voidGrad.addColorStop(1,   "rgba(0,0,0,0)");
+  ctx.fillStyle = voidGrad;
+  ctx.fillRect(screenCx - halfSpread, groundY, halfSpread * 2, gapDepth + 24);
+
+  // Particles inside the rift
+  for (let i = 0; i < 10; i++) {
+    const px = screenCx + Math.sin(time * 1.8 + i * 1.3) * halfSpread * 0.75;
+    const py = groundY + 6 + (i / 10) * gapDepth * 0.8;
+    ctx.globalAlpha = progress * 0.75;
+    ctx.fillStyle = i % 2 === 0 ? "#dd55ff" : "#ff44cc";
+    ctx.beginPath();
+    ctx.arc(px, py, 3 + (i % 3), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Deterministic jagged crack line
+  const JAGS = [0, -7, 5, -11, 8, -4, 9, -6, 4, -9, 6, -3, 0];
+  const n = JAGS.length - 1;
+  ctx.beginPath();
+  ctx.moveTo(screenCx - halfSpread, groundY + JAGS[0] * progress);
+  for (let i = 1; i <= n; i++) {
+    ctx.lineTo(screenCx - halfSpread + (i / n) * halfSpread * 2, groundY + JAGS[i] * progress);
+  }
+  // Outer glow
+  ctx.shadowColor = "#aa00ff";
+  ctx.shadowBlur = 22;
+  ctx.strokeStyle = `rgba(190,80,255,${progress * 0.55})`;
+  ctx.lineWidth = 10 + progress * 16;
+  ctx.stroke();
+  // Inner bright crack
+  ctx.shadowColor = "#ffffff";
+  ctx.shadowBlur = 8;
+  ctx.strokeStyle = "#ee88ff";
+  ctx.lineWidth = 2 + progress * 3;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Crumbling edge chunks
+  ctx.fillStyle = "#7700bb";
+  ctx.shadowColor = "#cc00ff";
+  ctx.shadowBlur = 12;
+  for (let i = -6; i <= 6; i++) {
+    const ex = screenCx + (i / 6) * halfSpread;
+    const ey = groundY - 2 + Math.sin(time * 4 + i) * 3 * progress;
+    ctx.fillRect(ex - 3, ey, 6, 5 + progress * 6);
+  }
+  ctx.shadowBlur = 0;
+  ctx.restore();
 }
 
 function drawGoalPortal(
