@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { NUM_SLOTS, getActiveSlot, getSlotSummary, clearSlot } from "@/game/saveSlots";
+import { NUM_SLOTS, getActiveSlot, getSlotSummary } from "@/game/saveSlots";
 
 interface Props {
   onSwitch: (slot: number) => void;
+  onReset: (slot: number) => void;
   onClose: () => void;
 }
 
 const SLOT_LABELS = ["File 1", "File 2", "File 3"];
 const SLOT_ICONS  = ["🟠", "🔵", "🟢"];
 
-export default function SaveSlotPicker({ onSwitch, onClose }: Props) {
+export default function SaveSlotPicker({ onSwitch, onReset, onClose }: Props) {
   const activeSlot = getActiveSlot();
   const [confirmReset, setConfirmReset] = useState<number | null>(null);
   const [, bump] = useState(0);
@@ -21,10 +22,10 @@ export default function SaveSlotPicker({ onSwitch, onClose }: Props) {
   };
 
   const handleReset = (slot: number) => {
-    clearSlot(slot);
+    onReset(slot);
     setConfirmReset(null);
     bump((n) => n + 1);
-    if (slot === activeSlot) onSwitch(slot);
+    onClose();
   };
 
   return (

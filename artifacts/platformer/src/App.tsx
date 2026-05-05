@@ -13,7 +13,7 @@ import {
   loadAchievementSave, saveAchievementSave, computeAchievementCoins,
   isAchievementUnlocked, ACHIEVEMENTS,
 } from "@/game/achievements";
-import { getActiveSlot, setActiveSlot } from "@/game/saveSlots";
+import { getActiveSlot, setActiveSlot, clearSlot } from "@/game/saveSlots";
 import { startMenuMusic, stopMusic } from "@/game/music";
 
 type Screen = "menu" | "game" | "store" | "credits" | "achievements";
@@ -129,6 +129,17 @@ export default function App() {
       setScreen("game");
     } else {
       setScreen("menu");
+    }
+  }, []);
+
+  const handleResetSlot = useCallback((slot: number) => {
+    clearSlot(slot);
+    // If the active slot was reset, reload all state from the now-empty localStorage
+    if (slot === getActiveSlot()) {
+      setProgress(loadProgress());
+      setSkinSave(loadSkinData());
+      setActiveAbility(loadAbility());
+      setAchievementSave(loadAchievementSave());
     }
   }, []);
 
@@ -277,6 +288,7 @@ export default function App() {
       onChangeAbility={handleChangeAbility}
       activeSlot={getActiveSlot()}
       onSwitchSlot={(slot) => { handleSwitchSlot(slot); forceSlotRedraw(slot); }}
+      onResetSlot={(slot) => { handleResetSlot(slot); forceSlotRedraw(getActiveSlot()); }}
     />
   );
 }

@@ -27,6 +27,7 @@ interface Props {
   onChangeAbility: (id: AbilityId) => void;
   activeSlot: number;
   onSwitchSlot: (slot: number) => void;
+  onResetSlot: (slot: number) => void;
 }
 
 function AbilityModal({
@@ -312,7 +313,7 @@ const SLOT_ICONS = ["🟠", "🔵", "🟢"];
 export default function MainMenu({
   onSelectLevel, onOpenStore, onOpenAchievements, completedLevels, coinsByLevel, bestTimesByLevel,
   secretUnlocked, wallet, activeSkinId, customColors, onChangeColors, activeSkin,
-  activeAbility, onChangeAbility, activeSlot, onSwitchSlot,
+  activeAbility, onChangeAbility, activeSlot, onSwitchSlot, onResetSlot,
 }: Props) {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showColorModal, setShowColorModal] = useState(false);
@@ -355,6 +356,7 @@ export default function MainMenu({
       {showSlotPicker && (
         <SaveSlotPicker
           onSwitch={onSwitchSlot}
+          onReset={onResetSlot}
           onClose={() => setShowSlotPicker(false)}
         />
       )}
