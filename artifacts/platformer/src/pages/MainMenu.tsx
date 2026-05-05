@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LEVELS, THEMES, MAIN_LEVEL_IDS, SECRET_LEVEL_ID, TUTORIAL_LEVEL_ID } from "@/game/levels";
+import { LEVELS, THEMES, MAIN_LEVEL_IDS, SECRET_LEVEL_ID, ABYSS_LEVEL_ID, TUTORIAL_LEVEL_ID } from "@/game/levels";
 import { CUSTOM_SKIN_ID } from "@/game/skins";
 import type { CustomColors, Skin } from "@/game/skins";
 import { drawPlayerSkin } from "@/game/costumes";
@@ -127,7 +127,8 @@ const DIFFICULTY_COLORS = ["", "#4ade80", "#38bdf8", "#a78bfa", "#f87171", "#fbb
 const tutorialLevel = LEVELS.find((l) => l.id === TUTORIAL_LEVEL_ID)!;
 const mainLevels = LEVELS.filter((l) => MAIN_LEVEL_IDS.includes(l.id));
 const secretLevel = LEVELS.find((l) => l.id === SECRET_LEVEL_ID)!;
-const allLevels = [...mainLevels, secretLevel];
+const abyssLevel = LEVELS.find((l) => l.id === ABYSS_LEVEL_ID)!;
+const allLevels = [...mainLevels, secretLevel, abyssLevel];
 
 function formatTime(secs: number): string {
   const totalTenths = Math.floor(secs * 10);
@@ -602,6 +603,53 @@ export default function MainMenu({
         )}
       </div>
 
+      {/* abyss level */}
+      <div className="mt-4 px-6 w-full max-w-3xl">
+        <button
+          onClick={() => onSelectLevel(ABYSS_LEVEL_ID)}
+          className="relative w-full rounded-2xl p-5 text-left transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] focus:outline-none overflow-hidden"
+          style={{
+            background: "linear-gradient(135deg, #000000 0%, #05000f 60%, #0a0015 100%)",
+            border: "2px solid #5b21b666",
+            boxShadow: "0 0 40px #7c3aed44, 0 4px 32px rgba(0,0,0,0.9)",
+          }}
+        >
+          <div className="relative z-10 flex items-center gap-5">
+            <div className="text-4xl select-none" style={{ filter: "drop-shadow(0 0 14px #7c3aed)" }}>🕳️</div>
+            <div className="flex-1">
+              <div className="flex items-center gap-3 mb-1">
+                <h2 className="text-white font-black text-xl" style={{ textShadow: "0 0 16px #7c3aed, 0 0 32px #5b21b6" }}>
+                  {abyssLevel.name}
+                </h2>
+                <span className="text-xs font-bold px-2 py-0.5 rounded-full"
+                  style={{ background: "#7c3aed22", color: "#a78bfa", border: "1px solid #7c3aed44" }}>
+                  ABYSS
+                </span>
+                {completedLevels.has(ABYSS_LEVEL_ID) && (
+                  <span className="text-xl" style={{ filter: "drop-shadow(0 0 8px #a78bfa)" }}>⭐</span>
+                )}
+              </div>
+              <p className="text-slate-500 text-sm">{abyssLevel.subtitle}</p>
+              {bestTimesByLevel[ABYSS_LEVEL_ID] !== undefined && (
+                <p className="text-xs font-mono mt-1" style={{ color: "#a78bfa" }}>
+                  ⏱ {formatTime(bestTimesByLevel[ABYSS_LEVEL_ID])} best
+                </p>
+              )}
+            </div>
+            {coinsByLevel[ABYSS_LEVEL_ID] && (
+              <span className="text-sm text-amber-400 font-mono shrink-0">
+                🪙 {coinsByLevel[ABYSS_LEVEL_ID].collected}/{coinsByLevel[ABYSS_LEVEL_ID].total}
+              </span>
+            )}
+            <div className="shrink-0 flex flex-col items-end gap-1">
+              {"★★★★★".split("").map((s, i) => (
+                <span key={i} className="text-xs leading-none" style={{ color: "#7c3aed", opacity: i < 5 ? 1 : 0.2 }}>{s}</span>
+              )).reverse()}
+            </div>
+          </div>
+        </button>
+      </div>
+
       {/* leaderboard */}
       {hasAnyTime && (
         <div className="mt-6 px-6 w-full max-w-3xl">
@@ -643,6 +691,7 @@ export default function MainMenu({
                       </span>
                       <span className="text-white text-sm truncate">{row.level.name}</span>
                       {row.level.id === SECRET_LEVEL_ID && <span className="text-xs" style={{ color: "#e879f9" }}>✦</span>}
+                      {row.level.id === ABYSS_LEVEL_ID && <span className="text-xs" style={{ color: "#a78bfa" }}>◆</span>}
                     </div>
                     <span className="font-mono text-sm tabular-nums" style={{ color: i === 0 ? "#fbbf24" : "#94a3b8" }}>
                       {formatTime(row.time)}
