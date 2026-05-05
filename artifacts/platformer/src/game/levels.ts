@@ -160,7 +160,7 @@ export const LEVELS: LevelDef[] = [
   // ── LEVEL 2 ─────────────────────────────────────────────────────────────────
   {
     id: 2,
-    name: "Sky Docks",
+    name: "Frozen Peaks",
     subtitle: "Take to the skies",
     difficulty: 2,
     theme: THEMES[2],
