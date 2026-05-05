@@ -1,4 +1,4 @@
-import { LEVELS } from "./levels";
+import { LEVELS, THEMES } from "./levels";
 import type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, LavaVent, IceVent, Fireball, Projectile } from "./types";
 import type { AbilityId } from "./abilities";
 
@@ -431,8 +431,10 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
           const dx = tx - ex, dy = ty - ey;
           const len = Math.sqrt(dx * dx + dy * dy) || 1;
           const spd = 310;
+          const projColor = THEMES[state.levelId]?.platColor;
           newProjectiles.push({ id: nextProjectileId++, x: ex, y: ey,
-            velX: dx / len * spd, velY: dy / len * spd, radius: 8 });
+            velX: dx / len * spd, velY: dy / len * spd, radius: 8,
+            color: projColor });
         }
         // Always reset the timer whether or not a shot was fired
         return { ...e, x, velX, facingRight, shootTimer: e.shootInterval + shootTimer };

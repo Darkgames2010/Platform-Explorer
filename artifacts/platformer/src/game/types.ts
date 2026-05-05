@@ -53,6 +53,7 @@ export interface Projectile {
   velX: number;
   velY: number;
   radius: number;
+  color?: string;
 }
 
 export interface Player {

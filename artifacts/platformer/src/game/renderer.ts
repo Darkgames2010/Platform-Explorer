@@ -925,26 +925,37 @@ function drawMovingPlatformArrows(ctx: CanvasRenderingContext2D, plat: Platform,
 }
 
 function drawProjectile(ctx: CanvasRenderingContext2D, proj: Projectile, time: number) {
-  const { x, y, radius: r, velX, velY } = proj;
+  const { x, y, radius: r, velX, velY, color } = proj;
   const angle = Math.atan2(velY, velX);
   const speed = Math.sqrt(velX * velX + velY * velY);
   const stretch = Math.min(2.5, speed / 140);
   const flicker = 0.9 + 0.1 * Math.sin(time * 22 + proj.id * 3.1);
 
+  // Theme-derived colors: mid tone from platColor, dark tone darkened
+  const mid = color ?? "#e879f9";
+  const dark = color ?? "#7c3aed";
+  const glow = color ?? "#c4b5fd";
+
+  // For lava (red) build a red-orange feel; for gold build a warm yellow feel
+  let stop1 = mid, stop2 = dark, stop3 = `rgba(60,0,120,0)`;
+  if (color === "#f87171") {
+    stop1 = "#ff8800"; stop2 = "#cc2200"; stop3 = "rgba(100,0,0,0)";
+  } else if (color === "#fbbf24") {
+    stop1 = "#ffe066"; stop2 = "#d97706"; stop3 = "rgba(80,40,0,0)";
+  }
+
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
 
-  // Outer glow
-  ctx.shadowColor = "#c4b5fd";
+  ctx.shadowColor = glow;
   ctx.shadowBlur = 18 * flicker;
 
-  // Elongated bolt in direction of travel
   const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 1.6);
   grad.addColorStop(0, "#ffffff");
-  grad.addColorStop(0.25, "#e879f9");
-  grad.addColorStop(0.6, "#7c3aed");
-  grad.addColorStop(1, "rgba(60,0,120,0)");
+  grad.addColorStop(0.25, stop1);
+  grad.addColorStop(0.6, stop2);
+  grad.addColorStop(1, stop3);
 
   ctx.save();
   ctx.scale(1 + stretch, 1);
@@ -954,7 +965,6 @@ function drawProjectile(ctx: CanvasRenderingContext2D, proj: Projectile, time: n
   ctx.fill();
   ctx.restore();
 
-  // Bright core
   ctx.beginPath();
   ctx.arc(0, 0, r * 0.28 * flicker, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(255,255,255,0.95)";
