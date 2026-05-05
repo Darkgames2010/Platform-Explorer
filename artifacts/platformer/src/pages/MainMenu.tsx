@@ -28,6 +28,7 @@ interface Props {
   activeSlot: number;
   onSwitchSlot: (slot: number) => void;
   onResetSlot: (slot: number) => void;
+  playerName: string;
 }
 
 function AbilityModal({
@@ -313,7 +314,7 @@ const SLOT_ICONS = ["🟠", "🔵", "🟢"];
 export default function MainMenu({
   onSelectLevel, onOpenStore, onOpenAchievements, completedLevels, coinsByLevel, bestTimesByLevel,
   secretUnlocked, wallet, activeSkinId, customColors, onChangeColors, activeSkin,
-  activeAbility, onChangeAbility, activeSlot, onSwitchSlot, onResetSlot,
+  activeAbility, onChangeAbility, activeSlot, onSwitchSlot, onResetSlot, playerName,
 }: Props) {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showColorModal, setShowColorModal] = useState(false);
@@ -609,7 +610,15 @@ export default function MainMenu({
             className="w-full flex items-center justify-between px-5 py-3 rounded-xl transition-all duration-200 hover:bg-white/5 focus:outline-none"
             style={{ border: "1px solid rgba(255,255,255,0.08)", background: "rgba(0,0,0,0.25)" }}
           >
-            <span className="text-white font-bold flex items-center gap-2">🏆 <span>Leaderboard</span></span>
+            <span className="text-white font-bold flex items-center gap-2">
+              🏆 <span>Leaderboard</span>
+              {playerName !== "" && (
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full"
+                  style={{ background: "rgba(99,102,241,0.18)", color: "#a5b4fc", border: "1px solid rgba(99,102,241,0.3)" }}>
+                  👤 {playerName}
+                </span>
+              )}
+            </span>
             <span className="text-slate-400 text-sm">{showLeaderboard ? "▲ Hide" : "▼ Show"}</span>
           </button>
           {showLeaderboard && (

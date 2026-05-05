@@ -13,10 +13,11 @@ import {
   loadAchievementSave, saveAchievementSave, computeAchievementCoins,
   isAchievementUnlocked, ACHIEVEMENTS,
 } from "@/game/achievements";
-import { getActiveSlot, setActiveSlot, clearSlot, slotKey } from "@/game/saveSlots";
+import { getActiveSlot, setActiveSlot, clearSlot, slotKey, loadPlayerName, savePlayerName } from "@/game/saveSlots";
 import { startMenuMusic, stopMusic } from "@/game/music";
+import NameEntry from "@/pages/NameEntry";
 
-type Screen = "menu" | "game" | "store" | "credits" | "achievements";
+type Screen = "menu" | "game" | "store" | "credits" | "achievements" | "name_entry";
 
 interface LevelProgress {
   collected: number;
@@ -46,6 +47,7 @@ export default function App() {
   const [skinSave, setSkinSave] = useState<SkinSave>(loadSkinData);
   const [activeAbility, setActiveAbility] = useState<AbilityId>(loadAbility);
   const [achievementSave, setAchievementSave] = useState(loadAchievementSave);
+  const [playerName, setPlayerName] = useState<string>(loadPlayerName);
 
   const totalCoinsCollected = Object.values(progress).reduce((sum, p) => sum + p.collected, 0);
   const achievementCoins = computeAchievementCoins(achievementSave.claimed);
@@ -78,9 +80,13 @@ export default function App() {
       saveProgress(updated);
       return updated;
     });
-    // Secret level navigates to credits via onCredits — don't go to menu here
-    if (levelId !== 6) setScreen("menu");
-  }, []);
+    // After tutorial, ask for a name if they haven't set one yet
+    if (levelId === TUTORIAL_LEVEL_ID) {
+      setScreen(playerName === "" ? "name_entry" : "menu");
+    } else if (levelId !== 6) {
+      setScreen("menu");
+    }
+  }, [playerName]);
 
   const handleBuy = useCallback((skinId: string) => {
     const skin = SKINS.find((s) => s.id === skinId);
@@ -123,6 +129,7 @@ export default function App() {
     setSkinSave(loadSkinData());
     setActiveAbility(loadAbility());
     setAchievementSave(loadAchievementSave());
+    setPlayerName(loadPlayerName());
     // If the new slot is empty (brand-new file), start from the tutorial
     if (Object.keys(newProgress).length === 0) {
       setCurrentLevel(TUTORIAL_LEVEL_ID);
@@ -140,7 +147,14 @@ export default function App() {
       setSkinSave(loadSkinData());
       setActiveAbility(loadAbility());
       setAchievementSave(loadAchievementSave());
+      setPlayerName(loadPlayerName());
     }
+  }, []);
+
+  const handleSaveName = useCallback((name: string) => {
+    savePlayerName(name);
+    setPlayerName(name);
+    setScreen("menu");
   }, []);
 
   // expose active slot for the picker badge
@@ -225,6 +239,10 @@ export default function App() {
     }
   }, [screen]);
 
+  if (screen === "name_entry") {
+    return <NameEntry onSave={handleSaveName} />;
+  }
+
   if (screen === "credits") {
     return <Credits onBack={() => setScreen("menu")} />;
   }
@@ -286,6 +304,7 @@ export default function App() {
       activeSlot={getActiveSlot()}
       onSwitchSlot={(slot) => { handleSwitchSlot(slot); forceSlotRedraw(slot); }}
       onResetSlot={(slot) => { handleResetSlot(slot); forceSlotRedraw(getActiveSlot()); }}
+      playerName={playerName}
     />
   );
 }

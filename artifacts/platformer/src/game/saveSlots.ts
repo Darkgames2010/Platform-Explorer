@@ -18,12 +18,24 @@ export function slotKey(base: string, slot: number): string {
   return slot === 0 ? base : `${base}_s${slot}`;
 }
 
+const PLAYER_NAME_KEY = "platformer_player_name";
+
+export function loadPlayerName(): string {
+  try { return localStorage.getItem(slotKey(PLAYER_NAME_KEY, getActiveSlot())) ?? ""; }
+  catch { return ""; }
+}
+
+export function savePlayerName(name: string): void {
+  try { localStorage.setItem(slotKey(PLAYER_NAME_KEY, getActiveSlot()), name.trim()); } catch {}
+}
+
 export function clearSlot(slot: number): void {
   const bases = [
     "platformer_save_v1",
     "platformer_skins_v1",
     "platformer_achievements_v1",
     "platformer_ability_v1",
+    "platformer_player_name",
   ];
   try {
     for (const base of bases) {
