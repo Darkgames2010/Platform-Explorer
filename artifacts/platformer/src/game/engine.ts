@@ -182,8 +182,8 @@ export const PLAYER_SPEED = 260;
 export const JUMP_FORCE = -840;
 export const MAX_FALL_SPEED = 900;
 export const MAX_JUMP_COUNT = 1;
-export const PLAYER_WIDTH = 28;
-export const PLAYER_HEIGHT = 38;
+export const PLAYER_WIDTH = 31;
+export const PLAYER_HEIGHT = 42;
 export const COIN_COLLECT_DIST = 22;
 export const COMPLETION_DURATION = 2.6;
 
