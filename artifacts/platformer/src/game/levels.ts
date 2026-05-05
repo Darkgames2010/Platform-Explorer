@@ -671,11 +671,113 @@ export const LEVELS: LevelDef[] = [
     subtitle: "Just keep running",
     difficulty: 1,
     theme: THEMES[6],
-    worldWidth: 1300,
-    buildPlatforms: () => [],
-    buildCoins: () => [],
-    buildEnemies: () => [],
-    buildCheckpoints: () => [],
+    worldWidth: 7320,
+    buildPlatforms: (ch) => [
+      // ── START ────────────────────────────────────────────────────────────────
+      { id: 0,  x: 0,    y: ch - 60,  width: 200,  height: 60 },
+
+      // ── ZONE A: ABYSS FLAT RUN ───────────────────────────────────────────────
+      { id: 1,  x: 200,  y: ch - 60,  width: 1200, height: 60, color: "#5b21b6" },
+
+      // ── ZONE 1: GREEN HILLS (gaps + elevated platforms + spikes) ─────────────
+      { id: 10, x: 1480, y: ch - 60,  width: 220,  height: 60 },
+      { id: 11, x: 1800, y: ch - 60,  width: 200,  height: 60 },
+      { id: 12, x: 2100, y: ch - 60,  width: 200,  height: 60 },
+      { id: 13, x: 2400, y: ch - 60,  width: 220,  height: 60 },
+      { id: 20, x: 1540, y: ch - 210, width: 140,  height: 20, color: "#4ade80" },
+      { id: 21, x: 1855, y: ch - 190, width: 130,  height: 20, color: "#4ade80" },
+      { id: 22, x: 2155, y: ch - 225, width: 130,  height: 20, color: "#4ade80" },
+      { id: 23, x: 2455, y: ch - 195, width: 130,  height: 20, color: "#4ade80" },
+      spike(200, 1720, ch, 52), spike(201, 2020, ch, 52), spike(202, 2320, ch, 52),
+
+      // ── ZONE 2: FROZEN PEAKS (icy ground + elevated ice platforms) ────────────
+      { id: 30, x: 2700, y: ch - 60,  width: 200,  height: 60, isIcy: true },
+      { id: 31, x: 3000, y: ch - 60,  width: 180,  height: 60, isIcy: true },
+      { id: 32, x: 3260, y: ch - 60,  width: 180,  height: 60, isIcy: true },
+      { id: 33, x: 3540, y: ch - 60,  width: 220,  height: 60, isIcy: true },
+      { id: 40, x: 2760, y: ch - 225, width: 120,  height: 20, color: "#38bdf8" },
+      { id: 41, x: 3050, y: ch - 200, width: 110,  height: 20, color: "#38bdf8" },
+      { id: 42, x: 3310, y: ch - 240, width: 110,  height: 20, color: "#38bdf8" },
+
+      // ── ZONE 3: MYSTIC SPIRES (floating purple, no ground) ───────────────────
+      { id: 50, x: 3840, y: ch - 150, width: 95,   height: 20, color: "#a78bfa" },
+      { id: 51, x: 4015, y: ch - 275, width: 90,   height: 20, color: "#a78bfa" },
+      { id: 52, x: 4180, y: ch - 165, width: 85,   height: 20, color: "#a78bfa" },
+      { id: 53, x: 4350, y: ch - 310, width: 85,   height: 20, color: "#a78bfa" },
+      { id: 54, x: 4515, y: ch - 190, width: 90,   height: 20, color: "#a78bfa" },
+      { id: 55, x: 4680, y: ch - 60,  width: 220,  height: 60 },
+
+      // ── ZONE 4: LAVA RUN (ground pads + lava vents + moving platform) ─────────
+      { id: 60, x: 4980, y: ch - 60,  width: 200,  height: 60 },
+      { id: 61, x: 5280, y: ch - 60,  width: 180,  height: 60 },
+      { id: 62, x: 5540, y: ch - 60,  width: 180,  height: 60 },
+      { id: 63, x: 5800, y: ch - 60,  width: 200,  height: 60 },
+      { id: 64, x: 5040, y: ch - 210, width: 100,  height: 20, color: "#f87171" },
+      { id: 65, x: 5335, y: ch - 190, width: 90,   height: 20, color: "#f87171" },
+      { id: 66, x: 5595, y: ch - 225, width: 90,   height: 20, color: "#f87171" },
+      { id: 100, x: 5145, y: ch - 300, width: 90,  height: 20, color: "#f87171",
+        moveVelX: 80, moveMinX: 5015, moveMaxX: 5165 },
+      spike(203, 5200, ch, 52), spike(204, 5465, ch, 52), spike(205, 5725, ch, 52),
+
+      // ── ZONE 5: GOLDEN SUMMIT (small intense platforms + vertical mover) ───────
+      { id: 70, x: 6080, y: ch - 145, width: 80,   height: 20, color: "#fbbf24" },
+      { id: 71, x: 6250, y: ch - 265, width: 75,   height: 20, color: "#fbbf24" },
+      { id: 72, x: 6415, y: ch - 160, width: 75,   height: 20, color: "#fbbf24" },
+      { id: 73, x: 6585, y: ch - 305, width: 75,   height: 20, color: "#fbbf24" },
+      { id: 74, x: 6750, y: ch - 185, width: 80,   height: 20, color: "#fbbf24" },
+      { id: 101, x: 6170, y: ch - 330, width: 75,  height: 20, color: "#fbbf24",
+        moveVelY: -65, moveMinY: ch - 370, moveMaxY: ch - 215 },
+      spike(206, 6010, ch, 52), spike(207, 6540, ch, 52),
+
+      // ── FINAL STRETCH ────────────────────────────────────────────────────────
+      { id: 75, x: 6920, y: ch - 60,  width: 400,  height: 60 },
+    ],
+    buildCoins: (ch) => [
+      // Abyss flat run
+      coin(0,  100,  ch - 100), coin(1,  450,  ch - 100),
+      coin(2,  800,  ch - 100), coin(3,  1150, ch - 100), coin(4, 1350, ch - 100),
+      // Zone 1 — Green Hills
+      coin(5,  1615, ch - 260), coin(6,  1920, ch - 240),
+      coin(7,  2220, ch - 275), coin(8,  2520, ch - 245),
+      // Zone 2 — Frozen Peaks
+      coin(9,  2820, ch - 275), coin(10, 3105, ch - 250), coin(11, 3365, ch - 290),
+      // Zone 3 — Mystic Spires
+      coin(12, 3885, ch - 200), coin(13, 4060, ch - 325),
+      coin(14, 4225, ch - 215), coin(15, 4395, ch - 360), coin(16, 4560, ch - 240),
+      // Zone 4 — Lava Run
+      coin(17, 5090, ch - 260), coin(18, 5380, ch - 240),
+      coin(19, 5190, ch - 350), coin(20, 5845, ch - 100),
+      // Zone 5 — Golden Summit
+      coin(21, 6125, ch - 195), coin(22, 6295, ch - 315),
+      coin(23, 6458, ch - 210), coin(24, 6630, ch - 355), coin(25, 6793, ch - 235),
+      // Final
+      coin(26, 6970, ch - 100), coin(27, 7080, ch - 100), coin(28, 7200, ch - 100),
+    ],
+    buildEnemies: (ch) => [
+      // Zone 1: ground enemy on second platform
+      enemy(0, 1900, 1800, 1995, 70, ch - 92),
+      // Zone 3: flying enemy sweeping across spires
+      flyingEnemy(0, 4200, ch - 360, 3820, 4680, 80, 3.0, 0.0),
+      // Zone 4: two flying fire bats over the lava gaps
+      flyingEnemy(1, 5380, ch - 300, 4980, 5460, 88, 2.8, 0.6),
+      flyingEnemy(2, 5720, ch - 310, 5540, 5800, 85, 3.0, 1.4),
+      // Zone 5: golden guardian
+      flyingEnemy(3, 6450, ch - 340, 6060, 6830, 82, 2.6, 0.9),
+    ],
+    buildCheckpoints: (ch) => [
+      { id: 0, x: 2440, y: ch - 60, activated: false },
+      { id: 1, x: 3580, y: ch - 60, activated: false },
+      { id: 2, x: 5840, y: ch - 60, activated: false },
+    ],
+    buildLavaVents: (_ch) => [
+      vent(0, 4920, 0.0), vent(1, 5230, 0.7),
+      vent(2, 5490, 1.4), vent(3, 5750, 2.1),
+    ],
+    buildIceVents: (ch) => [
+      iceVent(0, 2640, ch - 180,  220, 0.0, 3.0),
+      iceVent(1, 3180, ch - 160, -220, 1.2, 3.0),
+      iceVent(2, 3530, ch - 195, -220, 2.0, 3.5),
+    ],
   },
 ];
 
