@@ -67,14 +67,16 @@ export function loadSkinData(): SkinSave {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<SkinSave>;
       return {
-        owned: parsed.owned ?? ["default"],
+        owned: parsed.owned
+          ? (parsed.owned.includes("white_hole") ? parsed.owned : [...parsed.owned, "white_hole"])
+          : ["default", "white_hole"],
         active: parsed.active ?? "default",
         totalSpent: parsed.totalSpent ?? 0,
         customColors: parsed.customColors ?? { ...DEFAULT_CUSTOM_COLORS },
       };
     }
   } catch {}
-  return { owned: ["default"], active: "default", totalSpent: 0, customColors: { ...DEFAULT_CUSTOM_COLORS } };
+  return { owned: ["default", "white_hole"], active: "default", totalSpent: 0, customColors: { ...DEFAULT_CUSTOM_COLORS } };
 }
 
 export function saveSkinData(save: SkinSave) {
