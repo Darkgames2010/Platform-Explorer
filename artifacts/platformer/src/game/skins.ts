@@ -32,6 +32,7 @@ export const SKINS: Skin[] = [
   {
     id: "white_hole", name: "White Hole", description: "The weight of nothing",
     price: 0, bodyColor: "#e0f9ff", eyeColor: "#ffffff", pupilColor: "#000000",
+    unlockHint: "100% complete: all levels, coins & achievements",
   },
 ];
 
@@ -66,9 +67,7 @@ export function loadSkinData(): SkinSave {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<SkinSave>;
       return {
-        owned: parsed.owned
-          ? (parsed.owned.includes("white_hole") ? parsed.owned : [...parsed.owned, "white_hole"])
-          : ["default", "white_hole"],
+        owned: parsed.owned ?? ["default"],
         active: parsed.active ?? "default",
         totalSpent: parsed.totalSpent ?? 0,
         customColors: parsed.customColors ?? { ...DEFAULT_CUSTOM_COLORS },

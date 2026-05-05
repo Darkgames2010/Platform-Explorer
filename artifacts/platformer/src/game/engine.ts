@@ -192,7 +192,7 @@ export const DASH_DURATION = 0.26;
 export const DASH_COOLDOWN = 2.0;
 export const SLAM_COOLDOWN = 10.0;
 export const ENEMY_RESPAWN_TIME = 5.0;   // seconds before a killed enemy reappears
-export const VANISH_COOLDOWN    = 1.0;   // seconds between white-hole Z-vanishes
+export const VANISH_COOLDOWN    = 8.0;   // seconds between white-hole Z-vanishes
 
 // Smooth gameplay constants
 export const COYOTE_TIME = 0.10;       // seconds you can jump after walking off a ledge
