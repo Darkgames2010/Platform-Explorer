@@ -511,7 +511,7 @@ export const LEVELS: LevelDef[] = [
   // Fixed: Mover 102 moveMaxX reduced to 3530 so its right edge never overlaps id21 (x=3530).
   {
     id: 6,
-    name: "Green Run",
+    name: "Nothing Ever Seems As It Is",
     subtitle: "Just keep running",
     difficulty: 1,
     theme: THEMES[6],
