@@ -1,6 +1,6 @@
 import type { Skin } from "./skins";
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
+// ── Low-level helpers ─────────────────────────────────────────────────────────
 
 function rrPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   const rr = Math.min(r, w / 2, h / 2);
@@ -13,16 +13,26 @@ function rrPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, 
   ctx.closePath();
 }
 
-/** Returns a walk-cycle stride value: positive = left leg forward, negative = right leg forward */
+/** Soft blob shape: 1 px inset, nicely rounded corners. */
+function blobPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  rrPath(ctx, x + 1, y + 1, w - 2, h - 2, Math.min(w * 0.28, h * 0.2, 9));
+}
+
+/** Bottom-shadow strip clipped inside the blob shape. */
+function shadowStrip(ctx: CanvasRenderingContext2D, x: number, y: number, bw: number, bh: number, alpha = 0.18) {
+  ctx.save();
+  blobPath(ctx, x, y, bw, bh); ctx.clip();
+  ctx.fillStyle = `rgba(0,0,0,${alpha})`;
+  ctx.fillRect(x, y + bh * 0.72, bw, bh * 0.28);
+  ctx.restore();
+}
+
+/** Returns a walk-cycle stride value. */
 function getStride(velX: number, onGround: boolean, time: number): number {
   if (!onGround || Math.abs(velX) < 12) return 0;
   return Math.sin(time * 11) * 8;
 }
 
-/**
- * Draw two animated legs. stride > 0 = left leg higher (stepping forward).
- * Legs fill the bottom legFrac of bh.
- */
 function drawLegs(
   ctx: CanvasRenderingContext2D,
   x: number, y: number, bw: number, bh: number,
@@ -35,22 +45,16 @@ function drawLegs(
   const fullH = bh * legFrac;
   const lx = x + 3;
   const rx = x + bw - 3 - lw;
-
-  // Left leg rises when stride > 0
   const lOff = Math.max(0, stride);
   const lY = legBase + lOff * 0.6;
   const lH = Math.max(fullH - lOff * 0.6, 6);
   rrPath(ctx, lx, lY, lw, lH, 3);
   ctx.fillStyle = color; ctx.fill();
-
-  // Right leg rises when stride < 0
   const rOff = Math.max(0, -stride);
   const rY = legBase + rOff * 0.6;
   const rH = Math.max(fullH - rOff * 0.6, 6);
   rrPath(ctx, rx, rY, lw, rH, 3);
   ctx.fillStyle = color; ctx.fill();
-
-  // Shoes / foot tips
   if (shoeColor) {
     rrPath(ctx, lx - 2, lY + lH - 4, lw + 5, 8, 3);
     ctx.fillStyle = shoeColor; ctx.fill();
@@ -59,7 +63,6 @@ function drawLegs(
   }
 }
 
-/** Small arm nubs on the sides of the body. Swings opposite to legs. */
 function drawArms(
   ctx: CanvasRenderingContext2D,
   x: number, y: number, bw: number, bh: number,
@@ -69,22 +72,13 @@ function drawArms(
   const armY = y + bh * bodyFrac * 0.45;
   const armH = bh * bodyFrac * 0.28;
   const armW = 7;
-  // Left arm swings forward when right leg steps (stride < 0)
-  const lSwing = stride * 0.5;
-  const rSwing = -stride * 0.5;
-
   ctx.save();
-  // Left arm
-  ctx.translate(x - 1, armY + lSwing);
-  rrPath(ctx, 0, 0, armW, armH, 3);
-  ctx.fillStyle = color; ctx.fill();
+  ctx.translate(x - 1, armY + stride * 0.5);
+  rrPath(ctx, 0, 0, armW, armH, 3); ctx.fillStyle = color; ctx.fill();
   ctx.restore();
-
   ctx.save();
-  // Right arm
-  ctx.translate(x + bw - armW + 1, armY + rSwing);
-  rrPath(ctx, 0, 0, armW, armH, 3);
-  ctx.fillStyle = color; ctx.fill();
+  ctx.translate(x + bw - armW + 1, armY - stride * 0.5);
+  rrPath(ctx, 0, 0, armW, armH, 3); ctx.fillStyle = color; ctx.fill();
   ctx.restore();
 }
 
@@ -101,10 +95,10 @@ export function drawPlayerSkin(
     case "vampire": drawVampire(ctx, x, y, bw, bh, facingRight, isDashing, time, stride); break;
     case "zombie":  drawZombie(ctx, x, y, bw, bh, facingRight, isDashing, time, stride); break;
     case "mummy":   drawMummy(ctx, x, y, bw, bh, facingRight, isDashing, time, stride); break;
-    case "knight":  drawKnight(ctx, x, y, bw, bh, facingRight, isDashing, stride); break;
+    case "knight":  drawKnight(ctx, x, y, bw, bh, facingRight, isDashing, time, stride); break;
     case "ghost":   drawGhost(ctx, x, y, bw, bh, facingRight, time); break;
     case "ninja":   drawNinja(ctx, x, y, bw, bh, facingRight, isDashing, time, stride); break;
-    case "pirate":  drawPirate(ctx, x, y, bw, bh, facingRight, isDashing, stride); break;
+    case "pirate":  drawPirate(ctx, x, y, bw, bh, facingRight, isDashing, time, stride); break;
     case "robot":   drawRobot(ctx, x, y, bw, bh, facingRight, isDashing, time, stride); break;
     case "void":    drawVoid(ctx, x, y, bw, bh, facingRight, isDashing, time, stride, velX); break;
     case "crown":   drawCrown(ctx, x, y, bw, bh, facingRight, isDashing, time, stride, velX); break;
@@ -112,24 +106,21 @@ export function drawPlayerSkin(
   }
 }
 
-// Body fraction constants (body uses top portion; legs fill the rest)
-const BODY_F = 0.62;  // body in top 62% of bh
-const LEG_F  = 0.38;  // legs in bottom 38% of bh
+const BODY_F = 0.62;
+const LEG_F  = 0.38;
 
 // ── Classic / Custom ──────────────────────────────────────────────────────────
 function drawClassic(
   ctx: CanvasRenderingContext2D, x: number, y: number, bw: number, bh: number,
   facingRight: boolean, isDashing: boolean, time: number, skin: Skin, _stride: number
 ) {
-  // Plain rectangle body
-  ctx.fillStyle = skin.bodyColor;
-  ctx.fillRect(x, y, bw, bh);
+  const breathe = Math.sin(time * 1.8) * 0.7;
+  ctx.save(); ctx.translate(0, breathe);
 
-  // Subtle bottom-edge shadow for depth
-  ctx.fillStyle = "rgba(0,0,0,0.18)";
-  ctx.fillRect(x, y + bh * 0.72, bw, bh * 0.28);
+  blobPath(ctx, x, y, bw, bh);
+  ctx.fillStyle = skin.bodyColor; ctx.fill();
+  shadowStrip(ctx, x, y, bw, bh);
 
-  // Eye
   const eyeX = x + (facingRight ? bw * 0.65 : bw * 0.35 - 6);
   const eyeY = y + bh * 0.28;
   const eyeR = 5;
@@ -137,37 +128,35 @@ function drawClassic(
   ctx.fillStyle = skin.eyeColor; ctx.fill();
   ctx.beginPath(); ctx.arc(eyeX + (facingRight ? 1.5 : -1.5), eyeY + 1, eyeR * 0.45, 0, Math.PI * 2);
   ctx.fillStyle = skin.pupilColor; ctx.fill();
-  // Blink
   if (!isDashing && Math.sin(time * 0.7) > 0.97) {
     ctx.fillStyle = skin.bodyColor; ctx.fillRect(eyeX - eyeR, eyeY - 2, eyeR * 2, 4);
   }
-  // Specular
   ctx.beginPath(); ctx.arc(eyeX - 1.5, eyeY - 1.5, 1.8, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(255,255,255,0.8)"; ctx.fill();
+
+  ctx.restore();
 }
 
 // ── Vampire ───────────────────────────────────────────────────────────────────
 function drawVampire(
   ctx: CanvasRenderingContext2D, x: number, y: number, bw: number, bh: number,
-  facingRight: boolean, _isDashing: boolean, _time: number, _stride: number
+  facingRight: boolean, _isDashing: boolean, time: number, _stride: number
 ) {
-  // Dark purple blob body
-  ctx.fillStyle = "#3b0764";
-  ctx.fillRect(x, y, bw, bh);
-  ctx.fillStyle = "rgba(0,0,0,0.18)";
-  ctx.fillRect(x, y + bh * 0.72, bw, bh * 0.28);
+  const breathe = Math.sin(time * 1.8) * 0.7;
+  ctx.save(); ctx.translate(0, breathe);
 
-  // White collar stripe
+  blobPath(ctx, x, y, bw, bh);
+  ctx.fillStyle = "#3b0764"; ctx.fill();
+  shadowStrip(ctx, x, y, bw, bh);
+
   ctx.fillStyle = "#f0fdf4";
   ctx.fillRect(x + bw * 0.25, y + bh * 0.5, bw * 0.5, bh * 0.1);
 
-  // Fangs
   for (const fx of [x + bw * 0.36, x + bw * 0.56]) {
     ctx.beginPath(); ctx.moveTo(fx - 2.5, y + bh * 0.56); ctx.lineTo(fx, y + bh * 0.68); ctx.lineTo(fx + 2.5, y + bh * 0.56);
     ctx.fillStyle = "#f1f5f9"; ctx.closePath(); ctx.fill();
   }
 
-  // Two red glowing eyes
   for (const ex of [x + bw * 0.3, x + bw * 0.68]) {
     ctx.save();
     ctx.shadowColor = "#ef4444"; ctx.shadowBlur = 8;
@@ -178,26 +167,26 @@ function drawVampire(
     ctx.beginPath(); ctx.arc(ex - 1.5, y + bh * 0.27, 1.2, 0, Math.PI * 2);
     ctx.fillStyle = "rgba(255,255,255,0.6)"; ctx.fill();
   }
+
+  ctx.restore();
 }
 
 // ── Zombie ────────────────────────────────────────────────────────────────────
 function drawZombie(
   ctx: CanvasRenderingContext2D, x: number, y: number, bw: number, bh: number,
-  facingRight: boolean, _isDashing: boolean, _time: number, _stride: number
+  facingRight: boolean, _isDashing: boolean, time: number, _stride: number
 ) {
+  const breathe = Math.sin(time * 1.4) * 0.6;
+  ctx.save(); ctx.translate(0, breathe);
 
-  // Green zombie blob
-  ctx.fillStyle = "#3d6b41";
-  ctx.fillRect(x, y, bw, bh);
-  ctx.fillStyle = "rgba(0,0,0,0.18)";
-  ctx.fillRect(x, y + bh * 0.72, bw, bh * 0.28);
+  blobPath(ctx, x, y, bw, bh);
+  ctx.fillStyle = "#3d6b41"; ctx.fill();
+  shadowStrip(ctx, x, y, bw, bh);
 
-  // Rot patches
   ctx.fillStyle = "rgba(30,50,20,0.55)";
   ctx.fillRect(x + 4, y + bh * 0.28, 12, 9);
   ctx.fillRect(x + bw - 14, y + bh * 0.5, 10, 7);
 
-  // Stitches
   ctx.strokeStyle = "#1a2e1a"; ctx.lineWidth = 1.5;
   for (let i = 0; i < 3; i++) {
     const sx = x + 5 + i * 9; const sy = y + bh * 0.34 + i * 2;
@@ -205,14 +194,12 @@ function drawZombie(
     ctx.beginPath(); ctx.moveTo(sx, sy - 2); ctx.lineTo(sx, sy + 2); ctx.stroke();
   }
 
-  // X eye
   const xeX = x + (facingRight ? bw * 0.3 : bw * 0.7);
   const zombEyeY = y + bh * 0.26;
   ctx.strokeStyle = "#dc2626"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(xeX - 4, zombEyeY - 4); ctx.lineTo(xeX + 4, zombEyeY + 4); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(xeX + 4, zombEyeY - 4); ctx.lineTo(xeX - 4, zombEyeY + 4); ctx.stroke();
 
-  // Bloodshot eye
   const bsX = x + (facingRight ? bw * 0.65 : bw * 0.35 - 6);
   ctx.beginPath(); ctx.arc(bsX, zombEyeY, 5, 0, Math.PI * 2);
   ctx.fillStyle = "#fecaca"; ctx.fill();
@@ -220,6 +207,8 @@ function drawZombie(
   ctx.fillStyle = "#1e293b"; ctx.fill();
   ctx.beginPath(); ctx.arc(bsX - 1.2, zombEyeY - 1.2, 1.2, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(255,255,255,0.7)"; ctx.fill();
+
+  ctx.restore();
 }
 
 // ── Mummy ─────────────────────────────────────────────────────────────────────
@@ -227,23 +216,22 @@ function drawMummy(
   ctx: CanvasRenderingContext2D, x: number, y: number, bw: number, bh: number,
   facingRight: boolean, _isDashing: boolean, time: number, _stride: number
 ) {
-  // Cream bandaged blob
-  ctx.fillStyle = "#fef3c7";
-  ctx.fillRect(x, y, bw, bh);
+  const breathe = Math.sin(time * 1.8) * 0.7;
+  ctx.save(); ctx.translate(0, breathe);
 
-  // Bandage strips
+  blobPath(ctx, x, y, bw, bh);
+  ctx.fillStyle = "#fef3c7"; ctx.fill();
+
+  ctx.save();
+  blobPath(ctx, x, y, bw, bh); ctx.clip();
   ctx.fillStyle = "#d5b98e";
-  for (let i = 0; i < 6; i++) {
-    ctx.fillRect(x, y + bh * 0.1 + i * bh * 0.14, bw, 4);
-  }
-
-  // Head band
+  for (let i = 0; i < 6; i++) ctx.fillRect(x, y + bh * 0.1 + i * bh * 0.14, bw, 4);
   ctx.fillStyle = "#c9a96e";
   ctx.fillRect(x, y, bw, bh * 0.16);
-  ctx.fillStyle = "rgba(0,0,0,0.12)";
-  ctx.fillRect(x, y + bh * 0.72, bw, bh * 0.28);
+  ctx.restore();
 
-  // Glowing yellow eye
+  shadowStrip(ctx, x, y, bw, bh, 0.12);
+
   const mEyeX = x + (facingRight ? bw * 0.64 : bw * 0.36 - 8);
   const mEyeY = y + bh * 0.24;
   ctx.save();
@@ -255,7 +243,6 @@ function drawMummy(
   ctx.beginPath(); ctx.arc(mEyeX - 1.5, mEyeY - 1.5, 1.2, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(255,255,255,0.6)"; ctx.fill();
 
-  // Dangling bandage
   const bxEnd = facingRight ? x + bw - 3 : x + 3;
   const wave = Math.sin(time * 4) * 3;
   ctx.strokeStyle = "#e8d5b0"; ctx.lineWidth = 2.5;
@@ -263,31 +250,36 @@ function drawMummy(
   ctx.moveTo(bxEnd, y + bh * 0.65);
   ctx.quadraticCurveTo(bxEnd + (facingRight ? 8 : -8) + wave, y + bh * 0.84, bxEnd + wave * 0.4, y + bh + 4);
   ctx.stroke();
+
+  ctx.restore();
 }
 
 // ── Knight ────────────────────────────────────────────────────────────────────
 function drawKnight(
   ctx: CanvasRenderingContext2D, x: number, y: number, bw: number, bh: number,
-  facingRight: boolean, _isDashing: boolean, _stride: number
+  facingRight: boolean, _isDashing: boolean, time: number, _stride: number
 ) {
-  // Steel armor blob
-  ctx.fillStyle = "#94a3b8";
-  ctx.fillRect(x, y, bw, bh);
+  const breathe = Math.sin(time * 1.8) * 0.7;
+  ctx.save(); ctx.translate(0, breathe);
+
+  blobPath(ctx, x, y, bw, bh);
+  ctx.fillStyle = "#94a3b8"; ctx.fill();
+
+  ctx.save();
+  blobPath(ctx, x, y, bw, bh); ctx.clip();
   ctx.fillStyle = "rgba(255,255,255,0.2)";
   ctx.fillRect(x + 3, y + 3, bw - 6, bh * 0.22);
-  ctx.fillStyle = "rgba(0,0,0,0.18)";
-  ctx.fillRect(x, y + bh * 0.72, bw, bh * 0.28);
+  ctx.restore();
 
-  // Gold trim lines
+  shadowStrip(ctx, x, y, bw, bh);
+
   ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 1.8;
-  ctx.beginPath(); ctx.moveTo(x + 2, y + 2); ctx.lineTo(x + bw - 2, y + 2); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x + 2, y + bh * 0.57); ctx.lineTo(x + bw - 2, y + bh * 0.57); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 3, y + 3); ctx.lineTo(x + bw - 3, y + 3); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 3, y + bh * 0.57); ctx.lineTo(x + bw - 3, y + bh * 0.57); ctx.stroke();
 
-  // Visor slit
   ctx.fillStyle = "#0f172a";
   ctx.fillRect(x + 4, y + bh * 0.29, bw - 8, 6);
 
-  // Cyan eye glow in visor
   const kEyeDx = facingRight ? bw * 0.14 : -bw * 0.14;
   ctx.save();
   ctx.shadowColor = "#38bdf8"; ctx.shadowBlur = 6;
@@ -295,11 +287,12 @@ function drawKnight(
   ctx.fillRect(x + bw / 2 + kEyeDx - 5, y + bh * 0.305, 10, 2.5);
   ctx.restore();
 
-  // Chest cross
   const kEx = x + bw / 2; const kEy = y + bh * 0.74;
   ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(kEx - 5, kEy); ctx.lineTo(kEx + 5, kEy); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(kEx, kEy - 5); ctx.lineTo(kEx, kEy + 5); ctx.stroke();
+
+  ctx.restore();
 }
 
 // ── Ghost ──────────────────────────────────────────────────────────────────────
@@ -308,29 +301,31 @@ function drawGhost(
   facingRight: boolean, time: number
 ) {
   const bob = Math.sin(time * 2.2) * 3;
+  ctx.save(); ctx.translate(0, bob);
 
-  // Glowing pale blob
   ctx.save();
   ctx.shadowColor = "rgba(199,210,254,0.9)"; ctx.shadowBlur = 18;
-  ctx.fillStyle = "rgba(235,240,255,0.92)";
-  ctx.fillRect(x, y + bob, bw, bh);
+  blobPath(ctx, x, y, bw, bh);
+  ctx.fillStyle = "rgba(235,240,255,0.92)"; ctx.fill();
   ctx.restore();
 
-  // Inner shimmer
+  ctx.save();
+  blobPath(ctx, x, y, bw, bh); ctx.clip();
   ctx.fillStyle = "rgba(255,255,255,0.22)";
-  ctx.fillRect(x + 4, y + bob + 4, bw * 0.45, bh * 0.22);
+  ctx.fillRect(x + 4, y + 4, bw * 0.45, bh * 0.22);
+  ctx.restore();
 
-  // Dark oval eyes
   const gEyeX = x + (facingRight ? bw * 0.62 : bw * 0.38 - 8);
-  const gEyeY = y + bob + bh * 0.28;
+  const gEyeY = y + bh * 0.28;
   ctx.beginPath(); ctx.ellipse(gEyeX, gEyeY, 5, 6.5, 0, 0, Math.PI * 2);
   ctx.fillStyle = "#312e81"; ctx.fill();
   ctx.beginPath(); ctx.ellipse(gEyeX - 1.5, gEyeY - 2, 2, 2.5, 0, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(255,255,255,0.35)"; ctx.fill();
 
-  // Small mouth
-  ctx.beginPath(); ctx.ellipse(x + bw / 2, y + bob + bh * 0.5, 4.5, 3.5, 0, 0, Math.PI * 2);
+  ctx.beginPath(); ctx.ellipse(x + bw / 2, y + bh * 0.5, 4.5, 3.5, 0, 0, Math.PI * 2);
   ctx.fillStyle = "#312e81"; ctx.fill();
+
+  ctx.restore();
 }
 
 // ── Ninja ──────────────────────────────────────────────────────────────────────
@@ -338,19 +333,21 @@ function drawNinja(
   ctx: CanvasRenderingContext2D, x: number, y: number, bw: number, bh: number,
   facingRight: boolean, _isDashing: boolean, time: number, _stride: number
 ) {
-  // Near-black blob
-  ctx.fillStyle = "#0f172a";
-  ctx.fillRect(x, y, bw, bh);
-  ctx.fillStyle = "rgba(0,0,0,0.25)";
-  ctx.fillRect(x, y + bh * 0.72, bw, bh * 0.28);
+  const breathe = Math.sin(time * 1.8) * 0.7;
+  ctx.save(); ctx.translate(0, breathe);
 
-  // Red headband
+  blobPath(ctx, x, y, bw, bh);
+  ctx.fillStyle = "#0f172a"; ctx.fill();
+  shadowStrip(ctx, x, y, bw, bh, 0.25);
+
+  ctx.save();
+  blobPath(ctx, x, y, bw, bh); ctx.clip();
   ctx.fillStyle = "#dc2626";
   ctx.fillRect(x, y + bh * 0.09, bw, bh * 0.11);
   ctx.fillStyle = "rgba(255,100,100,0.35)";
   ctx.fillRect(x, y + bh * 0.09, bw, 3);
+  ctx.restore();
 
-  // Headband knot tail
   const tailX = facingRight ? x - 3 : x + bw - 3;
   const tw = Math.sin(time * 5) * 2;
   ctx.fillStyle = "#dc2626";
@@ -360,11 +357,9 @@ function drawNinja(
   ctx.quadraticCurveTo(tailX + (facingRight ? -4 : 4) + tw, y + bh * 0.38, tailX + tw, y + bh * 0.44);
   ctx.strokeStyle = "#dc2626"; ctx.lineWidth = 3; ctx.stroke();
 
-  // Eye slit gap
   ctx.fillStyle = "#1e293b";
   ctx.fillRect(x + 2, y + bh * 0.26, bw - 4, 9);
 
-  // Glowing red eye slit
   const nEyeX = x + (facingRight ? bw * 0.58 : bw * 0.42 - 10);
   ctx.save();
   ctx.shadowColor = "#ef4444"; ctx.shadowBlur = 7;
@@ -372,29 +367,31 @@ function drawNinja(
   ctx.fillRect(nEyeX - 5, y + bh * 0.28, 10, 3.5);
   ctx.restore();
 
-  // Belt
   ctx.fillStyle = "#7f1d1d";
   ctx.fillRect(x + 1, y + bh * 0.55, bw - 2, 5);
+
+  ctx.restore();
 }
 
 // ── Pirate ─────────────────────────────────────────────────────────────────────
 function drawPirate(
   ctx: CanvasRenderingContext2D, x: number, y: number, bw: number, bh: number,
-  facingRight: boolean, _isDashing: boolean, _stride: number
+  facingRight: boolean, _isDashing: boolean, time: number, _stride: number
 ) {
-  // Brown pirate blob
-  ctx.fillStyle = "#c07a4c";
-  ctx.fillRect(x, y, bw, bh);
-  ctx.fillStyle = "rgba(0,0,0,0.18)";
-  ctx.fillRect(x, y + bh * 0.72, bw, bh * 0.28);
+  const breathe = Math.sin(time * 1.8) * 0.7;
+  ctx.save(); ctx.translate(0, breathe);
 
-  // Striped shirt
+  blobPath(ctx, x, y, bw, bh);
+  ctx.fillStyle = "#c07a4c"; ctx.fill();
+
+  ctx.save();
+  blobPath(ctx, x, y, bw, bh); ctx.clip();
   ctx.fillStyle = "#92400e";
-  for (let i = 0; i < 3; i++) {
-    ctx.fillRect(x, y + bh * 0.44 + i * 8, bw, 4);
-  }
+  for (let i = 0; i < 3; i++) ctx.fillRect(x, y + bh * 0.44 + i * 8, bw, 4);
+  ctx.restore();
 
-  // Tricorn hat
+  shadowStrip(ctx, x, y, bw, bh);
+
   ctx.fillStyle = "#1e1b4b";
   ctx.beginPath();
   ctx.moveTo(x - 3, y + 4);
@@ -405,14 +402,12 @@ function drawPirate(
   ctx.closePath(); ctx.fill();
   ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 1.5; ctx.stroke();
 
-  // Skull on hat
   ctx.font = `${Math.round(bh * 0.13)}px sans-serif`;
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.fillStyle = "#ffffff";
   ctx.fillText("☠", x + bw / 2, y - bh * 0.07);
   ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
 
-  // Good eye
   const pGoodX = x + (facingRight ? bw * 0.64 : bw * 0.36 - 8);
   const pEyeY = y + bh * 0.27;
   ctx.beginPath(); ctx.arc(pGoodX, pEyeY, 5, 0, Math.PI * 2);
@@ -422,7 +417,6 @@ function drawPirate(
   ctx.beginPath(); ctx.arc(pGoodX - 1.5, pEyeY - 1.5, 1.2, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(255,255,255,0.6)"; ctx.fill();
 
-  // Eyepatch
   const patchX = x + (facingRight ? bw * 0.3 : bw * 0.7);
   ctx.fillStyle = "#1e1b4b";
   ctx.beginPath(); ctx.ellipse(patchX, pEyeY, 5, 4, 0, 0, Math.PI * 2); ctx.fill();
@@ -430,12 +424,13 @@ function drawPirate(
   ctx.beginPath(); ctx.moveTo(patchX - 4, pEyeY - 4); ctx.lineTo(patchX - 6, pEyeY - 7); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(patchX + 4, pEyeY - 4); ctx.lineTo(patchX + 6, pEyeY - 7); ctx.stroke();
 
-  // Gold earring
   const earX = facingRight ? x - 1 : x + bw + 1;
   ctx.save();
   ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 5;
   ctx.fillStyle = "#fbbf24";
   ctx.beginPath(); ctx.arc(earX, pEyeY + 5, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
   ctx.restore();
 }
 
@@ -444,19 +439,22 @@ function drawRobot(
   ctx: CanvasRenderingContext2D, x: number, y: number, bw: number, bh: number,
   facingRight: boolean, _isDashing: boolean, time: number, _stride: number
 ) {
-  // Steel gray blob
-  ctx.fillStyle = "#64748b";
-  ctx.fillRect(x, y, bw, bh);
+  const breathe = Math.sin(time * 1.8) * 0.7;
+  ctx.save(); ctx.translate(0, breathe);
+
+  blobPath(ctx, x, y, bw, bh);
+  ctx.fillStyle = "#64748b"; ctx.fill();
+
+  ctx.save();
+  blobPath(ctx, x, y, bw, bh); ctx.clip();
   ctx.fillStyle = "rgba(255,255,255,0.15)";
   ctx.fillRect(x + 3, y + 3, bw - 6, bh * 0.22);
-  ctx.fillStyle = "rgba(0,0,0,0.2)";
-  ctx.fillRect(x, y + bh * 0.72, bw, bh * 0.28);
-
-  // Face plate panel
   ctx.fillStyle = "#334155";
   ctx.fillRect(x + 3, y + bh * 0.08, bw - 6, bh * 0.52);
+  ctx.restore();
 
-  // Cyan scanning eye bar
+  shadowStrip(ctx, x, y, bw, bh, 0.2);
+
   const scan = Math.sin(time * 3.5) * 0.5 + 0.5;
   const rEyeX = x + (facingRight ? bw * 0.48 + scan * bw * 0.18 : bw * 0.52 - scan * bw * 0.18);
   ctx.save();
@@ -467,7 +465,6 @@ function drawRobot(
   ctx.fillRect(rEyeX - 4, y + bh * 0.255, 8, 5);
   ctx.restore();
 
-  // Mouth LED grid
   for (let i = 0; i < 4; i++) {
     const alpha = Math.sin(time * 4 + i) * 0.5 + 0.5;
     ctx.globalAlpha = 0.5 + alpha * 0.5;
@@ -476,19 +473,19 @@ function drawRobot(
   }
   ctx.globalAlpha = 1;
 
-  // Corner bolts
   ctx.fillStyle = "#94a3b8";
-  for (const [rx, ry] of [[x + 4, y + 4], [x + bw - 4, y + 4], [x + 4, y + bh - 4], [x + bw - 4, y + bh - 4]] as [number, number][]) {
+  for (const [rx, ry] of [[x + 5, y + 5], [x + bw - 5, y + 5], [x + 5, y + bh - 5], [x + bw - 5, y + bh - 5]] as [number, number][]) {
     ctx.beginPath(); ctx.arc(rx, ry, 2.5, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Antenna
   ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(x + bw * 0.5, y); ctx.lineTo(x + bw * 0.5, y - 9); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + bw * 0.5, y + 1); ctx.lineTo(x + bw * 0.5, y - 9); ctx.stroke();
   ctx.save();
   ctx.shadowColor = "#22d3ee"; ctx.shadowBlur = 6;
   ctx.fillStyle = "#22d3ee";
   ctx.beginPath(); ctx.arc(x + bw * 0.5, y - 10, 2.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
   ctx.restore();
 }
 
@@ -500,30 +497,27 @@ function drawVoid(
   const pulse = Math.sin(time * 2.8) * 0.5 + 0.5;
   const fastPulse = Math.sin(time * 6.0) * 0.5 + 0.5;
   const cx = x + bw / 2; const cy = y + bh / 2;
+  const breathe = Math.sin(time * 1.8) * 0.7;
+  ctx.save(); ctx.translate(0, breathe);
 
-  // Glowing void blob
   ctx.save();
   ctx.shadowColor = "#aa00ff"; ctx.shadowBlur = 18 + pulse * 12;
-  ctx.fillStyle = "#0a0015";
-  ctx.fillRect(x, y, bw, bh);
+  blobPath(ctx, x, y, bw, bh);
+  ctx.fillStyle = "#0a0015"; ctx.fill();
   ctx.restore();
-  ctx.fillStyle = "rgba(0,0,0,0.22)";
-  ctx.fillRect(x, y + bh * 0.72, bw, bh * 0.28);
 
-  // Void rift cracks
+  shadowStrip(ctx, x, y, bw, bh, 0.22);
+
   const crackAlpha = 0.3 + pulse * 0.35;
   ctx.save();
-  ctx.strokeStyle = `rgba(210,80,255,${crackAlpha})`;
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = `rgba(210,80,255,${crackAlpha})`; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(x + bw * 0.18, y + bh * 0.2); ctx.lineTo(x + bw * 0.48, y + bh * 0.7); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(x + bw * 0.72, y + bh * 0.18); ctx.lineTo(x + bw * 0.38, y + bh * 0.65); ctx.stroke();
   ctx.shadowColor = "#dd44ff"; ctx.shadowBlur = 5;
-  ctx.strokeStyle = `rgba(230,130,255,${crackAlpha * 0.5})`;
-  ctx.lineWidth = 0.5;
+  ctx.strokeStyle = `rgba(230,130,255,${crackAlpha * 0.5})`; ctx.lineWidth = 0.5;
   ctx.beginPath(); ctx.moveTo(x + bw * 0.18, y + bh * 0.2); ctx.lineTo(x + bw * 0.48, y + bh * 0.7); ctx.stroke();
   ctx.restore();
 
-  // Primary glowing eye
   const vEyeX = x + (facingRight ? bw * 0.63 : bw * 0.37 - 8);
   const vEyeY = y + bh * 0.27;
   ctx.save();
@@ -535,7 +529,6 @@ function drawVoid(
   ctx.beginPath(); ctx.arc(vEyeX - 2, vEyeY - 2, 1.5, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(255,200,255,0.8)"; ctx.fill();
 
-  // Secondary smaller eye
   const vEye2X = x + (facingRight ? bw * 0.34 : bw * 0.66);
   ctx.save();
   ctx.shadowColor = "#ff00ff"; ctx.shadowBlur = 10 + fastPulse * 7;
@@ -544,7 +537,6 @@ function drawVoid(
   ctx.beginPath(); ctx.arc(vEye2X, vEyeY + 2, 1.6, 0, Math.PI * 2);
   ctx.fillStyle = "#0a0015"; ctx.fill();
 
-  // Orbiting void particles
   for (let i = 0; i < 4; i++) {
     const angle = time * 2.5 + (i / 4) * Math.PI * 2;
     const px = cx + Math.cos(angle) * (bw * 0.7);
@@ -556,6 +548,8 @@ function drawVoid(
     ctx.beginPath(); ctx.arc(px, py, 2, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
+
+  ctx.restore();
 }
 
 // ── Champion / Crown ──────────────────────────────────────────────────────────
@@ -566,19 +560,23 @@ function drawCrown(
   const pulse = Math.sin(time * 2.2) * 0.5 + 0.5;
   const fastPulse = Math.sin(time * 5.5) * 0.5 + 0.5;
   const cx = x + bw / 2;
+  const breathe = Math.sin(time * 1.8) * 0.7;
+  ctx.save(); ctx.translate(0, breathe);
 
-  // Golden glowing blob
   ctx.save();
   ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 16 + pulse * 10;
-  ctx.fillStyle = "#d97706";
-  ctx.fillRect(x, y, bw, bh);
+  blobPath(ctx, x, y, bw, bh);
+  ctx.fillStyle = "#d97706"; ctx.fill();
   ctx.restore();
-  ctx.fillStyle = "rgba(0,0,0,0.12)";
-  ctx.fillRect(x, y + bh * 0.72, bw, bh * 0.28);
+
+  ctx.save();
+  blobPath(ctx, x, y, bw, bh); ctx.clip();
   ctx.fillStyle = "rgba(255,255,255,0.22)";
   ctx.fillRect(x + 3, y + 3, bw - 6, bh * 0.2);
+  ctx.restore();
 
-  // Rotating star on chest
+  shadowStrip(ctx, x, y, bw, bh, 0.12);
+
   const starX = cx; const starY = y + bh * 0.62;
   const starR = 4 + pulse * 1.5;
   ctx.save();
@@ -593,7 +591,6 @@ function drawCrown(
   }
   ctx.closePath(); ctx.fill(); ctx.restore();
 
-  // Glowing amber eye
   const cEyeX = x + (facingRight ? bw * 0.63 : bw * 0.37 - 8);
   const cEyeY = y + bh * 0.27;
   ctx.save();
@@ -605,7 +602,6 @@ function drawCrown(
   ctx.beginPath(); ctx.arc(cEyeX - 1.5, cEyeY - 1.5, 1.2, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.fill();
 
-  // Orbiting gold sparkles
   for (let i = 0; i < 3; i++) {
     const angle = time * 1.8 + (i / 3) * Math.PI * 2;
     const px = cx + Math.cos(angle) * (bw * 0.72);
@@ -618,13 +614,12 @@ function drawCrown(
     ctx.restore();
   }
 
-  // Crown on top
+  // Floating crown on top
   const crownY = y - 16;
   const crownW = bw - 4;
   const crownX = x + 2;
   const crownH = 15;
   const bob = Math.sin(time * 2.5) * 1.5;
-
   ctx.save();
   ctx.translate(0, bob);
   ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 16 + pulse * 10;
@@ -647,7 +642,6 @@ function drawCrown(
   ctx.fillStyle = crownG; ctx.fill();
   ctx.strokeStyle = "#b45309"; ctx.lineWidth = 1; ctx.stroke();
 
-  // Gems on peak tips
   for (const [gx, gy, fill] of [
     [crownX + crownW * 0.5, crownY - 3, "#ef4444"],
     [crownX + crownW * 0.12, crownY + 1, "#3b82f6"],
@@ -659,4 +653,9 @@ function drawCrown(
     ctx.fillStyle = fill; ctx.fill(); ctx.restore();
   }
   ctx.restore();
+
+  ctx.restore();
 }
+
+// Suppress unused warning for legacy helpers kept for potential future use
+void (BODY_F + LEG_F);
