@@ -6,6 +6,7 @@ import { LEVELS } from "@/game/levels";
 import type { Skin } from "@/game/skins";
 import { ABILITIES } from "@/game/abilities";
 import type { AbilityId } from "@/game/abilities";
+import { startLevelMusic } from "@/game/music";
 
 const CANVAS_HEIGHT = 520;
 const SHIELD_RECHARGE = 5.0;
@@ -142,6 +143,7 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, onB
     initStars(canvasWidthRef.current, CANVAS_HEIGHT);
     stateRef.current = initial;
     setGameStateRaw(initial);
+    startLevelMusic(levelId);
     window.addEventListener("resize", updateSize);
     return () => window.removeEventListener("resize", updateSize);
   }, [levelId, activeSkin]);

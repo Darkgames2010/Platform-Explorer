@@ -1,9 +1,10 @@
 /**
- * Procedural chill menu music — Web Audio API only, no files needed.
+ * Procedural game music — Web Audio API only, no audio files.
  *
- * Signal chain:
- *   oscillators → noteGain → [dry] ──────────────┐
- *                           → delay → wetGain ──→ masterGain → warmFilter → destination
+ * Three tracks:
+ *  "menu"    – BPM 68, Cmaj7→Am7→Fmaj7→G7, slow warm pads
+ *  "calm"    – BPM 92, Am→F→C→Em, walking bass + brighter pads (levels 1-3)
+ *  "intense" – BPM 150, Em→C→G→D, driving synth-bass arpeggio + kick + fast lead (levels 4-6)
  */
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -12,69 +13,47 @@ function hz(midi: number) {
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
-// ─── Song data ───────────────────────────────────────────────────────────────
+type TrackId = "menu" | "calm" | "intense";
 
-const BPM = 68;
-const BEAT = 60 / BPM;          // ~0.882 s
-const CHORD_DUR = BEAT * 4;     // 4 beats per chord (~3.53 s)
+// ─── Shared audio graph state ─────────────────────────────────────────────────
 
-// Each entry: [bass midi, ...pad midi notes]
-// Cmaj7 → Am7 → Fmaj7 → G7
-const CHORDS: number[][] = [
-  [36, 48, 52, 55, 59],  // Cmaj7 – C2 | C3 E3 G3 B3
-  [33, 45, 48, 52, 55],  // Am7   – A2 | A2 C3 E3 G3
-  [29, 41, 45, 48, 52],  // Fmaj7 – F1 | F2 A2 C3 E3
-  [31, 43, 47, 50, 53],  // G7    – G1 | G2 B2 D3 F3
-];
+let ctx:        AudioContext     | null = null;
+let masterGain: GainNode         | null = null;
+let delayNode:  DelayNode        | null = null;
 
-// Slow arpeggiated melody (one note per beat, played on beats 2 & 4 of each chord)
-const MELODY: number[][] = [
-  [72, 76, 79, 71],   // Cmaj7 – C5 E5 G5 B4
-  [69, 72, 76, 67],   // Am7   – A4 C5 E5 G4
-  [65, 69, 72, 76],   // Fmaj7 – F4 A4 C5 E5
-  [67, 71, 74, 77],   // G7    – G4 B4 D5 F5
-];
+let playing     = false;
+let stopped     = false;
+let currentTrack: TrackId | null = null;
+let loopTimer:  ReturnType<typeof setTimeout> | null = null;
+let chordIndex  = 0;
+let scheduleAhead = 0;
 
-// ─── State ───────────────────────────────────────────────────────────────────
+// ─── Audio graph builder ─────────────────────────────────────────────────────
 
-let ctx: AudioContext | null = null;
-let masterGain: GainNode | null = null;
-let warmFilter: BiquadFilterNode | null = null;
-let delayNode: DelayNode | null = null;
-let wetGain: GainNode | null = null;
-
-let playing = false;
-let stopped = false;
-let loopTimer: ReturnType<typeof setTimeout> | null = null;
-let chordIndex = 0;
-let scheduleAhead = 0; // AudioContext time when next chord starts
-
-// ─── Audio graph setup ───────────────────────────────────────────────────────
-
-function buildGraph() {
+function buildGraph(track: TrackId) {
   ctx = new AudioContext();
 
   masterGain = ctx.createGain();
-  masterGain.gain.value = 0; // start silent, fade in
+  masterGain.gain.value = 0;
 
-  warmFilter = ctx.createBiquadFilter();
+  const warmFilter = ctx.createBiquadFilter();
   warmFilter.type = "lowpass";
-  warmFilter.frequency.value = 4200;
-  warmFilter.Q.value = 0.4;
+  warmFilter.frequency.value = track === "intense" ? 6500 : 4200;
+  warmFilter.Q.value = track === "intense" ? 0.8 : 0.4;
 
-  // Delay / echo
-  delayNode = ctx.createDelay(1.0);
-  delayNode.delayTime.value = BEAT * 0.75; // ~dotted-quarter delay
+  // Delay/echo (less wet for intense track)
+  delayNode = ctx.createDelay(1.2);
+  delayNode.delayTime.value = track === "menu"   ? 0.66 :
+                               track === "calm"   ? 0.33 : 0.20;
 
-  const feedbackGain = ctx.createGain();
-  feedbackGain.gain.value = 0.28;
+  const feedback = ctx.createGain();
+  feedback.gain.value = track === "intense" ? 0.18 : 0.28;
 
-  wetGain = ctx.createGain();
-  wetGain.gain.value = 0.22;
+  const wetGain = ctx.createGain();
+  wetGain.gain.value = track === "intense" ? 0.12 : 0.20;
 
-  // Routing: delay loop
-  delayNode.connect(feedbackGain);
-  feedbackGain.connect(delayNode);
+  delayNode.connect(feedback);
+  feedback.connect(delayNode);
   delayNode.connect(wetGain);
   wetGain.connect(masterGain);
 
@@ -82,167 +61,355 @@ function buildGraph() {
   warmFilter.connect(ctx.destination);
 }
 
-// ─── Note helpers ────────────────────────────────────────────────────────────
+// ─── Low-level note helper ────────────────────────────────────────────────────
 
-function playOsc(
-  freq: number,
-  type: OscillatorType,
-  gain: number,
-  startAt: number,
-  dur: number,
-  attackT: number,
-  releaseT: number,
-  dest: AudioNode
+function playNote(
+  freq: number, type: OscillatorType, gain: number,
+  at: number, dur: number, attack: number, release: number,
+  dest: AudioNode, detuneC = 0
 ) {
   if (!ctx) return;
   const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-
+  const g   = ctx.createGain();
   osc.type = type;
   osc.frequency.value = freq;
-
-  g.gain.setValueAtTime(0, startAt);
-  g.gain.linearRampToValueAtTime(gain, startAt + attackT);
-  g.gain.setValueAtTime(gain, startAt + dur - releaseT);
-  g.gain.linearRampToValueAtTime(0, startAt + dur);
-
-  osc.connect(g);
-  g.connect(dest);
-  osc.start(startAt);
-  osc.stop(startAt + dur);
+  if (detuneC) osc.detune.value = detuneC;
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(gain, at + attack);
+  g.gain.setValueAtTime(gain, at + dur - release);
+  g.gain.linearRampToValueAtTime(0, at + dur);
+  osc.connect(g); g.connect(dest);
+  osc.start(at); osc.stop(at + dur);
 }
 
-// ─── Chord scheduler ─────────────────────────────────────────────────────────
+// ─── Kick drum ────────────────────────────────────────────────────────────────
 
-function scheduleChord(chordIdx: number, startAt: number) {
+function playKick(at: number) {
+  if (!ctx || !masterGain) return;
+  const osc = ctx.createOscillator();
+  const g   = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(140, at);
+  osc.frequency.exponentialRampToValueAtTime(38, at + 0.10);
+  g.gain.setValueAtTime(0.55, at);
+  g.gain.exponentialRampToValueAtTime(0.001, at + 0.22);
+  osc.connect(g); g.connect(masterGain);
+  osc.start(at); osc.stop(at + 0.25);
+}
+
+// ─── Hi-hat (filtered noise burst) ───────────────────────────────────────────
+
+function playHihat(at: number, open: boolean) {
+  if (!ctx || !masterGain) return;
+  const bufSize = ctx.sampleRate * (open ? 0.14 : 0.04);
+  const buffer  = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+  const data    = buffer.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+
+  const hpf = ctx.createBiquadFilter();
+  hpf.type = "highpass"; hpf.frequency.value = 7000;
+
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(open ? 0.09 : 0.06, at);
+  g.gain.linearRampToValueAtTime(0, at + (open ? 0.14 : 0.05));
+
+  src.connect(hpf); hpf.connect(g); g.connect(masterGain);
+  src.start(at); src.stop(at + 0.15);
+}
+
+// ─── Snare ───────────────────────────────────────────────────────────────────
+
+function playSnare(at: number) {
+  if (!ctx || !masterGain) return;
+  // Tonal body
+  const osc = ctx.createOscillator();
+  const og  = ctx.createGain();
+  osc.type = "triangle"; osc.frequency.value = 200;
+  og.gain.setValueAtTime(0.25, at);
+  og.gain.exponentialRampToValueAtTime(0.001, at + 0.14);
+  osc.connect(og); og.connect(masterGain);
+  osc.start(at); osc.stop(at + 0.15);
+  // Noise snap
+  const bufSize = Math.floor(ctx.sampleRate * 0.1);
+  const buf  = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+  const d    = buf.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) d[i] = Math.random() * 2 - 1;
+  const ns  = ctx.createBufferSource(); ns.buffer = buf;
+  const bpf = ctx.createBiquadFilter(); bpf.type = "bandpass"; bpf.frequency.value = 2400; bpf.Q.value = 0.5;
+  const ng  = ctx.createGain();
+  ng.gain.setValueAtTime(0.18, at);
+  ng.gain.exponentialRampToValueAtTime(0.001, at + 0.12);
+  ns.connect(bpf); bpf.connect(ng); ng.connect(masterGain);
+  ns.start(at); ns.stop(at + 0.15);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// TRACK 1 — MENU  (BPM 68, Cmaj7→Am7→Fmaj7→G7, warm chill pads)
+// ══════════════════════════════════════════════════════════════════════════════
+
+const MENU_BPM       = 68;
+const MENU_BEAT      = 60 / MENU_BPM;
+const MENU_CHORD_DUR = MENU_BEAT * 4;
+
+const MENU_CHORDS: number[][] = [
+  [36, 48, 52, 55, 59],  // Cmaj7
+  [33, 45, 48, 52, 55],  // Am7
+  [29, 41, 45, 48, 52],  // Fmaj7
+  [31, 43, 47, 50, 53],  // G7
+];
+const MENU_MELODY: number[][] = [
+  [72, 76, 79, 71],
+  [69, 72, 76, 67],
+  [65, 69, 72, 76],
+  [67, 71, 74, 77],
+];
+
+function scheduleMenuChord(ci: number, at: number) {
   if (!ctx || !masterGain || !delayNode) return;
+  const chord = MENU_CHORDS[ci % MENU_CHORDS.length];
+  const mel   = MENU_MELODY[ci  % MENU_MELODY.length];
+  const dur   = MENU_CHORD_DUR + 0.6;
 
-  const chord = CHORDS[chordIdx % CHORDS.length];
-  const mel   = MELODY[chordIdx % MELODY.length];
-  const dur   = CHORD_DUR + 0.6; // slight overlap for smooth transitions
+  // Bass
+  playNote(hz(chord[0]),      "sine", 0.28, at, dur, 0.05, 0.8, masterGain);
+  playNote(hz(chord[0] + 12), "sine", 0.10, at, dur, 0.10, 0.8, masterGain);
 
-  // --- Bass (sine, subtle)
-  playOsc(hz(chord[0]), "sine", 0.28, startAt, dur, 0.05, 0.8, masterGain);
-  // Octave-up sub
-  playOsc(hz(chord[0] + 12), "sine", 0.10, startAt, dur, 0.1, 0.8, masterGain);
-
-  // --- Pad voices (notes 1-4, two oscillators each: sine + triangle, slightly detuned)
+  // Pad
   for (let i = 1; i < chord.length; i++) {
     const f = hz(chord[i]);
-    const detuneAmount = (i % 2 === 0 ? 1 : -1) * 3; // cents
-    // Sine voice
-    const osc1 = ctx.createOscillator();
-    const g1   = ctx.createGain();
-    osc1.type = "sine";
-    osc1.frequency.value = f;
-    osc1.detune.value = detuneAmount;
-    g1.gain.setValueAtTime(0, startAt);
-    g1.gain.linearRampToValueAtTime(0.12, startAt + 0.9);
-    g1.gain.setValueAtTime(0.12, startAt + dur - 1.0);
-    g1.gain.linearRampToValueAtTime(0, startAt + dur);
-    osc1.connect(g1);
-    g1.connect(masterGain);
-    g1.connect(delayNode);
-    osc1.start(startAt); osc1.stop(startAt + dur);
-
-    // Triangle voice (slight warmth)
-    const osc2 = ctx.createOscillator();
-    const g2   = ctx.createGain();
-    osc2.type = "triangle";
-    osc2.frequency.value = f;
-    osc2.detune.value = -detuneAmount;
-    g2.gain.setValueAtTime(0, startAt);
-    g2.gain.linearRampToValueAtTime(0.06, startAt + 1.1);
-    g2.gain.setValueAtTime(0.06, startAt + dur - 1.0);
-    g2.gain.linearRampToValueAtTime(0, startAt + dur);
-    osc2.connect(g2);
-    g2.connect(masterGain);
-    osc2.start(startAt); osc2.stop(startAt + dur);
+    const dc = (i % 2 === 0 ? 1 : -1) * 3;
+    playNote(f, "sine",     0.12, at, dur, 0.9, 1.0, masterGain,  dc);
+    playNote(f, "sine",     0.08, at, dur, 0.9, 1.0, delayNode,   dc);
+    playNote(f, "triangle", 0.06, at, dur, 1.1, 1.0, masterGain, -dc);
   }
 
-  // --- Melody arpeggio (notes on beats 1, 2, 3, 4 of the chord)
+  // Sparse melody
   for (let b = 0; b < 4; b++) {
-    const t = startAt + b * BEAT;
-    const f = hz(mel[b]);
-    // Only play on beats 0 and 2 for a sparse, chill feel
     if (b === 0 || b === 2) {
-      const noteDur = BEAT * 1.6;
-      playOsc(f,         "sine",     0.07, t, noteDur, 0.04, 0.3, masterGain);
-      playOsc(f,         "triangle", 0.03, t, noteDur, 0.08, 0.4, delayNode);
+      const t = at + b * MENU_BEAT;
+      playNote(hz(mel[b]),     "sine", 0.07, t, MENU_BEAT * 1.6, 0.04, 0.3, masterGain);
+      playNote(hz(mel[b]),     "sine", 0.03, t, MENU_BEAT * 1.6, 0.08, 0.4, delayNode);
     }
-    // Subtle high shimmer on beat 3
     if (b === 3) {
-      playOsc(f * 2, "sine", 0.025, t, BEAT * 0.8, 0.02, 0.2, delayNode);
+      playNote(hz(mel[b]) * 2, "sine", 0.025, at + b * MENU_BEAT, MENU_BEAT * 0.8, 0.02, 0.2, delayNode);
     }
   }
 }
 
-// ─── Loop scheduler (look-ahead) ─────────────────────────────────────────────
+// ══════════════════════════════════════════════════════════════════════════════
+// TRACK 2 — CALM LEVELS  (BPM 92, Am→F→C→Em, walking bass, brighter pads)
+// ══════════════════════════════════════════════════════════════════════════════
 
-const LOOK_AHEAD = 0.15; // schedule this many seconds ahead
+const CALM_BPM       = 92;
+const CALM_BEAT      = 60 / CALM_BPM;
+const CALM_CHORD_DUR = CALM_BEAT * 4;
 
-function scheduleLoop() {
-  if (stopped || !ctx) return;
+//             [bass, pad notes…]
+const CALM_CHORDS: number[][] = [
+  [45, 57, 60, 64, 67],  // Am7  – A2 | A3 C4 E4 G4
+  [41, 53, 57, 60, 64],  // Fmaj7– F2 | F3 A3 C4 E4
+  [36, 48, 52, 55, 60],  // Cmaj7– C2 | C3 E3 G3 C4
+  [40, 52, 55, 59, 64],  // Em7  – E2 | E3 G3 B3 E4
+];
+const CALM_MELODY: number[][] = [
+  [69, 72, 76, 79],   // Am7  – A4 C5 E5 G5
+  [65, 69, 72, 76],   // Fmaj7– F4 A4 C5 E5
+  [72, 76, 79, 84],   // Cmaj7– C5 E5 G5 C6
+  [64, 67, 71, 76],   // Em7  – E4 G4 B4 E5
+];
 
-  const now = ctx.currentTime;
+function scheduleCalmChord(ci: number, at: number) {
+  if (!ctx || !masterGain || !delayNode) return;
+  const chord = CALM_CHORDS[ci % CALM_CHORDS.length];
+  const mel   = CALM_MELODY[ci  % CALM_MELODY.length];
+  const dur   = CALM_CHORD_DUR + 0.3;
 
-  // If we're close to when the next chord should start, schedule it
-  if (scheduleAhead - now < LOOK_AHEAD * 2) {
-    scheduleChord(chordIndex, scheduleAhead);
-    chordIndex++;
-    scheduleAhead += CHORD_DUR;
+  // Walking bass: root on beat 1, fifth on beat 3
+  const bassFreq = hz(chord[0]);
+  playNote(bassFreq,      "sine", 0.32, at,                    CALM_BEAT * 0.8, 0.02, 0.15, masterGain);
+  playNote(bassFreq * 1.5,"sine", 0.18, at + CALM_BEAT * 2,   CALM_BEAT * 0.8, 0.02, 0.15, masterGain);
+
+  // Brighter pads (square+sine blend)
+  for (let i = 1; i < chord.length; i++) {
+    const f  = hz(chord[i]);
+    const dc = (i % 2 === 0 ? 1 : -1) * 4;
+    playNote(f, "sine",   0.10, at, dur, 0.35, 0.6, masterGain, dc);
+    playNote(f, "square", 0.03, at, dur, 0.40, 0.6, masterGain, dc);
+    playNote(f, "sine",   0.06, at, dur, 0.35, 0.6, delayNode, -dc);
   }
 
-  // Re-run slightly before the next chord boundary
-  const nextCheck = Math.max(10, (scheduleAhead - now - LOOK_AHEAD) * 1000);
-  loopTimer = setTimeout(scheduleLoop, nextCheck);
+  // Melody: all 4 beats, short notes
+  for (let b = 0; b < 4; b++) {
+    const t = at + b * CALM_BEAT;
+    playNote(hz(mel[b]),    "sine",     0.09, t, CALM_BEAT * 1.3, 0.03, 0.20, masterGain);
+    if (b % 2 === 1)
+      playNote(hz(mel[b]) * 2, "sine", 0.02, t, CALM_BEAT * 0.5, 0.01, 0.10, delayNode);
+  }
 }
 
-// ─── Public API ──────────────────────────────────────────────────────────────
+// ══════════════════════════════════════════════════════════════════════════════
+// TRACK 3 — INTENSE LEVELS  (BPM 150, Em→C→G→D, synth arpeggio + drums + lead)
+// ══════════════════════════════════════════════════════════════════════════════
 
-export function startMenuMusic() {
-  if (playing) return;
-  playing = true;
-  stopped = false;
-  chordIndex = 0;
+const INT_BPM       = 150;
+const INT_BEAT      = 60 / INT_BPM;        // 0.4 s
+const INT_CHORD_DUR = INT_BEAT * 4;        // 1.6 s per chord
 
-  if (!ctx) buildGraph();
+//              [bass root, chord tones…]
+const INT_CHORDS: number[][] = [
+  [40, 52, 55, 59, 64],  // Em  – E2 | E3 G3 B3 E4
+  [36, 48, 52, 55, 60],  // C   – C2 | C3 E3 G3 C4
+  [43, 55, 59, 62, 67],  // G   – G2 | G3 B3 D4 G4
+  [38, 50, 54, 57, 62],  // D   – D2 | D3 F#3 A3 D4
+];
+
+// E minor pentatonic lead melody (played fast over each chord)
+const INT_LEAD: number[][] = [
+  [76, 79, 81, 83, 79, 76, 74, 71], // Em  – E5 G5 A5 B5 G5 E5 D5 B4
+  [72, 76, 79, 81, 79, 76, 72, 69], // C   – C5 E5 G5 A5 G5 E5 C5 A4
+  [79, 83, 86, 83, 79, 74, 71, 67], // G   – G5 B5 D6 B5 G5 D5 B4 G4
+  [74, 78, 81, 83, 81, 78, 74, 71], // D   – D5 F#5 A5 B5 A5 F#5 D5 B4
+];
+
+// Bass arpeggio pattern: root, 5th, root+oct, 5th+oct (8 x 16th notes per chord)
+function scheduleIntenseChord(ci: number, at: number) {
+  if (!ctx || !masterGain || !delayNode) return;
+  const chord = INT_CHORDS[ci % INT_CHORDS.length];
+  const lead  = INT_LEAD[ci  % INT_LEAD.length];
+
+  const sixteenth = INT_BEAT / 2;
+
+  // ── Bass arpeggio (8 × 16th notes, sawtooth with slight attack) ──
+  const bassRoot  = hz(chord[0]);
+  const bassFifth = bassRoot * 1.498; // perfect fifth ratio
+  const arpPat    = [bassRoot, bassFifth, bassRoot*2, bassFifth*1.5, bassRoot*2, bassFifth, bassRoot, bassFifth*0.75];
+  for (let i = 0; i < 8; i++) {
+    const t = at + i * sixteenth;
+    playNote(arpPat[i % arpPat.length], "sawtooth", 0.18, t, sixteenth * 0.85, 0.01, 0.05, masterGain);
+  }
+
+  // ── Pad (power-chord, hard saw, shorter attack) ──
+  for (let i = 1; i < Math.min(chord.length, 4); i++) {
+    const f = hz(chord[i]);
+    playNote(f, "sawtooth", 0.06, at, INT_CHORD_DUR + 0.1, 0.03, 0.15, masterGain, i % 2 === 0 ? 5 : -5);
+  }
+
+  // ── Lead melody (8 × 16th notes, bright sine + slight detune) ──
+  for (let i = 0; i < lead.length; i++) {
+    const t = at + i * sixteenth;
+    const f = hz(lead[i]);
+    playNote(f,       "sine",      0.11, t, sixteenth * 0.8, 0.01, 0.06, masterGain);
+    playNote(f * 0.5, "sawtooth",  0.04, t, sixteenth * 0.8, 0.01, 0.06, masterGain, 7);
+    if (i % 4 === 0)
+      playNote(f,     "sine",      0.04, t, sixteenth * 1.2, 0.01, 0.10, delayNode);
+  }
+
+  // ── Kick on beats 1 and 3 ──
+  playKick(at);
+  playKick(at + INT_BEAT * 2);
+
+  // ── Snare on beats 2 and 4 ──
+  playSnare(at + INT_BEAT);
+  playSnare(at + INT_BEAT * 3);
+
+  // ── Hi-hats: closed on every 8th, open on beats 2 and 4 ──
+  for (let i = 0; i < 8; i++) {
+    const t    = at + i * sixteenth;
+    const open = i === 2 || i === 6;
+    playHihat(t, open);
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Unified loop scheduler
+// ══════════════════════════════════════════════════════════════════════════════
+
+const LOOK_AHEAD = 0.15;
+
+function getChordDur(track: TrackId) {
+  return track === "menu" ? MENU_CHORD_DUR :
+         track === "calm" ? CALM_CHORD_DUR : INT_CHORD_DUR;
+}
+
+function scheduleNextChord(track: TrackId) {
+  if (!ctx) return;
+  if (track === "menu")    scheduleMenuChord(chordIndex, scheduleAhead);
+  if (track === "calm")    scheduleCalmChord(chordIndex, scheduleAhead);
+  if (track === "intense") scheduleIntenseChord(chordIndex, scheduleAhead);
+  chordIndex++;
+  scheduleAhead += getChordDur(track);
+}
+
+function scheduleLoop(track: TrackId) {
+  if (stopped || !ctx || currentTrack !== track) return;
+  const now = ctx.currentTime;
+  while (scheduleAhead - now < LOOK_AHEAD * 3) {
+    scheduleNextChord(track);
+  }
+  const nextCheck = Math.max(20, (scheduleAhead - now - LOOK_AHEAD * 2) * 1000);
+  loopTimer = setTimeout(() => scheduleLoop(track), nextCheck);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Public API
+// ══════════════════════════════════════════════════════════════════════════════
+
+function beginTrack(track: TrackId, fadeInTime = 1.8) {
+  playing      = true;
+  stopped      = false;
+  currentTrack = track;
+  chordIndex   = 0;
+
+  buildGraph(track);
 
   ctx!.resume().then(() => {
-    if (stopped) return;
-    scheduleAhead = ctx!.currentTime + 0.1;
-
-    // Fade in master volume
+    if (stopped || currentTrack !== track) return;
+    scheduleAhead = ctx!.currentTime + 0.05;
     masterGain!.gain.cancelScheduledValues(ctx!.currentTime);
     masterGain!.gain.setValueAtTime(0, ctx!.currentTime);
-    masterGain!.gain.linearRampToValueAtTime(0.4, ctx!.currentTime + 2.0);
-
-    scheduleLoop();
+    masterGain!.gain.linearRampToValueAtTime(
+      track === "intense" ? 0.55 : 0.40,
+      ctx!.currentTime + fadeInTime
+    );
+    scheduleLoop(track);
   });
 }
 
-export function stopMusic(fadeDur = 1.8) {
-  if (!playing) return;
-  playing = false;
+function tearDown(fadeDur: number) {
   stopped = true;
-
+  playing = false;
   if (loopTimer !== null) { clearTimeout(loopTimer); loopTimer = null; }
-
   if (ctx && masterGain) {
     const now = ctx.currentTime;
     masterGain.gain.cancelScheduledValues(now);
     masterGain.gain.setValueAtTime(masterGain.gain.value, now);
     masterGain.gain.linearRampToValueAtTime(0, now + fadeDur);
-
-    // Close the context after fade to free resources
-    setTimeout(() => {
-      if (!playing && ctx) {
-        ctx.close();
-        ctx = null; masterGain = null; warmFilter = null;
-        delayNode = null; wetGain = null;
-      }
-    }, (fadeDur + 0.3) * 1000);
+    const oldCtx = ctx;
+    ctx = null; masterGain = null; delayNode = null;
+    setTimeout(() => { try { oldCtx.close(); } catch {} }, (fadeDur + 0.4) * 1000);
   }
+  currentTrack = null;
+}
+
+export function startMenuMusic() {
+  if (playing && currentTrack === "menu") return;
+  if (playing) { tearDown(0.6); setTimeout(() => beginTrack("menu", 1.8), 700); return; }
+  beginTrack("menu", 1.8);
+}
+
+export function startLevelMusic(levelId: number) {
+  const track: TrackId = levelId <= 3 ? "calm" : "intense";
+  if (playing && currentTrack === track) return;
+  if (playing) { tearDown(0.5); setTimeout(() => beginTrack(track, 1.0), 600); return; }
+  beginTrack(track, 1.0);
+}
+
+export function stopMusic(fadeDur = 1.5) {
+  if (!playing && !ctx) return;
+  tearDown(fadeDur);
 }
 
 export function setMusicVolume(v: number) {
