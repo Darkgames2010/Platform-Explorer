@@ -965,6 +965,7 @@ function drawProjectile(ctx: CanvasRenderingContext2D, proj: Projectile, time: n
 
 function drawFlyingEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number, theme: LevelTheme, levelId: number) {
   if (levelId === 5) { drawEagleEnemy(ctx, e, time); return; }
+  if (levelId === 4) { drawFireBatEnemy(ctx, e, time); return; }
   drawOrbEnemy(ctx, e, time, theme);
 }
 
@@ -1128,6 +1129,129 @@ function drawEagleEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number) {
     ctx.lineTo(cx + side * w * 0.22, actualCy + h * 0.56);
     ctx.lineTo(cx + side * w * 0.30, actualCy + h * 0.44);
     ctx.strokeStyle = "rgba(120,53,15,0.8)"; ctx.lineWidth = 2; ctx.stroke();
+  }
+}
+
+// ── Level 4 flying: fire bat / lava demon ─────────────────────────────────────
+function drawFireBatEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number) {
+  const { x, y, width: w, height: h, facingRight, id, shootTimer, shootInterval } = e;
+  const cx = x + w / 2, cy = y + h / 2;
+  const bob = Math.sin(time * 3.2 + id * 1.9) * 3.5;
+  const actualCy = cy + bob;
+  const dir = facingRight ? 1 : -1;
+  const wingFlap = Math.sin(time * 7 + id * 1.5);
+
+  // Shadow
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, y + h + 5 + bob * 0.4, w * 0.34, 3.5, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(80,0,0,0.22)"; ctx.fill(); ctx.restore();
+
+  // Charge ring (red/orange)
+  if (shootInterval != null && shootTimer != null) {
+    const charge = 1 - Math.max(0, Math.min(1, shootTimer / shootInterval));
+    ctx.save();
+    ctx.globalAlpha = 0.18 + charge * 0.48;
+    ctx.shadowColor = "#ff6000"; ctx.shadowBlur = 18 + charge * 22;
+    ctx.beginPath(); ctx.arc(cx, actualCy, w * 0.55 + charge * w * 0.42, 0, Math.PI * 2);
+    ctx.strokeStyle = "#ff6000"; ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore();
+  }
+
+  // Bat wings — leathery, dark red with membrane details
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(cx + side * w * 0.40, actualCy);
+    const tilt = side * (0.55 + wingFlap * 0.35);
+    ctx.rotate(tilt);
+    // Outer wing panel
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(side * w * 0.95, -h * 0.50);
+    ctx.lineTo(side * w * 1.00, h * 0.05);
+    ctx.lineTo(side * w * 0.72, h * 0.28);
+    ctx.lineTo(side * w * 0.38, h * 0.20);
+    ctx.closePath();
+    const wGrad = ctx.createLinearGradient(0, -h * 0.50, side * w * 0.95, h * 0.28);
+    wGrad.addColorStop(0, `rgba(185,28,28,${0.80 + Math.abs(wingFlap) * 0.15})`);
+    wGrad.addColorStop(0.4, "rgba(120,10,10,0.70)");
+    wGrad.addColorStop(1, "rgba(50,0,0,0.35)");
+    ctx.fillStyle = wGrad;
+    ctx.shadowColor = "#dc2626"; ctx.shadowBlur = 8; ctx.fill();
+    // Wing membrane vein lines
+    ctx.strokeStyle = "rgba(239,68,68,0.30)"; ctx.lineWidth = 0.8;
+    for (let v = 1; v <= 3; v++) {
+      const t = v / 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(side * w * 0.95 * t, -h * 0.50 * t);
+      ctx.stroke();
+    }
+    // Wing claw tip
+    ctx.beginPath();
+    ctx.arc(side * w * 0.95, -h * 0.50, 3, 0, Math.PI * 2);
+    ctx.fillStyle = "#7f1d1d"; ctx.fill();
+    ctx.restore();
+  }
+
+  // Body — fiery orb
+  ctx.save();
+  ctx.shadowColor = "#dc2626"; ctx.shadowBlur = 16 + Math.sin(time * 3.5 + id) * 6;
+  const bodyGrad = ctx.createRadialGradient(cx - w * 0.14, actualCy - h * 0.14, w * 0.04, cx, actualCy, w * 0.50);
+  bodyGrad.addColorStop(0, "#fef9c3");
+  bodyGrad.addColorStop(0.22, "#fb923c");
+  bodyGrad.addColorStop(0.55, "#be123c");
+  bodyGrad.addColorStop(1, "#450a0a");
+  ctx.beginPath(); ctx.arc(cx, actualCy, w * 0.46, 0, Math.PI * 2);
+  ctx.fillStyle = bodyGrad; ctx.fill(); ctx.restore();
+
+  // Flame wisps around body
+  for (let f = 0; f < 4; f++) {
+    const ang = (f / 4) * Math.PI * 2 + time * 2.5 + id;
+    const fr = w * 0.48 + 3;
+    const fx = cx + Math.cos(ang) * fr;
+    const fy = actualCy + Math.sin(ang) * fr;
+    const flicker = 0.4 + 0.4 * Math.abs(Math.sin(time * 9 + f * 2.3));
+    ctx.beginPath();
+    ctx.moveTo(fx, fy);
+    ctx.lineTo(fx + Math.cos(ang) * 5, fy + Math.sin(ang) * 5 - 4);
+    ctx.lineTo(fx + Math.cos(ang + 0.3) * 3, fy + Math.sin(ang + 0.3) * 3);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(251,146,60,${flicker * 0.7})`; ctx.fill();
+  }
+
+  // Fangs
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + side * w * 0.14, actualCy + h * 0.32);
+    ctx.lineTo(cx + side * w * 0.12, actualCy + h * 0.46);
+    ctx.lineTo(cx + side * w * 0.20, actualCy + h * 0.33);
+    ctx.closePath();
+    ctx.fillStyle = "#fef3c7"; ctx.fill();
+  }
+
+  // Eyes — glowing orange
+  const eyeOff = w * 0.16, eyeY = actualCy - h * 0.10;
+  for (const side of [-1, 1]) {
+    const ex = cx + side * eyeOff + dir * 1.5;
+    ctx.beginPath(); ctx.arc(ex, eyeY, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff7ed"; ctx.shadowBlur = 0; ctx.fill();
+    ctx.beginPath(); ctx.arc(ex + dir * 1.2, eyeY + 1, 3, 0, Math.PI * 2);
+    ctx.fillStyle = "#ea580c"; ctx.shadowColor = "#ff6000"; ctx.shadowBlur = 6; ctx.fill();
+    // Angry brow
+    ctx.beginPath();
+    ctx.moveTo(ex - side * 5.5, eyeY - 7);
+    ctx.lineTo(ex + side * 2.5, eyeY - 4);
+    ctx.strokeStyle = "#7f1d1d"; ctx.lineWidth = 2; ctx.shadowBlur = 0; ctx.stroke();
+  }
+
+  // Horns
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + side * w * 0.25, actualCy - h * 0.38);
+    ctx.lineTo(cx + side * w * 0.38, actualCy - h * 0.58);
+    ctx.lineTo(cx + side * w * 0.18, actualCy - h * 0.36);
+    ctx.closePath();
+    ctx.fillStyle = "#7f1d1d"; ctx.fill();
   }
 }
 

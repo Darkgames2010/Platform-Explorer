@@ -306,11 +306,13 @@ export const LEVELS: LevelDef[] = [
       coin(58, 700,  ch-200), coin(59, 2950, ch-230),
     ],
     buildEnemies: (ch) => [
-      enemy(0, 1340, 1305, 1560, 90,  ch - 92),
-      enemy(1, 2620, 2605, 2760, 95,  ch - 92),
-      enemy(2, 3800, 3785, 3962, 100, ch - 92),
-      // On platform id4 (now at x=1060-1160, ch-320)
-      enemy(3, 1090, 1060, 1150, 80, ch - 320 - 32),
+      // Flying wraiths — patrol above the jumping platforms in each open section
+      // Section 1 (x 310–1290): tallest platform ch-320 → safe at ch-400
+      flyingEnemy(0,  620,  ch - 400,  310, 1290, 80, 3.0, 0.0),
+      // Section 2 (x 1710–2590): tallest platform ch-350 (id11) → safe at ch-420
+      flyingEnemy(1, 2100,  ch - 420, 1710, 2590, 85, 2.8, 1.3),
+      // Section 3 (x 2810–3770): tallest platform ch-320 (id16) → safe at ch-400
+      flyingEnemy(2, 3100,  ch - 400, 2810, 3770, 88, 3.2, 0.7),
     ],
     buildCheckpoints: (ch) => [
       { id: 0, x: 1450, y: ch - 60, activated: false },
@@ -386,7 +388,18 @@ export const LEVELS: LevelDef[] = [
       coin(56, 3360, ch-280), coin(57, 3680, ch-290),
       coin(58, 3840, ch-460), coin(59, 4050, ch-180),
     ],
-    buildEnemies: () => [], // replaced by lava vents
+    buildEnemies: (ch) => [
+      // Fire bats — patrol the open-air gaps above the lava field
+      // Gap 1 (x 290–1310): tallest platform ch-300 (id6) → safe at ch-380
+      flyingEnemy(0,  700, ch - 380,  290, 1310, 90, 2.5, 0.0),
+      // Gap 2 (x 1490–2190): tallest platform ch-330 (id11) → safe at ch-400
+      flyingEnemy(1, 1760, ch - 400, 1490, 2190, 88, 3.0, 1.0),
+      // Gap 3 (x 2370–3070): tallest platform ch-350 (id16) → safe at ch-420
+      // Vertical mover 101 peaks at ch-300, so ch-420 clears it comfortably
+      flyingEnemy(2, 2700, ch - 420, 2370, 3070, 92, 2.8, 0.5),
+      // Gap 4 (x 3250–3950): tallest platform ch-350 (id21) → safe at ch-420
+      flyingEnemy(3, 3600, ch - 420, 3250, 3950, 95, 3.0, 1.6),
+    ],
     buildCheckpoints: (ch) => [
       { id: 0, x: 1380, y: ch - 60, activated: false },
       { id: 1, x: 2260, y: ch - 60, activated: false },
