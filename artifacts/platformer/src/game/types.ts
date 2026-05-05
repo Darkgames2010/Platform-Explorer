@@ -117,6 +117,8 @@ export interface GameState {
   checkpoints: Checkpoint[];
   collectedCoins: number;
   totalCoins: number;
+  checkpointCoins: Coin[];
+  checkpointCollectedCoins: number;
   cameraX: number;
   worldWidth: number;
   worldHeight: number;

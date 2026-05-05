@@ -192,6 +192,7 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
     levelId, platforms, coins, enemies, checkpoints,
     player: freshPlayer(spawnX, spawnY),
     collectedCoins: 0, totalCoins: coins.length,
+    checkpointCoins: coins.map((c) => ({ ...c })), checkpointCollectedCoins: 0,
     cameraX: 0, worldWidth: def.worldWidth,
     worldHeight: canvasHeight, canvasWidth, canvasHeight,
     completed: false, completionTimer: 0, hitFlash: 0, glitchTimer: 0, glitchPhase: 0, crackProgress: 0,
@@ -359,7 +360,8 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     if (ability === "shield" && p.shieldActive) {
       p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
     } else {
-      return { ...state, platforms, player: respawnPlayer(state), hitFlash: 0.6, checkpointFlash: checkpointFlashTick };
+      return { ...state, platforms, player: respawnPlayer(state), hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
+        coins: state.checkpointCoins.map((c) => ({ ...c })), collectedCoins: state.checkpointCollectedCoins };
     }
   }
 
@@ -408,6 +410,8 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
       player: respawnPlayer(state),
       hitFlash: 0.5,
       checkpointFlash: checkpointFlashTick,
+      coins: state.checkpointCoins.map((c) => ({ ...c })),
+      collectedCoins: state.checkpointCollectedCoins,
     };
   }
 
@@ -471,7 +475,8 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
         if (ability === "shield" && p.shieldActive) {
           p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
         } else {
-          return { ...state, platforms, player: respawnPlayer(state), enemies, hitFlash: 0.6, checkpointFlash: checkpointFlashTick };
+          return { ...state, platforms, player: respawnPlayer(state), enemies, hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
+            coins: state.checkpointCoins.map((c) => ({ ...c })), collectedCoins: state.checkpointCollectedCoins };
         }
         break;
       }
@@ -498,7 +503,8 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
         if (ability === "shield" && p.shieldActive) {
           p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
         } else {
-          return { ...state, platforms, player: respawnPlayer(state), enemies, projectiles: [], nextProjectileId, hitFlash: 0.6, checkpointFlash: checkpointFlashTick };
+          return { ...state, platforms, player: respawnPlayer(state), enemies, projectiles: [], nextProjectileId, hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
+            coins: state.checkpointCoins.map((c) => ({ ...c })), collectedCoins: state.checkpointCollectedCoins };
         }
         break;
       }
@@ -539,7 +545,8 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
         if (ability === "shield" && p.shieldActive) {
           p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
         } else {
-          return { ...state, platforms, player: respawnPlayer(state), enemies, lavaVents, fireballs: [], nextFireballId, hitFlash: 0.6, checkpointFlash: checkpointFlashTick };
+          return { ...state, platforms, player: respawnPlayer(state), enemies, lavaVents, fireballs: [], nextFireballId, hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
+            coins: state.checkpointCoins.map((c) => ({ ...c })), collectedCoins: state.checkpointCollectedCoins };
         }
         break;
       }
@@ -588,7 +595,8 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
         if (ability === "shield" && p.shieldActive) {
           p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
         } else {
-          return { ...state, platforms, player: respawnPlayer(state), enemies, iceVents, iceBalls: [], nextIceBallId, hitFlash: 0.6, checkpointFlash: checkpointFlashTick };
+          return { ...state, platforms, player: respawnPlayer(state), enemies, iceVents, iceBalls: [], nextIceBallId, hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
+            coins: state.checkpointCoins.map((c) => ({ ...c })), collectedCoins: state.checkpointCollectedCoins };
         }
         break;
       }
@@ -612,6 +620,8 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   let respawnX = state.respawnX;
   let respawnY = state.respawnY;
   let checkpointFlash = checkpointFlashTick;
+  let checkpointCoins = state.checkpointCoins;
+  let checkpointCollectedCoins = state.checkpointCollectedCoins;
   const checkpoints = state.checkpoints.map((cp) => {
     if (cp.activated) return cp;
     const pBottom = p.y + p.height;
@@ -619,6 +629,9 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
       respawnX = cp.x - PLAYER_WIDTH / 2;
       respawnY = cp.y - PLAYER_HEIGHT;
       checkpointFlash = 1.8;
+      // Snapshot coins at this checkpoint — only coins collected up to here are kept on death
+      checkpointCoins = coins.map((c) => ({ ...c }));
+      checkpointCollectedCoins = collectedCoins;
       return { ...cp, activated: true };
     }
     return cp;
@@ -684,6 +697,8 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
           checkpoints: dim.checkpoints,
           collectedCoins: 0,
           totalCoins: dim.coins.length,
+          checkpointCoins: dim.coins.map((c) => ({ ...c, collected: false })),
+          checkpointCollectedCoins: 0,
           worldWidth: dim.worldWidth,
           cameraX: 0,
           hitFlash: 0,
@@ -712,6 +727,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
 
   return {
     ...state, player: p, platforms, coins, enemies, checkpoints, collectedCoins,
+    checkpointCoins, checkpointCollectedCoins,
     cameraX: newCameraX, hitFlash: hitFlashOut,
     respawnX, respawnY, checkpointFlash,
     completed, completionTimer, glitchTimer, glitchPhase, crackProgress,
