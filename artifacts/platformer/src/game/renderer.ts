@@ -434,6 +434,14 @@ export function renderGame(
     }
   }
 
+  // ── Tutorial background text (drawn before platforms so it sits behind everything)
+  {
+    const levelDef = LEVELS.find((l) => l.id === levelId);
+    if (levelDef?.tutorialHints && levelDef.tutorialHints.length > 0) {
+      drawTutorialHints(ctx, levelDef.tutorialHints, cameraX, canvasWidth, canvasHeight, time);
+    }
+  }
+
   // Platforms
   for (const plat of platforms) {
     // Spike strips — draw as triangular teeth, skip normal platform rendering
@@ -665,12 +673,6 @@ export function renderGame(
   // Ice balls (Level 2 horizontal hazards)
   for (const fb of iceBalls) {
     drawFireball(ctx, fb, time);
-  }
-
-  // ── Tutorial hint signs ───────────────────────────────────────────────────
-  const levelDef = LEVELS.find((l) => l.id === levelId);
-  if (levelDef?.tutorialHints && levelDef.tutorialHints.length > 0) {
-    drawTutorialHints(ctx, levelDef.tutorialHints, cameraX, canvasHeight, time);
   }
 
   ctx.restore();
@@ -1967,103 +1969,70 @@ function drawPlayer(
   ctx.restore();
 }
 
-// ── Tutorial hint sign boards ─────────────────────────────────────────────────
+// ── Tutorial background text ──────────────────────────────────────────────────
+// Renders large semi-transparent zone-label text in world space, behind all
+// gameplay elements.  Each hint fades in as the player approaches and out as
+// they leave, so it never clutters the current action.
 function drawTutorialHints(
   ctx: CanvasRenderingContext2D,
   hints: { x: number; text: string; subtext?: string }[],
   cameraX: number,
+  canvasWidth: number,
   canvasHeight: number,
   time: number,
 ) {
-  const groundSurface = canvasHeight - 60;
-  const boardW = 210;
-  const boardH = 56;
-  const boardRadius = 10;
-  const postW = 8;
-  const signCenterY = groundSurface - 170; // center of board, 170px above ground
-  const bobAmp = 4;
+  // Vertical center of the "background canvas" — upper-mid area feels readable
+  const centerY = canvasHeight * 0.38;
+  // Fade window: text is fully opaque when the hint x is within this many px of
+  // the screen centre, and invisible beyond 2× this distance.
+  const fadeHalf = canvasWidth * 0.55;
 
   for (const hint of hints) {
-    const sx = hint.x - cameraX;
-    if (sx < -boardW - 20 || sx > ctx.canvas.width + boardW + 20) continue;
+    // World-space x → screen-space x (we're already translated by -cameraX)
+    const wx = hint.x;                     // world position of the hint anchor
+    const screenX = wx - cameraX;          // screen x of the anchor
 
-    const bob = Math.sin(time * 1.6 + hint.x * 0.003) * bobAmp;
-    const by = signCenterY + bob; // board center y
+    // Distance from screen centre — drive opacity
+    const screenCentre = canvasWidth * 0.5;
+    const dist = Math.abs(screenX - screenCentre);
+    if (dist > fadeHalf * 2) continue;     // fully off-screen, skip
 
-    // Post shadow
+    const rawAlpha = Math.max(0, 1 - dist / fadeHalf);
+    // Smooth the ramp with a cubic ease
+    const alpha = rawAlpha * rawAlpha * (3 - 2 * rawAlpha);
+
     ctx.save();
-    ctx.fillStyle = "rgba(0,0,0,0.25)";
-    ctx.fillRect(sx - postW / 2 + 3, by + boardH / 2 + 3, postW, groundSurface - (by + boardH / 2));
-    ctx.restore();
-
-    // Post
-    ctx.fillStyle = "#7c5c1e";
-    ctx.fillRect(sx - postW / 2, by + boardH / 2, postW, groundSurface - (by + boardH / 2));
-    // Post grain lines
-    ctx.strokeStyle = "rgba(0,0,0,0.18)";
-    ctx.lineWidth = 1;
-    for (let gly = by + boardH / 2 + 6; gly < groundSurface - 6; gly += 10) {
-      ctx.beginPath();
-      ctx.moveTo(sx - postW / 2 + 1, gly);
-      ctx.lineTo(sx + postW / 2 - 1, gly);
-      ctx.stroke();
-    }
-
-    // Board shadow
-    ctx.save();
-    ctx.shadowColor = "rgba(0,0,0,0.45)";
-    ctx.shadowBlur = 12;
-    ctx.shadowOffsetY = 4;
-
-    // Board background
-    const bx = sx - boardW / 2;
-    const bTop = by - boardH / 2;
-    ctx.beginPath();
-    ctx.roundRect(bx, bTop, boardW, boardH, boardRadius);
-    const grad = ctx.createLinearGradient(bx, bTop, bx, bTop + boardH);
-    grad.addColorStop(0, "#f5e6b2");
-    grad.addColorStop(1, "#e8d090");
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.restore();
-
-    // Board border
-    ctx.beginPath();
-    ctx.roundRect(bx, bTop, boardW, boardH, boardRadius);
-    ctx.strokeStyle = "#a07828";
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    // Wood grain lines on board
-    ctx.strokeStyle = "rgba(160,120,40,0.15)";
-    ctx.lineWidth = 1;
-    for (let gly = bTop + 10; gly < bTop + boardH - 4; gly += 9) {
-      ctx.beginPath();
-      ctx.moveTo(bx + 6, gly);
-      ctx.lineTo(bx + boardW - 6, gly);
-      ctx.stroke();
-    }
-
-    // Nail dots
-    ctx.fillStyle = "#8a6820";
-    ctx.beginPath(); ctx.arc(bx + 10, bTop + 10, 2.5, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(bx + boardW - 10, bTop + 10, 2.5, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(bx + 10, bTop + boardH - 10, 2.5, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(bx + boardW - 10, bTop + boardH - 10, 2.5, 0, Math.PI * 2); ctx.fill();
-
-    // Main text
-    ctx.save();
+    ctx.globalAlpha = alpha;
     ctx.textAlign = "center";
-    ctx.font = "bold 14px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillStyle = "#2c1404";
-    ctx.fillText(hint.text, sx, bTop + (hint.subtext ? 22 : 34));
 
-    // Subtext
+    // ── Main label ────────────────────────────────────────────────────────────
+    const mainSize = Math.round(canvasHeight * 0.165); // ~99 px at 600 height
+    ctx.font = `900 ${mainSize}px 'Segoe UI', system-ui, sans-serif`;
+
+    // Soft green glow behind the text
+    ctx.shadowColor = "rgba(74,222,128,0.18)";
+    ctx.shadowBlur = 40;
+
+    // Gradient fill: top slightly lighter, bottom slightly darker
+    const grad = ctx.createLinearGradient(wx, centerY - mainSize, wx, centerY + 12);
+    grad.addColorStop(0, "rgba(255,255,255,0.11)");
+    grad.addColorStop(1, "rgba(255,255,255,0.06)");
+    ctx.fillStyle = grad;
+
+    ctx.fillText(hint.text.toUpperCase(), wx, centerY);
+
+    // ── Subtext ───────────────────────────────────────────────────────────────
     if (hint.subtext) {
-      ctx.font = "11px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillStyle = "#5c3808";
-      ctx.fillText(hint.subtext, sx, bTop + 42);
+      ctx.shadowBlur = 0;
+      const subSize = Math.round(canvasHeight * 0.038); // ~23 px
+      ctx.font = `500 ${subSize}px 'Segoe UI', system-ui, sans-serif`;
+      ctx.fillStyle = "rgba(74,222,128,0.28)";
+      // Slight pulse to draw the eye without being distracting
+      const pulse = 0.85 + 0.15 * Math.sin(time * 1.8);
+      ctx.globalAlpha = alpha * pulse;
+      ctx.fillText(hint.subtext, wx, centerY + mainSize * 0.58);
     }
+
     ctx.restore();
   }
 }
