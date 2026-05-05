@@ -758,80 +758,9 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   let completed = false;
   let completionTimer = state.completionTimer;
 
-  if (state.levelId === 6 && glitchPhase < 4) {
-    // Phase 0 → 1: player hits broken portal → screen glitch + pushback
-    if (inPortalZone && glitchTimer <= 0 && glitchPhase === 0) {
-      glitchTimer = 1.4;
-      glitchPhase = 1;
-      p.velX = -320;
-      p.velY = -400;
-    }
-    // Phase 1 → 2: glitch over → crack starts forming
-    if (glitchPhase === 1 && glitchTimer <= 0) {
-      glitchPhase = 2;
-      crackProgress = 0;
-    }
-    // Phase 2: crack grows; when full, ground opens
-    if (glitchPhase === 2) {
-      crackProgress = Math.min(1, crackProgress + dt * 0.5);
-      if (crackProgress >= 1) {
-        glitchPhase = 3;
-        glitchTimer = 1.6; // void fall duration before dimension loads
-        platforms = []; // entire floor disappears
-      }
-    }
-    // Phase 3: player falls through void — then load the real hidden level
-    if (glitchPhase === 3) {
-      platforms = [];
-      if (glitchTimer <= 0) {
-        // Transition: spawn player into the dimension level
-        const dim = buildDimensionData(state.canvasHeight);
-        const spawnX = 60;
-        const spawnY = state.canvasHeight - 60 - PLAYER_HEIGHT;
-        const newPlayer: Player = {
-          ...freshPlayer(spawnX, spawnY - 180),
-          velY: 200,
-          onGround: false,
-        };
-        return {
-          ...state,
-          player: newPlayer,
-          platforms: dim.platforms,
-          coins: dim.coins.map((c) => ({ ...c, collected: false })),
-          enemies: dim.enemies,
-          checkpoints: dim.checkpoints,
-          collectedCoins: 0,
-          totalCoins: dim.coins.length,
-          checkpointCoins: dim.coins.map((c) => ({ ...c, collected: false })),
-          checkpointCollectedCoins: 0,
-          worldWidth: dim.worldWidth,
-          cameraX: 0,
-          hitFlash: 0,
-          completed: false,
-          completionTimer: 0,
-          glitchTimer: 0,
-          glitchPhase: 4,
-          crackProgress: 1,
-          lavaVents: dim.lavaVents,
-          fireballs: [],
-          nextFireballId: 0,
-          iceVents: dim.iceVents,
-          iceBalls: [],
-          nextIceBallId: 0,
-          projectiles: [],
-          nextProjectileId: 0,
-          respawnX: spawnX,
-          respawnY: spawnY,
-          checkpointFlash: 0,
-        };
-      }
-    }
-    completionTimer = 0;
-  } else {
-    // Phase 4 (hidden dimension) or other levels: allow normal completion
-    completed = inPortalZone;
-    completionTimer = completed && !state.completed ? 0 : state.completionTimer;
-  }
+  // All levels complete normally when the player reaches the portal
+  completed = inPortalZone;
+  completionTimer = completed && !state.completed ? 0 : state.completionTimer;
 
   return {
     ...state, player: p, platforms, coins, enemies, checkpoints, collectedCoins,

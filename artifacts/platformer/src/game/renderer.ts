@@ -591,7 +591,7 @@ export function renderGame(
   drawCheckpoints(ctx, checkpoints, theme, time);
 
   // Goal portal
-  drawGoalPortal(ctx, gx, gy, time, theme, completed, completionTimer, levelId === 6 && glitchPhase < 4, glitchTimer ?? 0);
+  drawGoalPortal(ctx, gx, gy, time, theme, completed, completionTimer, false, 0);
 
   // Ground crack (phases 2+3) — drawn in world space
   if (levelId === 6 && (glitchPhase === 2 || glitchPhase === 3) && crackProgress > 0) {
