@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import MainMenu from "@/pages/MainMenu";
 import Game from "@/pages/Game";
 import Store from "@/pages/Store";
@@ -13,6 +13,7 @@ import {
   loadAchievementSave, saveAchievementSave, computeAchievementCoins,
   isAchievementUnlocked, ACHIEVEMENTS,
 } from "@/game/achievements";
+import { startMenuMusic, stopMusic } from "@/game/music";
 
 type Screen = "menu" | "game" | "store" | "credits" | "achievements";
 
@@ -166,6 +167,23 @@ export default function App() {
       return next;
     });
   }, [secretUnlocked]);
+
+  // Music: play chill menu track on menu/store/achievements/credits, stop in-game
+  const musicActiveRef = useRef(false);
+  useEffect(() => {
+    const isMenuScreen = screen === "menu" || screen === "store" || screen === "achievements" || screen === "credits";
+    if (isMenuScreen) {
+      if (!musicActiveRef.current) {
+        musicActiveRef.current = true;
+        startMenuMusic();
+      }
+    } else {
+      if (musicActiveRef.current) {
+        musicActiveRef.current = false;
+        stopMusic();
+      }
+    }
+  }, [screen]);
 
   if (screen === "credits") {
     return <Credits onBack={() => setScreen("menu")} />;
