@@ -1,5 +1,5 @@
 import { useEffect, useRef, useCallback, useState } from "react";
-import { createLevelState, GameState, COMPLETION_DURATION, DASH_COOLDOWN, DASH_DURATION } from "@/game/engine";
+import { createLevelState, GameState, COMPLETION_DURATION, DASH_COOLDOWN, DASH_DURATION, SLAM_COOLDOWN } from "@/game/engine";
 import { renderGame, initStars } from "@/game/renderer";
 import { useGameLoop } from "@/game/useGameLoop";
 import { LEVELS } from "@/game/levels";
@@ -62,9 +62,20 @@ function AbilityHUD({ state, ability }: { state: GameState; ability: AbilityId }
       barColor = "#64748b";
     }
   } else if (ability === "slam") {
-    label = p.slamming ? "Slamming!" : "Ready";
-    statusText = p.slamming ? "💥" : p.onGround ? "Jump first" : "Press Shift";
-    barFill = p.slamming ? 0.5 : 1;
+    if (p.slamming) {
+      label = "Slamming!";
+      statusText = "💥";
+      barFill = 0.5;
+    } else if (p.slamCooldown > 0) {
+      barFill = 1 - p.slamCooldown / SLAM_COOLDOWN;
+      label = `${p.slamCooldown.toFixed(1)}s`;
+      statusText = "Recharging";
+      barColor = "#64748b";
+    } else {
+      label = "Ready";
+      statusText = p.onGround ? "Jump first" : "Press Shift";
+      barFill = 1;
+    }
   }
 
   return (

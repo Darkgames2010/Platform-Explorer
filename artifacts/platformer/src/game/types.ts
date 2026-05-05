@@ -79,6 +79,7 @@ export interface Player {
   shieldActive: boolean;   // shield ability: is shield currently up?
   shieldCooldown: number;  // shield ability: seconds until shield recharges
   slamming: boolean;       // slam ability: actively ground-pounding
+  slamCooldown: number;    // slam ability: seconds until slam is available again
 }
 
 export interface LavaVent {

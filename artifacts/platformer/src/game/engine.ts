@@ -137,6 +137,7 @@ export const COMPLETION_DURATION = 2.6;
 export const DASH_SPEED = 560;
 export const DASH_DURATION = 0.26;
 export const DASH_COOLDOWN = 2.0;
+export const SLAM_COOLDOWN = 10.0;
 
 // Smooth gameplay constants
 export const COYOTE_TIME = 0.10;       // seconds you can jump after walking off a ledge
@@ -169,7 +170,7 @@ function freshPlayer(x: number, y: number): Player {
     wallSliding: false, wallDir: 0,
     dashCooldown: 0, dashTimer: 0, isDashing: false,
     coyoteTimer: 0, jumpBuffer: 0,
-    shieldActive: true, shieldCooldown: 0, slamming: false,
+    shieldActive: true, shieldCooldown: 0, slamming: false, slamCooldown: 0,
   };
 }
 
@@ -278,6 +279,10 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   if (ability === "shield" && !p.shieldActive && p.shieldCooldown > 0) {
     p.shieldCooldown = Math.max(0, p.shieldCooldown - dt);
     if (p.shieldCooldown <= 0) p.shieldActive = true;
+  }
+  // Slam cooldown tick
+  if (ability === "slam" && p.slamCooldown > 0) {
+    p.slamCooldown = Math.max(0, p.slamCooldown - dt);
   }
 
   // 3. Horizontal input and physics
@@ -454,6 +459,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     slamLanded = true;
     slamImpactX = slamCx;
     slamImpactY = slamCy;
+    p.slamCooldown = SLAM_COOLDOWN;
   }
 
   // 12. Enemy collision → respawn
@@ -763,7 +769,7 @@ export function handleAbility(state: GameState, ability: AbilityId): GameState {
       p.velY = 0;
       return { ...state, player: p };
     case "slam":
-      if (p.onGround || p.slamming) return state; // must be airborne and not already slamming
+      if (p.onGround || p.slamming || p.slamCooldown > 0) return state;
       p.slamming = true;
       p.velY = 820;
       p.velX = 0;
