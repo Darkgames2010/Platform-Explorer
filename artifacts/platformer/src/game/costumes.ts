@@ -119,38 +119,31 @@ const LEG_F  = 0.38;  // legs in bottom 38% of bh
 // ── Classic / Custom ──────────────────────────────────────────────────────────
 function drawClassic(
   ctx: CanvasRenderingContext2D, x: number, y: number, bw: number, bh: number,
-  facingRight: boolean, isDashing: boolean, time: number, skin: Skin, stride: number
+  facingRight: boolean, isDashing: boolean, time: number, skin: Skin, _stride: number
 ) {
-  const bodyH = bh * BODY_F;
+  // Plain rectangle body
+  ctx.fillStyle = skin.bodyColor;
+  ctx.fillRect(x, y, bw, bh);
 
-  // Legs
-  drawLegs(ctx, x, y, bw, bh, skin.bodyColor, stride, LEG_F, "#374151");
-  // Arms
-  drawArms(ctx, x, y, bw, bh, skin.bodyColor, stride, BODY_F);
-
-  // Body
-  rrPath(ctx, x, y, bw, bodyH, 8);
-  ctx.fillStyle = skin.bodyColor; ctx.fill();
-
-  // Shading stripe
-  ctx.fillStyle = "rgba(0,0,0,0.12)";
-  ctx.fillRect(x + 4, y + bodyH * 0.5, bw - 8, bodyH * 0.45);
+  // Subtle bottom-edge shadow for depth
+  ctx.fillStyle = "rgba(0,0,0,0.18)";
+  ctx.fillRect(x, y + bh * 0.72, bw, bh * 0.28);
 
   // Eye
-  const eyeX = x + (facingRight ? bw * 0.62 : bw * 0.38 - 8);
-  const eyeY = y + bodyH * 0.3;
-  const eyeR = 6;
+  const eyeX = x + (facingRight ? bw * 0.65 : bw * 0.35 - 6);
+  const eyeY = y + bh * 0.28;
+  const eyeR = 5;
   ctx.beginPath(); ctx.arc(eyeX, eyeY, eyeR, 0, Math.PI * 2);
   ctx.fillStyle = skin.eyeColor; ctx.fill();
-  ctx.beginPath(); ctx.arc(eyeX + (facingRight ? 2 : -2), eyeY + 1, eyeR * 0.5, 0, Math.PI * 2);
+  ctx.beginPath(); ctx.arc(eyeX + (facingRight ? 1.5 : -1.5), eyeY + 1, eyeR * 0.45, 0, Math.PI * 2);
   ctx.fillStyle = skin.pupilColor; ctx.fill();
   // Blink
   if (!isDashing && Math.sin(time * 0.7) > 0.97) {
     ctx.fillStyle = skin.bodyColor; ctx.fillRect(eyeX - eyeR, eyeY - 2, eyeR * 2, 4);
   }
   // Specular
-  ctx.beginPath(); ctx.arc(eyeX - 2, eyeY - 2, 2, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(255,255,255,0.75)"; ctx.fill();
+  ctx.beginPath(); ctx.arc(eyeX - 1.5, eyeY - 1.5, 1.8, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255,255,255,0.8)"; ctx.fill();
 }
 
 // ── Vampire ───────────────────────────────────────────────────────────────────
