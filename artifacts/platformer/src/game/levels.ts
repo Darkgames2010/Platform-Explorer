@@ -138,10 +138,10 @@ export const LEVELS: LevelDef[] = [
       coin(19,4230, ch - 100), coin(20,4350, ch - 100),
     ],
     buildEnemies: (ch) => [
-      flyingEnemy(0,  900, ch - 350,  380, 1420,  80, 3.0, 0.0),
-      flyingEnemy(1, 2200, ch - 380, 1760, 2640,  85, 2.6, 1.2),
-      flyingEnemy(2, 3300, ch - 410, 2900, 3920,  90, 2.8, 0.6),
-      flyingEnemy(3, 4200, ch - 220, 3970, 4490,  75, 3.2, 1.8),
+      flyingEnemy(0,  900, ch - 450,  380, 1420,  80, 3.0, 0.0),
+      flyingEnemy(1, 2200, ch - 470, 1760, 2640,  85, 2.6, 1.2),
+      flyingEnemy(2, 3300, ch - 490, 2900, 3920,  90, 2.8, 0.6),
+      flyingEnemy(3, 4200, ch - 360, 3970, 4490,  75, 3.2, 1.8),
     ],
     buildCheckpoints: (ch) => [
       { id: 0, x: 1500, y: ch - 60, activated: false },
@@ -452,11 +452,11 @@ export const LEVELS: LevelDef[] = [
     buildEnemies: (ch) => [
       // Flying wraiths — patrol above the jumping platforms in each open section
       // Section 1 (x 310–1290): tallest platform ch-320 → safe at ch-400
-      flyingEnemy(0,  620,  ch - 400,  310, 1290, 80, 3.0, 0.0),
+      flyingEnemy(0,  620,  ch - 490,  310, 1290, 80, 3.0, 0.0),
       // Section 2 (x 1710–2590): tallest platform ch-350 (id11) → safe at ch-420
-      flyingEnemy(1, 2100,  ch - 420, 1710, 2590, 85, 2.8, 1.3),
+      flyingEnemy(1, 2100,  ch - 500, 1710, 2590, 85, 2.8, 1.3),
       // Section 3 (x 2810–3770): tallest platform ch-320 (id16) → safe at ch-400
-      flyingEnemy(2, 3100,  ch - 400, 2810, 3770, 88, 3.2, 0.7),
+      flyingEnemy(2, 3100,  ch - 490, 2810, 3770, 88, 3.2, 0.7),
     ],
     buildCheckpoints: (ch) => [
       { id: 0, x: 1450, y: ch - 60, activated: false },
@@ -534,14 +534,14 @@ export const LEVELS: LevelDef[] = [
     buildEnemies: (ch) => [
       // Fire bats — patrol the open-air gaps above the lava field
       // Gap 1 (x 290–1310): tallest platform ch-300 (id6) → safe at ch-380
-      flyingEnemy(0,  700, ch - 380,  290, 1310, 90, 2.5, 0.0),
+      flyingEnemy(0,  700, ch - 470,  290, 1310, 90, 2.5, 0.0),
       // Gap 2 (x 1490–2190): tallest platform ch-330 (id11) → safe at ch-400
-      flyingEnemy(1, 1760, ch - 400, 1490, 2190, 88, 3.0, 1.0),
+      flyingEnemy(1, 1760, ch - 490, 1490, 2190, 88, 3.0, 1.0),
       // Gap 3 (x 2370–3070): tallest platform ch-350 (id16) → safe at ch-420
-      // Vertical mover 101 peaks at ch-300, so ch-420 clears it comfortably
-      flyingEnemy(2, 2700, ch - 420, 2370, 3070, 92, 2.8, 0.5),
+      // Vertical mover 101 peaks at ch-300, so ch-500 clears it comfortably
+      flyingEnemy(2, 2700, ch - 500, 2370, 3070, 92, 2.8, 0.5),
       // Gap 4 (x 3250–3950): tallest platform ch-350 (id21) → safe at ch-420
-      flyingEnemy(3, 3600, ch - 420, 3250, 3950, 95, 3.0, 1.6),
+      flyingEnemy(3, 3600, ch - 500, 3250, 3950, 95, 3.0, 1.6),
     ],
     buildCheckpoints: (ch) => [
       { id: 0, x: 1380, y: ch - 60, activated: false },
@@ -646,15 +646,15 @@ export const LEVELS: LevelDef[] = [
     buildEnemies: (ch) => [
       // Flying enemies — patrol in the air between ground sections, shoot at player
       //   gap 1 (x 240–960):   x=550, y=ch-240
-      flyingEnemy(10,  550, ch - 240,  400,  720, 80, 2.5, 0.0),
-      //   gap 2 (x 1060–1800): x=1380, y=ch-310
-      flyingEnemy(11, 1380, ch - 310, 1200, 1560, 90, 2.5, 1.0),
-      //   gap 3 (x 1900–2640): x=2120, y=ch-270
-      flyingEnemy(12, 2120, ch - 270, 1960, 2320, 85, 2.5, 0.5),
-      //   gap 4 (x 2740–3480): x=2980, y=ch-295
-      flyingEnemy(13, 2980, ch - 295, 2810, 3150, 95, 2.5, 1.7),
-      //   gap 5 (x 3580–4260): x=3820, y=ch-260
-      flyingEnemy(14, 3820, ch - 260, 3650, 3980, 90, 2.5, 0.8),
+      flyingEnemy(10,  550, ch - 380,  400,  720, 80, 2.5, 0.0),
+      //   gap 2 (x 1060–1800): x=1380, y=ch-430
+      flyingEnemy(11, 1380, ch - 430, 1200, 1560, 90, 2.5, 1.0),
+      //   gap 3 (x 1900–2640): x=2120, y=ch-400
+      flyingEnemy(12, 2120, ch - 400, 1960, 2320, 85, 2.5, 0.5),
+      //   gap 4 (x 2740–3480): x=2980, y=ch-420
+      flyingEnemy(13, 2980, ch - 420, 2810, 3150, 95, 2.5, 1.7),
+      //   gap 5 (x 3580–4260): x=3820, y=ch-400
+      flyingEnemy(14, 3820, ch - 400, 3650, 3980, 90, 2.5, 0.8),
     ],
     buildCheckpoints: (ch) => [
       { id: 0, x: 1010, y: ch - 60, activated: false },
@@ -757,12 +757,12 @@ export const LEVELS: LevelDef[] = [
       // Zone 1: ground enemy on second platform
       enemy(0, 1900, 1800, 1995, 70, ch - 92),
       // Zone 3: flying enemy sweeping across spires
-      flyingEnemy(0, 4200, ch - 360, 3820, 4680, 80, 3.0, 0.0),
+      flyingEnemy(0, 4200, ch - 460, 3820, 4680, 80, 3.0, 0.0),
       // Zone 4: two flying fire bats over the lava gaps
-      flyingEnemy(1, 5380, ch - 300, 4980, 5460, 88, 2.8, 0.6),
-      flyingEnemy(2, 5720, ch - 310, 5540, 5800, 85, 3.0, 1.4),
+      flyingEnemy(1, 5380, ch - 430, 4980, 5460, 88, 2.8, 0.6),
+      flyingEnemy(2, 5720, ch - 440, 5540, 5800, 85, 3.0, 1.4),
       // Zone 5: golden guardian
-      flyingEnemy(3, 6450, ch - 340, 6060, 6830, 82, 2.6, 0.9),
+      flyingEnemy(3, 6450, ch - 460, 6060, 6830, 82, 2.6, 0.9),
     ],
     buildCheckpoints: (ch) => [
       { id: 0, x: 2440, y: ch - 60, activated: false },
