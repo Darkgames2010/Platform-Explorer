@@ -671,7 +671,7 @@ export const LEVELS: LevelDef[] = [
     subtitle: "Just keep running",
     difficulty: 1,
     theme: THEMES[6],
-    worldWidth: 4500,
+    worldWidth: 4260,
     buildPlatforms: (ch) => [
       // ── START PAD ────────────────────────────────────────────────────────────
       { id: 0, x: 0,    y: ch - 60,  width: 320,  height: 60 },
@@ -700,17 +700,8 @@ export const LEVELS: LevelDef[] = [
       { id: 8, x: 2650, y: ch - 60,  width: 240,  height: 60 },
       spike(201, 2730, ch, 60),
 
-      // ── SECTION 3: Precision jumps + spike strips ────────────────────────────
-      { id: 9,  x: 2990, y: ch - 160, width: 75,  height: 20, color: "#4ade80" },
-      { id: 10, x: 3160, y: ch - 290, width: 70,  height: 20, color: "#4ade80" },
-      { id: 11, x: 3320, y: ch - 180, width: 70,  height: 20, color: "#4ade80" },
-      { id: 12, x: 3480, y: ch - 330, width: 70,  height: 20, color: "#4ade80" },
-      { id: 13, x: 3640, y: ch - 210, width: 70,  height: 20, color: "#4ade80" },
-      { id: 14, x: 3800, y: ch - 360, width: 70,  height: 20, color: "#4ade80" },
-      spike(202, 2900, ch, 52), spike(203, 3240, ch, 52), spike(204, 3560, ch, 52),
-
-      // ── FINAL STRETCH ────────────────────────────────────────────────────────
-      { id: 15, x: 3960, y: ch - 60,  width: 540,  height: 60 },
+      // ── SECTION 3: Abyss flat run ────────────────────────────────────────────
+      { id: 9, x: 2960, y: ch - 60,  width: 1300,  height: 60 },
     ],
     buildCoins: () => [],
     buildEnemies: () => [],
