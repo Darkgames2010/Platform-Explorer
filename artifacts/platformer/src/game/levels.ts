@@ -671,7 +671,7 @@ export const LEVELS: LevelDef[] = [
     subtitle: "Just keep running",
     difficulty: 1,
     theme: THEMES[6],
-    worldWidth: 7320,
+    worldWidth: 6050,
     buildPlatforms: (ch) => [
       // ── START ────────────────────────────────────────────────────────────────
       { id: 0,  x: 0,    y: ch - 60,  width: 200,  height: 60 },
@@ -719,18 +719,7 @@ export const LEVELS: LevelDef[] = [
         moveVelX: 80, moveMinX: 5015, moveMaxX: 5165 },
       spike(203, 5090, ch, 52), spike(204, 5310, ch, 52), spike(205, 5620, ch, 52),
 
-      // ── ZONE 5: GOLDEN SUMMIT (small intense platforms + vertical mover) ───────
-      { id: 70, x: 6080, y: ch - 145, width: 80,   height: 20, color: "#fbbf24" },
-      { id: 71, x: 6250, y: ch - 265, width: 75,   height: 20, color: "#fbbf24" },
-      { id: 72, x: 6415, y: ch - 160, width: 75,   height: 20, color: "#fbbf24" },
-      { id: 73, x: 6585, y: ch - 305, width: 75,   height: 20, color: "#fbbf24" },
-      { id: 74, x: 6750, y: ch - 185, width: 80,   height: 20, color: "#fbbf24" },
-      { id: 101, x: 6170, y: ch - 330, width: 75,  height: 20, color: "#fbbf24",
-        moveVelY: -65, moveMinY: ch - 370, moveMaxY: ch - 215 },
-      spike(206, 5900, ch, 52), spike(207, 7000, ch, 52),
-
-      // ── FINAL STRETCH ────────────────────────────────────────────────────────
-      { id: 75, x: 6920, y: ch - 60,  width: 400,  height: 60 },
+      spike(206, 5900, ch, 52),
     ],
     buildCoins: (ch) => [
       // Abyss flat run
@@ -747,11 +736,6 @@ export const LEVELS: LevelDef[] = [
       // Zone 4 — Lava Run
       coin(17, 5090, ch - 260), coin(18, 5380, ch - 240),
       coin(19, 5190, ch - 350), coin(20, 5845, ch - 100),
-      // Zone 5 — Golden Summit
-      coin(21, 6125, ch - 195), coin(22, 6295, ch - 315),
-      coin(23, 6458, ch - 210), coin(24, 6630, ch - 355), coin(25, 6793, ch - 235),
-      // Final
-      coin(26, 6970, ch - 100), coin(27, 7080, ch - 100), coin(28, 7200, ch - 100),
     ],
     buildEnemies: (ch) => [
       // Zone 1: ground enemy on second platform
@@ -761,8 +745,6 @@ export const LEVELS: LevelDef[] = [
       // Zone 4: two flying fire bats over the lava gaps
       flyingEnemy(1, 5380, ch - 430, 4980, 5460, 88, 2.8, 0.6),
       flyingEnemy(2, 5720, ch - 440, 5540, 5800, 85, 3.0, 1.4),
-      // Zone 5: golden guardian
-      flyingEnemy(3, 6450, ch - 460, 6060, 6830, 82, 2.6, 0.9),
     ],
     buildCheckpoints: (ch) => [
       { id: 0, x: 2440, y: ch - 60, activated: false },
