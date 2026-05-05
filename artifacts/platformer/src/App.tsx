@@ -16,9 +16,8 @@ import {
 import { getActiveSlot, setActiveSlot, clearSlot, slotKey, loadPlayerName, savePlayerName } from "@/game/saveSlots";
 import { startMenuMusic, stopMusic } from "@/game/music";
 import NameEntry from "@/pages/NameEntry";
-import ErrorPortalIntro from "@/pages/ErrorPortalIntro";
 
-type Screen = "menu" | "game" | "store" | "credits" | "achievements" | "name_entry" | "intro";
+type Screen = "menu" | "game" | "store" | "credits" | "achievements" | "name_entry";
 
 interface LevelProgress {
   collected: number;
@@ -42,7 +41,7 @@ function saveProgress(progress: Record<number, LevelProgress>) {
 }
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>("intro");
+  const [screen, setScreen] = useState<Screen>("menu");
   const [currentLevel, setCurrentLevel] = useState(1);
   const [progress, setProgress] = useState<Record<number, LevelProgress>>(loadProgress);
   const [skinSave, setSkinSave] = useState<SkinSave>(loadSkinData);
@@ -55,16 +54,6 @@ export default function App() {
   const wallet = totalCoinsCollected + achievementCoins - skinSave.totalSpent;
 
   const activeSkin = useMemo(() => resolveActiveSkin(skinSave), [skinSave]);
-
-  const handleIntroDone = useCallback(() => {
-    const hasProgress = Object.keys(progress).length > 0;
-    if (!hasProgress) {
-      setCurrentLevel(TUTORIAL_LEVEL_ID);
-      setScreen("game");
-    } else {
-      setScreen("menu");
-    }
-  }, [progress]);
 
   const handleSelectLevel = useCallback((levelId: number) => {
     setCurrentLevel(levelId);
@@ -236,7 +225,7 @@ export default function App() {
   // Music: play chill menu track on menu/store/achievements/credits, stop in-game
   const musicActiveRef = useRef(false);
   useEffect(() => {
-    const isMenuScreen = screen === "menu" || screen === "store" || screen === "achievements" || screen === "credits" || screen === "name_entry";
+    const isMenuScreen = screen === "menu" || screen === "store" || screen === "achievements" || screen === "credits";
     if (isMenuScreen) {
       if (!musicActiveRef.current) {
         musicActiveRef.current = true;
@@ -249,10 +238,6 @@ export default function App() {
       }
     }
   }, [screen]);
-
-  if (screen === "intro") {
-    return <ErrorPortalIntro onDone={handleIntroDone} />;
-  }
 
   if (screen === "name_entry") {
     return <NameEntry onSave={handleSaveName} />;
