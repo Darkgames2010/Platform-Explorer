@@ -494,34 +494,88 @@ function drawVoid(
   ctx: CanvasRenderingContext2D, x: number, y: number, bw: number, bh: number,
   facingRight: boolean, _isDashing: boolean, time: number, _stride: number, _velX: number
 ) {
-  const pulse = Math.sin(time * 2.8) * 0.5 + 0.5;
+  const pulse     = Math.sin(time * 2.8) * 0.5 + 0.5;
   const fastPulse = Math.sin(time * 6.0) * 0.5 + 0.5;
-  const cx = x + bw / 2; const cy = y + bh / 2;
+  const cx = x + bw / 2;
+  const cy = y + bh / 2;
   const breathe = Math.sin(time * 1.8) * 0.7;
   ctx.save(); ctx.translate(0, breathe);
 
+  // 1 ── Outer pulsing aura rings
+  for (let r = 0; r < 3; r++) {
+    const rx = bw * (0.72 + r * 0.28) + pulse * 4;
+    const ry = bh * (0.58 + r * 0.22) + pulse * 3;
+    const alpha = (0.16 - r * 0.04) * (0.6 + pulse * 0.4);
+    ctx.save();
+    ctx.shadowColor = "#aa00ff"; ctx.shadowBlur = 14 - r * 3;
+    ctx.strokeStyle = `rgba(170,0,255,${alpha})`;
+    ctx.lineWidth = 1.8 - r * 0.4;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, time * 0.18 + r * 0.4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 2 ── Void tendrils (5 swirling arms)
+  for (let t = 0; t < 5; t++) {
+    const baseAngle = (t / 5) * Math.PI * 2 + time * 0.9;
+    const endX = cx + Math.cos(baseAngle) * bw * 0.75;
+    const endY = cy + Math.sin(baseAngle) * bh * 0.62;
+    const cpX  = cx + Math.cos(baseAngle + 1.1) * bw * 0.45;
+    const cpY  = cy + Math.sin(baseAngle + 1.1) * bh * 0.38;
+    const alpha = 0.13 + 0.09 * Math.sin(time * 2.2 + t);
+    ctx.save();
+    ctx.shadowColor = "#bb00ff"; ctx.shadowBlur = 8;
+    ctx.strokeStyle = `rgba(190,0,255,${alpha})`;
+    ctx.lineWidth = 1.4 + pulse * 0.6;
+    ctx.beginPath(); ctx.moveTo(cx, cy);
+    ctx.quadraticCurveTo(cpX, cpY, endX, endY);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3 ── Main glowing blob
   ctx.save();
-  ctx.shadowColor = "#aa00ff"; ctx.shadowBlur = 18 + pulse * 12;
+  ctx.shadowColor = "#aa00ff"; ctx.shadowBlur = 26 + pulse * 18;
   blobPath(ctx, x, y, bw, bh);
   ctx.fillStyle = "#0a0015"; ctx.fill();
   ctx.restore();
 
-  shadowStrip(ctx, x, y, bw, bh, 0.22);
-
-  const crackAlpha = 0.3 + pulse * 0.35;
+  // 4 ── Inner void shimmer
   ctx.save();
-  ctx.strokeStyle = `rgba(210,80,255,${crackAlpha})`; ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.moveTo(x + bw * 0.18, y + bh * 0.2); ctx.lineTo(x + bw * 0.48, y + bh * 0.7); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x + bw * 0.72, y + bh * 0.18); ctx.lineTo(x + bw * 0.38, y + bh * 0.65); ctx.stroke();
-  ctx.shadowColor = "#dd44ff"; ctx.shadowBlur = 5;
-  ctx.strokeStyle = `rgba(230,130,255,${crackAlpha * 0.5})`; ctx.lineWidth = 0.5;
-  ctx.beginPath(); ctx.moveTo(x + bw * 0.18, y + bh * 0.2); ctx.lineTo(x + bw * 0.48, y + bh * 0.7); ctx.stroke();
+  blobPath(ctx, x, y, bw, bh); ctx.clip();
+  ctx.fillStyle = `rgba(130,0,220,${0.07 + pulse * 0.07})`;
+  ctx.fillRect(x, y, bw, bh);
   ctx.restore();
 
+  shadowStrip(ctx, x, y, bw, bh, 0.22);
+
+  // 5 ── Rift cracks + lightning micro-arcs
+  const crackAlpha = 0.35 + pulse * 0.35;
+  ctx.save();
+  ctx.strokeStyle = `rgba(210,80,255,${crackAlpha})`; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.moveTo(x + bw * 0.18, y + bh * 0.2); ctx.lineTo(x + bw * 0.48, y + bh * 0.7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + bw * 0.72, y + bh * 0.18); ctx.lineTo(x + bw * 0.38, y + bh * 0.65); ctx.stroke();
+  ctx.shadowColor = "#ff88ff"; ctx.shadowBlur = 5;
+  ctx.strokeStyle = `rgba(255,150,255,${crackAlpha * 0.65})`; ctx.lineWidth = 0.5;
+  ctx.beginPath(); ctx.moveTo(x + bw * 0.18, y + bh * 0.2); ctx.lineTo(x + bw * 0.48, y + bh * 0.7); ctx.stroke();
+  // jagged lightning sparks along first crack
+  for (let j = 0; j < 3; j++) {
+    const t2 = (j + 1) / 4;
+    const jx = x + bw * (0.18 + t2 * 0.3) + Math.sin(time * 10 + j * 2.1) * 2.5;
+    const jy = y + bh * (0.2  + t2 * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(jx, jy);
+    ctx.lineTo(jx + Math.sin(time * 14 + j) * 4, jy + bh * 0.07);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 6 ── Eyes
   const vEyeX = x + (facingRight ? bw * 0.63 : bw * 0.37 - 8);
   const vEyeY = y + bh * 0.27;
   ctx.save();
-  ctx.shadowColor = "#ff00ff"; ctx.shadowBlur = 16 + fastPulse * 10;
+  ctx.shadowColor = "#ff00ff"; ctx.shadowBlur = 18 + fastPulse * 12;
   ctx.beginPath(); ctx.arc(vEyeX, vEyeY, 6, 0, Math.PI * 2);
   ctx.fillStyle = "#cc00ff"; ctx.fill(); ctx.restore();
   ctx.beginPath(); ctx.arc(vEyeX + (facingRight ? 1.5 : -1.5), vEyeY + 1, 2.5, 0, Math.PI * 2);
@@ -531,21 +585,48 @@ function drawVoid(
 
   const vEye2X = x + (facingRight ? bw * 0.34 : bw * 0.66);
   ctx.save();
-  ctx.shadowColor = "#ff00ff"; ctx.shadowBlur = 10 + fastPulse * 7;
+  ctx.shadowColor = "#ff00ff"; ctx.shadowBlur = 12 + fastPulse * 8;
   ctx.beginPath(); ctx.arc(vEye2X, vEyeY + 2, 4, 0, Math.PI * 2);
   ctx.fillStyle = "#9900cc"; ctx.fill(); ctx.restore();
   ctx.beginPath(); ctx.arc(vEye2X, vEyeY + 2, 1.6, 0, Math.PI * 2);
   ctx.fillStyle = "#0a0015"; ctx.fill();
 
-  for (let i = 0; i < 4; i++) {
-    const angle = time * 2.5 + (i / 4) * Math.PI * 2;
-    const px = cx + Math.cos(angle) * (bw * 0.7);
-    const py = cy + Math.sin(angle) * (bh * 0.55);
+  // 7 ── Inner fast-orbit ring (5 particles)
+  for (let i = 0; i < 5; i++) {
+    const angle = time * 3.6 + (i / 5) * Math.PI * 2;
+    const px = cx + Math.cos(angle) * bw * 0.62;
+    const py = cy + Math.sin(angle) * bh * 0.5;
     ctx.save();
-    ctx.globalAlpha = 0.55 + 0.35 * Math.sin(time * 3 + i);
-    ctx.shadowColor = "#cc00ff"; ctx.shadowBlur = 6;
-    ctx.fillStyle = i % 2 === 0 ? "#cc00ff" : "#ff55ff";
-    ctx.beginPath(); ctx.arc(px, py, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.65 + 0.3 * Math.sin(time * 4.5 + i);
+    ctx.shadowColor = "#cc00ff"; ctx.shadowBlur = 9;
+    ctx.fillStyle = "#ff55ff";
+    ctx.beginPath(); ctx.arc(px, py, 1.6 + fastPulse * 0.8, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // 8 ── Outer slow-orbit ring (4 larger particles)
+  for (let i = 0; i < 4; i++) {
+    const angle = time * 1.9 + (i / 4) * Math.PI * 2;
+    const px = cx + Math.cos(angle) * bw * 0.92;
+    const py = cy + Math.sin(angle) * bh * 0.72;
+    ctx.save();
+    ctx.globalAlpha = 0.42 + 0.3 * Math.sin(time * 2.5 + i);
+    ctx.shadowColor = "#9900cc"; ctx.shadowBlur = 12;
+    ctx.fillStyle = i % 2 === 0 ? "#cc00ff" : "#ff00ff";
+    ctx.beginPath(); ctx.arc(px, py, 2.8 + pulse * 0.9, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // 9 ── Scattered void energy sparks
+  for (let i = 0; i < 7; i++) {
+    const angle = time * 1.3 + (i / 7) * Math.PI * 2;
+    const r = bw * 0.32 + Math.sin(time * 2.8 + i * 1.2) * bw * 0.18;
+    const sx = cx + Math.cos(angle) * r;
+    const sy = cy + Math.sin(angle * 1.4) * r * 0.75;
+    ctx.save();
+    ctx.globalAlpha = 0.25 + 0.3 * Math.sin(time * 5.5 + i);
+    ctx.fillStyle = "#ee00ff";
+    ctx.beginPath(); ctx.arc(sx, sy, 1, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
@@ -557,44 +638,71 @@ function drawCrown(
   ctx: CanvasRenderingContext2D, x: number, y: number, bw: number, bh: number,
   facingRight: boolean, _isDashing: boolean, time: number, _stride: number, _velX: number
 ) {
-  const pulse = Math.sin(time * 2.2) * 0.5 + 0.5;
+  const pulse     = Math.sin(time * 2.2) * 0.5 + 0.5;
   const fastPulse = Math.sin(time * 5.5) * 0.5 + 0.5;
   const cx = x + bw / 2;
+  const cy = y + bh / 2;
   const breathe = Math.sin(time * 1.8) * 0.7;
   ctx.save(); ctx.translate(0, breathe);
 
+  // 1 ── Rotating golden radiant rays (behind blob)
   ctx.save();
-  ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 16 + pulse * 10;
+  ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 22;
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2 + time * 0.45;
+    const rayLen = bw * 0.68 + pulse * bw * 0.22;
+    const alpha = 0.10 + 0.07 * Math.sin(time * 3.2 + i);
+    ctx.strokeStyle = `rgba(251,191,36,${alpha})`;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(angle) * rayLen, cy + Math.sin(angle) * rayLen * 0.85);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 2 ── Main golden blob
+  ctx.save();
+  ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 24 + pulse * 16;
   blobPath(ctx, x, y, bw, bh);
   ctx.fillStyle = "#d97706"; ctx.fill();
   ctx.restore();
 
+  // 3 ── Rainbow prismatic shimmer + top highlight
   ctx.save();
   blobPath(ctx, x, y, bw, bh); ctx.clip();
+  const hue = (time * 45) % 360;
+  const shimG = ctx.createLinearGradient(x, y, x + bw, y + bh);
+  shimG.addColorStop(0,   `hsla(${hue},           100%,75%,0.13)`);
+  shimG.addColorStop(0.5, `hsla(${(hue+120)%360}, 100%,75%,0.08)`);
+  shimG.addColorStop(1,   `hsla(${(hue+240)%360}, 100%,75%,0.13)`);
+  ctx.fillStyle = shimG; ctx.fillRect(x, y, bw, bh);
   ctx.fillStyle = "rgba(255,255,255,0.22)";
   ctx.fillRect(x + 3, y + 3, bw - 6, bh * 0.2);
   ctx.restore();
 
   shadowStrip(ctx, x, y, bw, bh, 0.12);
 
+  // 4 ── Rotating star on chest
   const starX = cx; const starY = y + bh * 0.62;
-  const starR = 4 + pulse * 1.5;
+  const starR = 4.5 + pulse * 2;
   ctx.save();
-  ctx.shadowColor = "#fef08a"; ctx.shadowBlur = 12 + pulse * 7;
+  ctx.shadowColor = "#fef08a"; ctx.shadowBlur = 16 + pulse * 10;
   ctx.fillStyle = "#fef08a";
   ctx.beginPath();
   for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + time * 1.2;
-    const r = i % 2 === 0 ? starR : starR * 0.4;
+    const a = (i / 8) * Math.PI * 2 + time * 1.4;
+    const r = i % 2 === 0 ? starR : starR * 0.38;
     i === 0 ? ctx.moveTo(starX + Math.cos(a) * r, starY + Math.sin(a) * r)
             : ctx.lineTo(starX + Math.cos(a) * r, starY + Math.sin(a) * r);
   }
   ctx.closePath(); ctx.fill(); ctx.restore();
 
+  // 5 ── Glowing amber eye
   const cEyeX = x + (facingRight ? bw * 0.63 : bw * 0.37 - 8);
   const cEyeY = y + bh * 0.27;
   ctx.save();
-  ctx.shadowColor = "#fef08a"; ctx.shadowBlur = 14 + fastPulse * 8;
+  ctx.shadowColor = "#fef08a"; ctx.shadowBlur = 18 + fastPulse * 10;
   ctx.beginPath(); ctx.arc(cEyeX, cEyeY, 5.5, 0, Math.PI * 2);
   ctx.fillStyle = "#fef08a"; ctx.fill(); ctx.restore();
   ctx.beginPath(); ctx.arc(cEyeX + (facingRight ? 1.5 : -1.5), cEyeY + 1, 2.3, 0, Math.PI * 2);
@@ -602,19 +710,45 @@ function drawCrown(
   ctx.beginPath(); ctx.arc(cEyeX - 1.5, cEyeY - 1.5, 1.2, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.fill();
 
-  for (let i = 0; i < 3; i++) {
-    const angle = time * 1.8 + (i / 3) * Math.PI * 2;
-    const px = cx + Math.cos(angle) * (bw * 0.72);
-    const py = (y + bh * 0.42) + Math.sin(angle) * (bh * 0.38);
+  // 6 ── Inner fast-orbit sparkles (5)
+  for (let i = 0; i < 5; i++) {
+    const angle = time * 2.9 + (i / 5) * Math.PI * 2;
+    const px = cx + Math.cos(angle) * bw * 0.68;
+    const py = cy + Math.sin(angle) * bh * 0.5;
     ctx.save();
-    ctx.globalAlpha = 0.5 + 0.4 * Math.sin(time * 2.8 + i);
-    ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 7;
-    ctx.fillStyle = "#fef08a";
-    ctx.beginPath(); ctx.arc(px, py, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.65 + 0.3 * Math.sin(time * 4 + i);
+    ctx.shadowColor = "#fef08a"; ctx.shadowBlur = 9;
+    ctx.fillStyle = "#fff9c4";
+    ctx.beginPath(); ctx.arc(px, py, 1.8 + fastPulse * 0.8, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
-  // Floating crown on top
+  // 7 ── Outer slow-orbit sparkles (4 larger)
+  for (let i = 0; i < 4; i++) {
+    const angle = time * 1.6 + (i / 4) * Math.PI * 2;
+    const px = cx + Math.cos(angle) * bw * 0.98;
+    const py = cy + Math.sin(angle) * bh * 0.7;
+    ctx.save();
+    ctx.globalAlpha = 0.42 + 0.35 * Math.sin(time * 2.2 + i);
+    ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 12;
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath(); ctx.arc(px, py, 2.8 + pulse * 1.0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // 8 ── Falling gold dust
+  for (let i = 0; i < 9; i++) {
+    const phase = ((time * 0.75 + i * 0.68) % 1 + 1) % 1;
+    const dustX = x + bw * ((i * 0.143) % 1);
+    const dustY = y - 4 + phase * (bh + 10);
+    ctx.save();
+    ctx.globalAlpha = Math.sin(phase * Math.PI) * 0.65;
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath(); ctx.arc(dustX, dustY, 1, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // 9 ── Floating crown on top
   const crownY = y - 16;
   const crownW = bw - 4;
   const crownX = x + 2;
@@ -622,39 +756,56 @@ function drawCrown(
   const bob = Math.sin(time * 2.5) * 1.5;
   ctx.save();
   ctx.translate(0, bob);
-  ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 16 + pulse * 10;
+  ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 20 + pulse * 12;
 
   const valleyY = crownY + crownH * 0.55;
   ctx.beginPath();
-  ctx.moveTo(crownX, crownY + crownH + 2);
-  ctx.lineTo(crownX, valleyY);
+  ctx.moveTo(crownX,            crownY + crownH + 2);
+  ctx.lineTo(crownX,            valleyY);
   ctx.lineTo(crownX + crownW * 0.12, crownY);
   ctx.lineTo(crownX + crownW * 0.33, valleyY);
-  ctx.lineTo(crownX + crownW * 0.5, crownY - 4);
+  ctx.lineTo(crownX + crownW * 0.5,  crownY - 4);
   ctx.lineTo(crownX + crownW * 0.67, valleyY);
   ctx.lineTo(crownX + crownW * 0.88, crownY);
-  ctx.lineTo(crownX + crownW, valleyY);
-  ctx.lineTo(crownX + crownW, crownY + crownH + 2);
+  ctx.lineTo(crownX + crownW,        valleyY);
+  ctx.lineTo(crownX + crownW,        crownY + crownH + 2);
   ctx.closePath();
-
   const crownG = ctx.createLinearGradient(crownX, crownY - 4, crownX, crownY + crownH + 2);
   crownG.addColorStop(0, "#fef08a"); crownG.addColorStop(0.4, "#facc15"); crownG.addColorStop(1, "#d97706");
   ctx.fillStyle = crownG; ctx.fill();
   ctx.strokeStyle = "#b45309"; ctx.lineWidth = 1; ctx.stroke();
 
+  // Crown gems with pulsing halos
   for (const [gx, gy, fill] of [
-    [crownX + crownW * 0.5, crownY - 3, "#ef4444"],
-    [crownX + crownW * 0.12, crownY + 1, "#3b82f6"],
-    [crownX + crownW * 0.88, crownY + 1, "#3b82f6"],
+    [crownX + crownW * 0.5,  crownY - 3, "#ef4444"],
+    [crownX + crownW * 0.12, crownY + 1, "#60a5fa"],
+    [crownX + crownW * 0.88, crownY + 1, "#60a5fa"],
   ] as [number, number, string][]) {
+    // halo ring
     ctx.save();
-    ctx.shadowColor = fill; ctx.shadowBlur = 7 + fastPulse * 4;
+    ctx.globalAlpha = 0.3 + fastPulse * 0.35;
+    ctx.strokeStyle = fill; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(gx, gy, 4.5 + fastPulse * 2, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    // gem
+    ctx.save();
+    ctx.shadowColor = fill; ctx.shadowBlur = 9 + fastPulse * 6;
     ctx.beginPath(); ctx.arc(gx, gy, 2.8, 0, Math.PI * 2);
     ctx.fillStyle = fill; ctx.fill(); ctx.restore();
   }
+
+  // Light beam from crown top center
+  ctx.save();
+  ctx.globalAlpha = 0.08 + pulse * 0.06;
+  const beamG = ctx.createLinearGradient(cx, crownY - 4, cx, crownY - 28);
+  beamG.addColorStop(0, "#fef08a"); beamG.addColorStop(1, "rgba(254,240,138,0)");
+  ctx.fillStyle = beamG;
+  ctx.fillRect(cx - 4, crownY - 28, 8, 28);
   ctx.restore();
 
-  ctx.restore();
+  ctx.restore(); // crown bob
+
+  ctx.restore(); // breathe
 }
 
 // Suppress unused warning for legacy helpers kept for potential future use
