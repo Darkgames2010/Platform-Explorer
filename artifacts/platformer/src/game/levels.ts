@@ -161,7 +161,7 @@ export const LEVELS: LevelDef[] = [
   {
     id: 2,
     name: "Frozen Peaks",
-    subtitle: "Take to the skies",
+    subtitle: "Frozen world",
     difficulty: 2,
     theme: THEMES[2],
     worldWidth: 3800,
