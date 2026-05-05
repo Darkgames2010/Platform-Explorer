@@ -6,122 +6,175 @@ export type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, 
 
 // Hidden dimension level — a grand tour combining all 5 levels
 function buildDimensionData(ch: number) {
-  const worldWidth = 5200;
+  const worldWidth = 5800;
 
   const platforms: Platform[] = [
-    // ── ZONE 1: Green Hills (Level 1 style) ─────────────────────────────────
-    { id: 0,  x: 0,    y: ch - 60,  width: 220, height: 60, color: "#14532d" },
-    { id: 1,  x: 280,  y: ch - 160, width: 110, height: 20, color: "#4ade80" },
-    { id: 2,  x: 470,  y: ch - 100, width: 110, height: 20, color: "#4ade80" },
-    { id: 3,  x: 650,  y: ch - 230, width: 110, height: 20, color: "#4ade80" },
-    { id: 4,  x: 840,  y: ch - 60,  width: 200, height: 60, color: "#14532d" },
+    // ── ZONE 1: Green Hills EXTREME ──────────────────────────────────────────
+    { id: 0,   x: 0,    y: ch - 60,  width: 180, height: 60, color: "#14532d" },
+    { id: 1,   x: 250,  y: ch - 190, width: 68,  height: 20, color: "#4ade80" },
+    { id: 2,   x: 400,  y: ch - 100, width: 68,  height: 20, color: "#4ade80" },
+    { id: 3,   x: 550,  y: ch - 285, width: 68,  height: 20, color: "#4ade80" },
+    { id: 4,   x: 710,  y: ch - 140, width: 68,  height: 20, color: "#4ade80" },
+    { id: 5,   x: 860,  y: ch - 60,  width: 180, height: 60, color: "#14532d" },
+    // fast horizontal mover (requires timing)
+    { id: 100, x: 630,  y: ch - 345, width: 68,  height: 20, color: "#4ade80",
+      moveVelX: 115, moveMinX: 568, moveMaxX: 822 },
+    // spike strips in the floor gaps
+    { id: 201, x: 192,  y: ch - 76,  width: 50,  height: 16, spikes: true },
+    { id: 202, x: 800,  y: ch - 76,  width: 44,  height: 16, spikes: true },
 
-    // ── ZONE 2: Sky Docks (Level 2 style) ───────────────────────────────────
-    { id: 5,  x: 1120, y: ch - 190, width: 110, height: 20, color: "#38bdf8" },
-    { id: 6,  x: 1310, y: ch - 310, width: 110, height: 20, color: "#38bdf8" },
-    { id: 7,  x: 1500, y: ch - 170, width: 110, height: 20, color: "#38bdf8" },
-    { id: 8,  x: 1690, y: ch - 340, width: 110, height: 20, color: "#38bdf8" },
-    { id: 9,  x: 1880, y: ch - 60,  width: 200, height: 60, color: "#0c2d48" },
+    // ── ZONE 2: Frozen Peaks EXTREME ─────────────────────────────────────────
+    { id: 6,   x: 1120, y: ch - 215, width: 68,  height: 20, color: "#38bdf8" },
+    { id: 7,   x: 1290, y: ch - 375, width: 68,  height: 20, color: "#38bdf8" },
+    { id: 8,   x: 1450, y: ch - 195, width: 68,  height: 20, color: "#38bdf8" },
+    { id: 9,   x: 1622, y: ch - 380, width: 68,  height: 20, color: "#38bdf8" },
+    { id: 10,  x: 1790, y: ch - 205, width: 68,  height: 20, color: "#38bdf8" },
+    { id: 11,  x: 1960, y: ch - 60,  width: 200, height: 60, color: "#0c2d48" },
+    // fast moving platform in the ice gauntlet
+    { id: 101, x: 1380, y: ch - 305, width: 68,  height: 20, color: "#38bdf8",
+      moveVelX: -120, moveMinX: 1280, moveMaxX: 1490 },
 
-    // ── ZONE 3: Mystic Spires (Level 3 style) ────────────────────────────────
-    { id: 10, x: 2150, y: ch - 200, width: 100, height: 20, color: "#a78bfa" },
-    { id: 11, x: 2330, y: ch - 330, width: 100, height: 20, color: "#a78bfa" },
-    { id: 12, x: 2510, y: ch - 200, width: 100, height: 20, color: "#a78bfa" },
-    { id: 13, x: 2700, y: ch - 60,  width: 180, height: 60, color: "#2e1065" },
-    // moving platform — purple
-    { id: 100, x: 2030, y: ch - 260, width: 85, height: 20, color: "#c084fc",
-      moveVelX: 80, moveMinX: 1970, moveMaxX: 2260 },
+    // ── ZONE 3: Mystic Spires EXTREME ────────────────────────────────────────
+    { id: 12,  x: 2240, y: ch - 235, width: 65,  height: 20, color: "#a78bfa" },
+    { id: 13,  x: 2410, y: ch - 375, width: 65,  height: 20, color: "#a78bfa" },
+    { id: 14,  x: 2580, y: ch - 235, width: 65,  height: 20, color: "#a78bfa" },
+    { id: 15,  x: 2762, y: ch - 375, width: 65,  height: 20, color: "#a78bfa" },
+    { id: 16,  x: 2940, y: ch - 245, width: 65,  height: 20, color: "#a78bfa" },
+    { id: 17,  x: 3120, y: ch - 60,  width: 200, height: 60, color: "#2e1065" },
+    // quick purple mover
+    { id: 102, x: 2500, y: ch - 325, width: 65,  height: 20, color: "#c084fc",
+      moveVelX: 108, moveMinX: 2450, moveMaxX: 2660 },
+    // spike before safe pad
+    { id: 203, x: 3068, y: ch - 76,  width: 55,  height: 16, spikes: true },
 
-    // ── ZONE 4: Lava Run (Level 4 style) ─────────────────────────────────────
-    { id: 14, x: 2970, y: ch - 170, width: 85,  height: 20, color: "#f87171" },
-    { id: 15, x: 3140, y: ch - 300, width: 85,  height: 20, color: "#f87171" },
-    { id: 16, x: 3310, y: ch - 170, width: 85,  height: 20, color: "#f87171" },
-    { id: 17, x: 3480, y: ch - 330, width: 85,  height: 20, color: "#f87171" },
-    { id: 18, x: 3660, y: ch - 60,  width: 180, height: 60, color: "#450a0a" },
-    // vertical mover — red
-    { id: 101, x: 3060, y: ch - 230, width: 80, height: 20, color: "#f87171",
-      moveVelY: -80, moveMinY: ch - 300, moveMaxY: ch - 140 },
+    // ── ZONE 4: Lava Run EXTREME ──────────────────────────────────────────────
+    { id: 18,  x: 3400, y: ch - 205, width: 68,  height: 20, color: "#f87171" },
+    { id: 19,  x: 3562, y: ch - 368, width: 68,  height: 20, color: "#f87171" },
+    { id: 20,  x: 3732, y: ch - 200, width: 68,  height: 20, color: "#f87171" },
+    { id: 21,  x: 3892, y: ch - 378, width: 68,  height: 20, color: "#f87171" },
+    { id: 22,  x: 4060, y: ch - 215, width: 68,  height: 20, color: "#f87171" },
+    { id: 23,  x: 4240, y: ch - 60,  width: 200, height: 60, color: "#450a0a" },
+    // vertical lava mover (rhythm challenge)
+    { id: 103, x: 3640, y: ch - 290, width: 68,  height: 20, color: "#f87171",
+      moveVelY: -95, moveMinY: ch - 375, moveMaxY: ch - 155 },
+    // horizontal lava mover
+    { id: 104, x: 3902, y: ch - 305, width: 68,  height: 20, color: "#f87171",
+      moveVelX: 118, moveMinX: 3840, moveMaxX: 4052 },
 
-    // ── ZONE 5: Golden Summit (Level 5 style) ────────────────────────────────
-    { id: 19, x: 3930, y: ch - 190, width: 85,  height: 20, color: "#fbbf24" },
-    { id: 20, x: 4110, y: ch - 360, width: 85,  height: 20, color: "#fbbf24" },
-    { id: 21, x: 4290, y: ch - 210, width: 85,  height: 20, color: "#fbbf24" },
-    { id: 22, x: 4470, y: ch - 390, width: 85,  height: 20, color: "#fbbf24" },
-    { id: 23, x: 4680, y: ch - 60,  width: 520, height: 60, color: "#2d1f00" },
-    // horizontal mover — gold
-    { id: 102, x: 4030, y: ch - 290, width: 85, height: 20, color: "#fbbf24",
-      moveVelX: 110, moveMinX: 3970, moveMaxX: 4220 },
-    // spikes
-    { id: 203, x: 5030, y: ch - 76,  width: 52, height: 16, spikes: true },
+    // ── ZONE 5: Golden Summit EXTREME ────────────────────────────────────────
+    { id: 24,  x: 4520, y: ch - 240, width: 68,  height: 20, color: "#fbbf24" },
+    { id: 25,  x: 4690, y: ch - 395, width: 68,  height: 20, color: "#fbbf24" },
+    { id: 26,  x: 4860, y: ch - 240, width: 68,  height: 20, color: "#fbbf24" },
+    { id: 27,  x: 5032, y: ch - 385, width: 68,  height: 20, color: "#fbbf24" },
+    { id: 28,  x: 5210, y: ch - 60,  width: 200, height: 60, color: "#2d1f00" },
+    { id: 29,  x: 5470, y: ch - 60,  width: 330, height: 60, color: "#2d1f00" },
+    // fast gold mover
+    { id: 105, x: 4780, y: ch - 335, width: 68,  height: 20, color: "#fbbf24",
+      moveVelX: 128, moveMinX: 4720, moveMaxX: 4934 },
+    // double spike gauntlet on approach
+    { id: 204, x: 5082, y: ch - 76,  width: 55,  height: 16, spikes: true },
+    { id: 205, x: 5388, y: ch - 76,  width: 44,  height: 16, spikes: true },
   ];
 
   const coins: Omit<Coin, "collected">[] = [
     // Zone 1
-    { id: 0,  x: 80,   y: ch - 100, radius: 10 },
-    { id: 1,  x: 310,  y: ch - 205, radius: 10 },
-    { id: 2,  x: 500,  y: ch - 145, radius: 10 },
-    { id: 3,  x: 680,  y: ch - 275, radius: 10 },
-    { id: 4,  x: 880,  y: ch - 110, radius: 10 },
+    { id: 0,  x: 85,   y: ch - 105, radius: 10 },
+    { id: 1,  x: 284,  y: ch - 235, radius: 10 },
+    { id: 2,  x: 434,  y: ch - 145, radius: 10 },
+    { id: 3,  x: 584,  y: ch - 330, radius: 10 },
+    { id: 4,  x: 744,  y: ch - 185, radius: 10 },
+    { id: 5,  x: 664,  y: ch - 390, radius: 10 }, // on the mover — risky
     // Zone 2
-    { id: 5,  x: 1150, y: ch - 235, radius: 10 },
-    { id: 6,  x: 1345, y: ch - 355, radius: 10 },
-    { id: 7,  x: 1530, y: ch - 215, radius: 10 },
-    { id: 8,  x: 1720, y: ch - 385, radius: 10 },
-    { id: 9,  x: 1920, y: ch - 110, radius: 10 },
+    { id: 6,  x: 1154, y: ch - 260, radius: 10 },
+    { id: 7,  x: 1324, y: ch - 420, radius: 10 },
+    { id: 8,  x: 1484, y: ch - 240, radius: 10 },
+    { id: 9,  x: 1656, y: ch - 425, radius: 10 },
+    { id: 10, x: 1824, y: ch - 250, radius: 10 },
+    { id: 11, x: 2010, y: ch - 110, radius: 10 },
     // Zone 3
-    { id: 10, x: 2060, y: ch - 310, radius: 10 },
-    { id: 11, x: 2180, y: ch - 245, radius: 10 },
-    { id: 12, x: 2365, y: ch - 375, radius: 10 },
-    { id: 13, x: 2540, y: ch - 245, radius: 10 },
-    { id: 14, x: 2740, y: ch - 110, radius: 10 },
+    { id: 12, x: 2272, y: ch - 280, radius: 10 },
+    { id: 13, x: 2442, y: ch - 420, radius: 10 },
+    { id: 14, x: 2612, y: ch - 280, radius: 10 },
+    { id: 15, x: 2794, y: ch - 420, radius: 10 },
+    { id: 16, x: 2972, y: ch - 290, radius: 10 },
+    { id: 17, x: 2533, y: ch - 370, radius: 10 }, // on the purple mover
     // Zone 4
-    { id: 15, x: 3000, y: ch - 215, radius: 10 },
-    { id: 16, x: 3175, y: ch - 345, radius: 10 },
-    { id: 17, x: 3345, y: ch - 215, radius: 10 },
-    { id: 18, x: 3515, y: ch - 375, radius: 10 },
-    { id: 19, x: 3700, y: ch - 110, radius: 10 },
+    { id: 18, x: 3434, y: ch - 250, radius: 10 },
+    { id: 19, x: 3596, y: ch - 413, radius: 10 },
+    { id: 20, x: 3766, y: ch - 245, radius: 10 },
+    { id: 21, x: 3926, y: ch - 423, radius: 10 },
+    { id: 22, x: 4094, y: ch - 260, radius: 10 },
+    { id: 23, x: 4290, y: ch - 110, radius: 10 },
     // Zone 5
-    { id: 20, x: 3965, y: ch - 235, radius: 10 },
-    { id: 21, x: 4060, y: ch - 335, radius: 10 },
-    { id: 22, x: 4145, y: ch - 405, radius: 10 },
-    { id: 23, x: 4325, y: ch - 255, radius: 10 },
-    { id: 24, x: 4510, y: ch - 435, radius: 10 },
-    { id: 25, x: 4730, y: ch - 110, radius: 10 },
-    { id: 26, x: 4820, y: ch - 110, radius: 10 },
-    { id: 27, x: 4910, y: ch - 110, radius: 10 },
+    { id: 24, x: 4554, y: ch - 285, radius: 10 },
+    { id: 25, x: 4724, y: ch - 440, radius: 10 },
+    { id: 26, x: 4894, y: ch - 285, radius: 10 },
+    { id: 27, x: 5066, y: ch - 430, radius: 10 },
+    { id: 28, x: 5260, y: ch - 110, radius: 10 },
+    { id: 29, x: 5530, y: ch - 110, radius: 10 },
+    { id: 30, x: 5650, y: ch - 110, radius: 10 },
   ];
 
   const enemies: Enemy[] = [
-    // Zone 1: ground enemy on green pad
-    { id: 0, x: 880,  y: ch - 92, width: 34, height: 32, velX: 70,  speed: 70,  minX: 844,  maxX: 1016, facingRight: true },
-    // Zone 2: ground enemy on blue pad
-    { id: 1, x: 1910, y: ch - 92, width: 34, height: 32, velX: 80,  speed: 80,  minX: 1884, maxX: 2056, facingRight: true },
-    // Zone 4: ground enemy on lava pad
-    { id: 2, x: 3690, y: ch - 92, width: 34, height: 32, velX: 95,  speed: 95,  minX: 3664, maxX: 3816, facingRight: true },
-    // Zone 5: ground enemy on final pad
-    { id: 3, x: 4760, y: ch - 92, width: 34, height: 32, velX: 110, speed: 110, minX: 4684, maxX: 5096, facingRight: true },
-    // Zone 5: flying enemy
-    { id: 4, x: 4350, y: ch - 280, width: 36, height: 36, velX: 90, speed: 90,
-      minX: 4200, maxX: 4570, facingRight: true,
-      flying: true, shootTimer: 0.4, shootInterval: 2.2 },
+    // Zone 1 — fast ground glitch on mid-pad
+    { id: 0,  x: 880,  y: ch - 92,  width: 34, height: 32, velX: 102, speed: 102,
+      minX: 864, maxX: 1006, facingRight: true },
+    // Zone 2 — flying wraith covering entire zone
+    { id: 4,  x: 1500, y: ch - 455, width: 36, height: 36, velX: 88,  speed: 88,
+      minX: 1130, maxX: 1950, facingRight: true,
+      flying: true, shootTimer: 0.5, shootInterval: 2.6 },
+    // Zone 3 — two flying wraiths, staggered timers
+    { id: 5,  x: 2310, y: ch - 455, width: 36, height: 36, velX: 92,  speed: 92,
+      minX: 2250, maxX: 2640, facingRight: true,
+      flying: true, shootTimer: 0.2, shootInterval: 2.4 },
+    { id: 6,  x: 2800, y: ch - 455, width: 36, height: 36, velX: 86,  speed: 86,
+      minX: 2590, maxX: 3110, facingRight: true,
+      flying: true, shootTimer: 1.6, shootInterval: 2.7 },
+    // Zone 4 — fire bat sweeping the lava section + fast ground imp on safe pad
+    { id: 1,  x: 3700, y: ch - 455, width: 36, height: 36, velX: 97,  speed: 97,
+      minX: 3410, maxX: 4230, facingRight: true,
+      flying: true, shootTimer: 0.9, shootInterval: 2.3 },
+    { id: 2,  x: 4260, y: ch - 92,  width: 34, height: 32, velX: 105, speed: 105,
+      minX: 4244, maxX: 4406, facingRight: true },
+    // Zone 5 — two storm eagles + fast ground glitch on mid-pad
+    { id: 7,  x: 4680, y: ch - 460, width: 36, height: 36, velX: 93,  speed: 93,
+      minX: 4530, maxX: 4870, facingRight: true,
+      flying: true, shootTimer: 0.3, shootInterval: 2.2 },
+    { id: 8,  x: 5050, y: ch - 460, width: 36, height: 36, velX: 96,  speed: 96,
+      minX: 4870, maxX: 5200, facingRight: true,
+      flying: true, shootTimer: 1.4, shootInterval: 2.5 },
+    { id: 3,  x: 5280, y: ch - 92,  width: 34, height: 32, velX: 112, speed: 112,
+      minX: 5214, maxX: 5376, facingRight: true },
   ];
 
+  // Only 2 checkpoints — no mercy after Zone 1
   const checkpoints: Checkpoint[] = [
-    { id: 0, x: 1960, y: ch - 60,  activated: false }, // after Zone 2
-    { id: 1, x: 2780, y: ch - 60,  activated: false }, // after Zone 3
-    { id: 2, x: 3740, y: ch - 60,  activated: false }, // after Zone 4
+    { id: 0, x: 2040, y: ch - 60, activated: false }, // end of Zone 2
+    { id: 1, x: 4320, y: ch - 60, activated: false }, // end of Zone 4
   ];
 
-  // Lava vents in Zone 4 gaps (between ground pads and lava platforms)
+  // 9 dense lava vents in Zone 4 gaps — short 1.4 s intervals, staggered
   const lavaVents: LavaVent[] = [
-    { id: 0, x: 2900, timer: 0.00, interval: 1.8 },
-    { id: 1, x: 3050, timer: 0.60, interval: 1.8 },
-    { id: 2, x: 3220, timer: 1.20, interval: 1.8 },
-    { id: 3, x: 3400, timer: 0.30, interval: 1.8 },
-    { id: 4, x: 3570, timer: 0.90, interval: 1.8 },
+    { id: 0,  x: 3310, timer: 0.00, interval: 1.4 },
+    { id: 1,  x: 3450, timer: 0.46, interval: 1.4 },
+    { id: 2,  x: 3548, timer: 0.93, interval: 1.4 },
+    { id: 3,  x: 3658, timer: 0.24, interval: 1.4 },
+    { id: 4,  x: 3758, timer: 0.70, interval: 1.4 },
+    { id: 5,  x: 3864, timer: 0.15, interval: 1.4 },
+    { id: 6,  x: 3978, timer: 0.62, interval: 1.4 },
+    { id: 7,  x: 4088, timer: 0.38, interval: 1.4 },
+    { id: 8,  x: 4182, timer: 0.84, interval: 1.4 },
   ];
 
-  return { worldWidth, platforms, coins, enemies, checkpoints, lavaVents };
+  // 4 ice vents across Zone 2 gaps — alternating directions, forced dodges
+  const iceVents: IceVent[] = [
+    { id: 0, x: 1238, y: ch - 272, velX:  220, timer: 0.0, interval: 2.8 },
+    { id: 1, x: 1406, y: ch - 282, velX: -220, timer: 1.0, interval: 2.9 },
+    { id: 2, x: 1564, y: ch - 268, velX:  220, timer: 0.5, interval: 2.7 },
+    { id: 3, x: 1730, y: ch - 278, velX: -220, timer: 1.8, interval: 3.0 },
+  ];
+
+  return { worldWidth, platforms, coins, enemies, checkpoints, lavaVents, iceVents };
 }
 
 export const GRAVITY = 1800;
@@ -710,6 +763,9 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
           lavaVents: dim.lavaVents,
           fireballs: [],
           nextFireballId: 0,
+          iceVents: dim.iceVents,
+          iceBalls: [],
+          nextIceBallId: 0,
           projectiles: [],
           nextProjectileId: 0,
           respawnX: spawnX,
