@@ -155,4 +155,6 @@ export interface GameState {
   slamImpactY: number;
   /** Counts down while the white-hole voice line is displayed (starts at 3.0 s) */
   voiceLineTimer: number;
+  /** World-space rects of enemies vanished this frame — cleared next frame */
+  vanishedEnemies: { x: number; y: number; width: number; height: number }[];
 }

@@ -24,6 +24,25 @@ export function initStars(canvasWidth: number, canvasHeight: number, count = 120
   shockwaves = [];
 }
 
+function spawnVanishParticles(ex: number, ey: number, ew: number, eh: number) {
+  const cx = ex + ew / 2;
+  const cy = ey + eh / 2;
+  const dustColors = ["#94a3b8", "#64748b", "#cbd5e1", "#e2e8f0", "#f1f5f9", "#ffffff"];
+  for (let i = 0; i < 42; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 30 + Math.random() * 160;
+    particles.push({
+      x: ex + Math.random() * ew,
+      y: ey + Math.random() * eh,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 40,
+      r: 1.2 + Math.random() * 2.8,
+      color: dustColors[Math.floor(Math.random() * dustColors.length)],
+      life: 0.9 + Math.random() * 0.8,
+    });
+  }
+}
+
 function spawnSlamEffects(cx: number, cy: number, theme: LevelTheme) {
   // Expanding shockwave ring
   shockwaves.push({ cx, cy, r: 0, maxR: 140, life: 1 });
@@ -633,6 +652,11 @@ export function renderGame(
   // Slam shockwave spawn
   if (state.slamLanded) {
     spawnSlamEffects(state.slamImpactX, state.slamImpactY, theme);
+  }
+
+  // White-hole vanish: crumble each vanished enemy to dust
+  for (const ve of state.vanishedEnemies ?? []) {
+    spawnVanishParticles(ve.x, ve.y, ve.width, ve.height);
   }
 
   // Shockwaves — expanding rings

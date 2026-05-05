@@ -259,6 +259,7 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
     projectiles: [], nextProjectileId: 0,
     slamLanded: false, slamImpactX: 0, slamImpactY: 0,
     voiceLineTimer: 0,
+    vanishedEnemies: [],
   };
 }
 
@@ -545,11 +546,15 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
 
   // White-hole Z-vanish: silences all on-screen enemies permanently
   let voiceLineTimer = Math.max(0, (state.voiceLineTimer ?? 0) - dt);
+  let vanishedEnemies: { x: number; y: number; width: number; height: number }[] = [];
   if (skinId === "white_hole" && (keys.has("z") || keys.has("Z")) && p.vanishCooldown <= 0) {
     enemies = enemies.map((e) => {
       if (e.dead) return e;
       const onScreen = e.x + e.width > state.cameraX && e.x < state.cameraX + state.canvasWidth;
-      if (onScreen) return { ...e, dead: true, permanent: true, respawnTimer: 0 };
+      if (onScreen) {
+        vanishedEnemies.push({ x: e.x, y: e.y, width: e.width, height: e.height });
+        return { ...e, dead: true, permanent: true, respawnTimer: 0 };
+      }
       return e;
     });
     voiceLineTimer = 3.0;
@@ -838,7 +843,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     iceVents,  iceBalls,  nextIceBallId,
     projectiles, nextProjectileId,
     slamLanded, slamImpactX, slamImpactY,
-    voiceLineTimer,
+    voiceLineTimer, vanishedEnemies,
   };
 }
 
