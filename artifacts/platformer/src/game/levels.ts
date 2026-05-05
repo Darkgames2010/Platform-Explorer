@@ -317,7 +317,6 @@ export const LEVELS: LevelDef[] = [
     buildCheckpoints: (ch) => [
       { id: 0, x: 1450, y: ch - 60, activated: false },
       { id: 1, x: 2680, y: ch - 60, activated: false },
-      { id: 2, x: 3870, y: ch - 60, activated: false },
     ],
   },
 
