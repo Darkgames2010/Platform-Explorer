@@ -202,6 +202,7 @@ export const CAM_LERP = 7;             // camera smoothing factor (higher = snap
 
 // Wall jump config per level
 const WALL_JUMP_CFG: Record<number, { forceX: number; forceY: number; maxSlideSpeed: number }> = {
+  0: { forceX: 340, forceY: -820, maxSlideSpeed: 110 },
   1: { forceX: 340, forceY: -820, maxSlideSpeed: 110 },
   2: { forceX: 310, forceY: -820, maxSlideSpeed: 160 },
   3: { forceX: 280, forceY: -800, maxSlideSpeed: 220 },

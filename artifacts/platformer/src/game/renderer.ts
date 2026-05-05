@@ -1,7 +1,7 @@
 import type { GameState, Enemy, Platform, Checkpoint, Player, Fireball, Projectile } from "./types";
 import type { Skin } from "./skins";
 import { PLAYER_WIDTH, PLAYER_HEIGHT, goalX, COMPLETION_DURATION, DASH_COOLDOWN, DASH_DURATION } from "./engine";
-import { THEMES, LevelTheme } from "./levels";
+import { THEMES, LEVELS, LevelTheme } from "./levels";
 import { drawPlayerSkin } from "./costumes";
 
 let stars: Array<{ x: number; y: number; r: number; twinkle: number }> = [];
@@ -665,6 +665,12 @@ export function renderGame(
   // Ice balls (Level 2 horizontal hazards)
   for (const fb of iceBalls) {
     drawFireball(ctx, fb, time);
+  }
+
+  // ── Tutorial hint signs ───────────────────────────────────────────────────
+  const levelDef = LEVELS.find((l) => l.id === levelId);
+  if (levelDef?.tutorialHints && levelDef.tutorialHints.length > 0) {
+    drawTutorialHints(ctx, levelDef.tutorialHints, cameraX, canvasHeight, time);
   }
 
   ctx.restore();
@@ -1959,4 +1965,105 @@ function drawPlayer(
 
   ctx.shadowBlur = 0;
   ctx.restore();
+}
+
+// ── Tutorial hint sign boards ─────────────────────────────────────────────────
+function drawTutorialHints(
+  ctx: CanvasRenderingContext2D,
+  hints: { x: number; text: string; subtext?: string }[],
+  cameraX: number,
+  canvasHeight: number,
+  time: number,
+) {
+  const groundSurface = canvasHeight - 60;
+  const boardW = 210;
+  const boardH = 56;
+  const boardRadius = 10;
+  const postW = 8;
+  const signCenterY = groundSurface - 170; // center of board, 170px above ground
+  const bobAmp = 4;
+
+  for (const hint of hints) {
+    const sx = hint.x - cameraX;
+    if (sx < -boardW - 20 || sx > ctx.canvas.width + boardW + 20) continue;
+
+    const bob = Math.sin(time * 1.6 + hint.x * 0.003) * bobAmp;
+    const by = signCenterY + bob; // board center y
+
+    // Post shadow
+    ctx.save();
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.fillRect(sx - postW / 2 + 3, by + boardH / 2 + 3, postW, groundSurface - (by + boardH / 2));
+    ctx.restore();
+
+    // Post
+    ctx.fillStyle = "#7c5c1e";
+    ctx.fillRect(sx - postW / 2, by + boardH / 2, postW, groundSurface - (by + boardH / 2));
+    // Post grain lines
+    ctx.strokeStyle = "rgba(0,0,0,0.18)";
+    ctx.lineWidth = 1;
+    for (let gly = by + boardH / 2 + 6; gly < groundSurface - 6; gly += 10) {
+      ctx.beginPath();
+      ctx.moveTo(sx - postW / 2 + 1, gly);
+      ctx.lineTo(sx + postW / 2 - 1, gly);
+      ctx.stroke();
+    }
+
+    // Board shadow
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.45)";
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 4;
+
+    // Board background
+    const bx = sx - boardW / 2;
+    const bTop = by - boardH / 2;
+    ctx.beginPath();
+    ctx.roundRect(bx, bTop, boardW, boardH, boardRadius);
+    const grad = ctx.createLinearGradient(bx, bTop, bx, bTop + boardH);
+    grad.addColorStop(0, "#f5e6b2");
+    grad.addColorStop(1, "#e8d090");
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.restore();
+
+    // Board border
+    ctx.beginPath();
+    ctx.roundRect(bx, bTop, boardW, boardH, boardRadius);
+    ctx.strokeStyle = "#a07828";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Wood grain lines on board
+    ctx.strokeStyle = "rgba(160,120,40,0.15)";
+    ctx.lineWidth = 1;
+    for (let gly = bTop + 10; gly < bTop + boardH - 4; gly += 9) {
+      ctx.beginPath();
+      ctx.moveTo(bx + 6, gly);
+      ctx.lineTo(bx + boardW - 6, gly);
+      ctx.stroke();
+    }
+
+    // Nail dots
+    ctx.fillStyle = "#8a6820";
+    ctx.beginPath(); ctx.arc(bx + 10, bTop + 10, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(bx + boardW - 10, bTop + 10, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(bx + 10, bTop + boardH - 10, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(bx + boardW - 10, bTop + boardH - 10, 2.5, 0, Math.PI * 2); ctx.fill();
+
+    // Main text
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = "bold 14px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = "#2c1404";
+    ctx.fillText(hint.text, sx, bTop + (hint.subtext ? 22 : 34));
+
+    // Subtext
+    if (hint.subtext) {
+      ctx.font = "11px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = "#5c3808";
+      ctx.fillText(hint.subtext, sx, bTop + 42);
+    }
+    ctx.restore();
+  }
 }

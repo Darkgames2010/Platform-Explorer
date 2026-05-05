@@ -1,5 +1,11 @@
 import { Platform, Coin, Enemy, Checkpoint, LavaVent, IceVent } from "./types";
 
+export interface TutorialHint {
+  x: number;
+  text: string;
+  subtext?: string;
+}
+
 export interface LevelDef {
   id: number;
   name: string;
@@ -13,6 +19,7 @@ export interface LevelDef {
   buildCheckpoints: (ch: number) => Checkpoint[];
   buildLavaVents?: (ch: number) => LavaVent[];
   buildIceVents?: (ch: number) => IceVent[];
+  tutorialHints?: TutorialHint[];
 }
 
 export interface LevelTheme {
@@ -26,6 +33,11 @@ export interface LevelTheme {
 }
 
 export const THEMES: Record<number, LevelTheme> = {
+  0: {
+    skyTop: "#071a0e", skyBottom: "#0d2e1a",
+    groundColor: "#1e5c2e", groundAccent: "#4ade80",
+    platColor: "#5eff5e", cardColor: "#0b2212", cardAccent: "#4ade80",
+  },
   1: {
     skyTop: "#0f0e17", skyBottom: "#1a1a2e",
     groundColor: "#3b4d6b", groundAccent: "#4ade80",
@@ -96,6 +108,65 @@ function flyingEnemy(
 }
 
 export const LEVELS: LevelDef[] = [
+  // ── TUTORIAL LEVEL ───────────────────────────────────────────────────────────
+  {
+    id: 0,
+    name: "Tutorial Zone",
+    subtitle: "Learn the basics",
+    difficulty: 1,
+    theme: THEMES[0],
+    worldWidth: 3000,
+    tutorialHints: [
+      { x: 150,  text: "Move & Jump",   subtext: "← → to move  ·  Space / ↑ to jump" },
+      { x: 1010, text: "Enemies!",      subtext: "Stomp from above — or run away!" },
+      { x: 1820, text: "Spikes!",       subtext: "They are deadly — jump over them!" },
+      { x: 2480, text: "Wall Jump!",    subtext: "Press jump while sliding on a wall" },
+    ],
+    buildPlatforms: (ch) => [
+      // ── Ground segments ───────────────────────────────────────────────────────
+      { id: 0, x: 0,    y: ch - 60,  width: 820,  height: 60 },   // intro
+      { id: 1, x: 940,  y: ch - 60,  width: 680,  height: 60 },   // enemy zone (120px gap)
+      { id: 2, x: 1740, y: ch - 60,  width: 560,  height: 60 },   // spike zone (120px gap)
+      { id: 3, x: 2420, y: ch - 60,  width: 580,  height: 60 },   // wall-jump zone (120px gap)
+      // ── Elevated platforms ────────────────────────────────────────────────────
+      { id: 4, x: 100,  y: ch - 180, width: 140,  height: 20, color: "#4ade80" }, // intro coins
+      { id: 5, x: 970,  y: ch - 200, width: 120,  height: 20, color: "#4ade80" }, // enemy upper
+      { id: 6, x: 1360, y: ch - 200, width: 130,  height: 20, color: "#4ade80" }, // pre-spike
+      { id: 7, x: 1790, y: ch - 170, width: 120,  height: 20, color: "#4ade80" }, // over spike 1
+      { id: 8, x: 1970, y: ch - 170, width: 120,  height: 20, color: "#4ade80" }, // over spike 2
+      // ── Wall-jump demo ─────────────────────────────────────────────────────────
+      //    Tall sign-wall at left edge of Ground 3; bottom flush with ground surface
+      { id: 9,  x: 2418, y: ch - 220, width: 22,  height: 160, color: "#4ade80" },
+      //    Bonus platform — only reachable by wall-jumping off the sign-wall's left face
+      { id: 10, x: 2200, y: ch - 260, width: 200, height: 20,  color: "#fbbf24" },
+      // ── Spike strips ──────────────────────────────────────────────────────────
+      spike(200, 1836, ch),
+      spike(201, 2006, ch),
+    ],
+    buildCoins: (ch) => [
+      // Intro
+      coin(0, 80,  ch - 100), coin(1, 130, ch - 100), coin(2, 180, ch - 100),
+      coin(3, 140, ch - 220), coin(4, 195, ch - 220),
+      // Enemy zone
+      coin(5,  995, ch - 240), coin(6,  1040, ch - 240),
+      coin(7,  1380, ch - 240), coin(8,  1440, ch - 240),
+      // Spike zone (on jump platforms)
+      coin(9,  1820, ch - 210), coin(10, 1870, ch - 210),
+      coin(11, 2000, ch - 210), coin(12, 2050, ch - 210),
+      // Final ground
+      coin(13, 2470, ch - 100), coin(14, 2530, ch - 100), coin(15, 2590, ch - 100),
+      // Wall-jump bonus coins (on the golden platform)
+      coin(16, 2260, ch - 300), coin(17, 2310, ch - 300), coin(18, 2360, ch - 300),
+    ],
+    buildEnemies: (ch) => [
+      enemy(0, 1060, 950, 1590, 60, ch - 92),
+    ],
+    buildCheckpoints: (ch) => [
+      { id: 0, x: 1740, y: ch - 60, activated: false },
+      { id: 1, x: 2420, y: ch - 60, activated: false },
+    ],
+  },
+
   // ── LEVEL 1 ─────────────────────────────────────────────────────────────────
   {
     id: 1,
@@ -537,5 +608,6 @@ export const LEVELS: LevelDef[] = [
   },
 ];
 
+export const TUTORIAL_LEVEL_ID = 0;
 export const MAIN_LEVEL_IDS = [1, 2, 3, 4, 5];
 export const SECRET_LEVEL_ID = 6;

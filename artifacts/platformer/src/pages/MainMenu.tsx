@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LEVELS, THEMES, MAIN_LEVEL_IDS, SECRET_LEVEL_ID } from "@/game/levels";
+import { LEVELS, THEMES, MAIN_LEVEL_IDS, SECRET_LEVEL_ID, TUTORIAL_LEVEL_ID } from "@/game/levels";
 import { CUSTOM_SKIN_ID } from "@/game/skins";
 import type { CustomColors, Skin } from "@/game/skins";
 import { drawPlayerSkin } from "@/game/costumes";
@@ -118,6 +118,7 @@ function AbilityModal({
 const DIFFICULTY_LABELS = ["", "Easy", "Moderate", "Hard", "Very Hard", "Expert"];
 const DIFFICULTY_COLORS = ["", "#4ade80", "#38bdf8", "#a78bfa", "#f87171", "#fbbf24"];
 
+const tutorialLevel = LEVELS.find((l) => l.id === TUTORIAL_LEVEL_ID)!;
 const mainLevels = LEVELS.filter((l) => MAIN_LEVEL_IDS.includes(l.id));
 const secretLevel = LEVELS.find((l) => l.id === SECRET_LEVEL_ID)!;
 const allLevels = [...mainLevels, secretLevel];
@@ -400,6 +401,46 @@ export default function MainMenu({
           }}
         >
           {abilityDef.icon} {abilityDef.name}
+        </button>
+      </div>
+
+      {/* tutorial card */}
+      <div className="px-6 w-full max-w-3xl mb-3">
+        <button
+          onClick={() => onSelectLevel(TUTORIAL_LEVEL_ID)}
+          className="relative w-full rounded-2xl p-4 text-left transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] focus:outline-none overflow-hidden"
+          style={{
+            background: "linear-gradient(135deg, #0b2212 0%, #0e2a18 60%, rgba(0,0,0,0.5) 100%)",
+            border: `2px solid ${completedLevels.has(TUTORIAL_LEVEL_ID) ? "#4ade8088" : "#4ade8033"}`,
+            boxShadow: completedLevels.has(TUTORIAL_LEVEL_ID)
+              ? "0 0 24px #4ade8044, 0 4px 20px rgba(0,0,0,0.4)"
+              : "0 4px 20px rgba(0,0,0,0.4)",
+          }}
+        >
+          <div className="flex items-center gap-4">
+            <div className="text-3xl select-none" style={{ filter: "drop-shadow(0 0 8px #4ade80)" }}>📋</div>
+            <div className="flex-1">
+              <div className="flex items-center gap-2 mb-0.5">
+                <h2 className="text-white font-black text-base">{tutorialLevel.name}</h2>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                  style={{ background: "#4ade8022", color: "#4ade80", border: "1px solid #4ade8044" }}>
+                  START HERE
+                </span>
+                {completedLevels.has(TUTORIAL_LEVEL_ID) && (
+                  <span className="text-lg" style={{ filter: "drop-shadow(0 0 6px #fbbf24)" }}>⭐</span>
+                )}
+              </div>
+              <p className="text-slate-400 text-xs">{tutorialLevel.subtitle}</p>
+            </div>
+            <div className="shrink-0 flex flex-col items-end gap-1">
+              {coinsByLevel[TUTORIAL_LEVEL_ID] && (
+                <span className="text-xs text-amber-400 font-mono">🪙 {coinsByLevel[TUTORIAL_LEVEL_ID].collected}/{coinsByLevel[TUTORIAL_LEVEL_ID].total}</span>
+              )}
+              {bestTimesByLevel[TUTORIAL_LEVEL_ID] !== undefined && (
+                <span className="text-xs font-mono" style={{ color: "#4ade80" }}>⏱ {formatTime(bestTimesByLevel[TUTORIAL_LEVEL_ID])}</span>
+              )}
+            </div>
+          </div>
         </button>
       </div>
 
