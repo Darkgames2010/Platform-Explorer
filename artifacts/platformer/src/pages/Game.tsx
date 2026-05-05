@@ -6,7 +6,7 @@ import { LEVELS } from "@/game/levels";
 import type { Skin } from "@/game/skins";
 import { ABILITIES } from "@/game/abilities";
 import type { AbilityId } from "@/game/abilities";
-import { startLevelMusic } from "@/game/music";
+import { startLevelMusic, switchToIntenseMusic } from "@/game/music";
 
 const CANVAS_HEIGHT = 520;
 const SHIELD_RECHARGE = 5.0;
@@ -185,6 +185,13 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, onB
   }, [onBack]);
 
   useGameLoop(() => stateRef.current!, setGameState, keysRef, jumpPressedRef, abilityPressedRef, activeAbility);
+
+  // Level 6: switch to intense music the moment the portal glitch triggers
+  useEffect(() => {
+    if (levelId === 6 && (gameState?.glitchPhase ?? 0) >= 1) {
+      switchToIntenseMusic();
+    }
+  }, [levelId, gameState?.glitchPhase]);
 
   // completion detection
   useEffect(() => {

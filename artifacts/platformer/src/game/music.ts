@@ -401,10 +401,17 @@ export function startMenuMusic() {
 }
 
 export function startLevelMusic(levelId: number) {
-  const track: TrackId = levelId <= 3 ? "calm" : "intense";
+  // Level 6 ("Nothing Ever Seems As It Is") starts calm — music shifts to intense when portal triggers
+  const track: TrackId = (levelId <= 3 || levelId === 6) ? "calm" : "intense";
   if (playing && currentTrack === track) return;
   if (playing) { tearDown(0.5); setTimeout(() => beginTrack(track, 1.0), 600); return; }
   beginTrack(track, 1.0);
+}
+
+export function switchToIntenseMusic() {
+  if (playing && currentTrack === "intense") return;
+  if (playing) { tearDown(0.4); setTimeout(() => beginTrack("intense", 0.7), 500); return; }
+  beginTrack("intense", 0.7);
 }
 
 export function stopMusic(fadeDur = 1.5) {
