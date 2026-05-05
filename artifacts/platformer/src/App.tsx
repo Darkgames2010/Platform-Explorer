@@ -157,10 +157,7 @@ export default function App() {
     if (v.bestTime !== undefined) bestTimesByLevel[Number(k)] = v.bestTime;
   }
 
-  const secretUnlocked = MAIN_LEVEL_IDS.every((id) => {
-    const p = progress[id];
-    return p && p.total > 0 && p.collected >= p.total;
-  });
+  const secretUnlocked = true;
 
   const achCtx = useMemo(() => ({ progress, secretUnlocked }), [progress, secretUnlocked]);
 
