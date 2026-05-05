@@ -38,7 +38,8 @@ export function useGameLoop(
       // ── Per-frame event detection ─────────────────────────────────────────
       const sfxQueue: string[] = [];
 
-      if (prev.player.slamming && !prev.player.onGround && next.player.onGround) {
+      // slamLanded is set explicitly by the engine for exactly one frame
+      if (next.slamLanded) {
         sfxQueue.push("slamLand");
       }
       if (prev.player.shieldActive && !next.player.shieldActive) {

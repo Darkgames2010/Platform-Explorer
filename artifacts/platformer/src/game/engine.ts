@@ -199,6 +199,7 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
     lavaVents, fireballs: [], nextFireballId: 0,
     iceVents,  iceBalls:  [], nextIceBallId: 0,
     projectiles: [], nextProjectileId: 0,
+    slamLanded: false, slamImpactX: 0, slamImpactY: 0,
   };
 }
 
@@ -438,6 +439,9 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   });
 
   // Slam landing: kill enemies in radius when slamming player hits ground
+  let slamLanded = false;
+  let slamImpactX = state.slamImpactX;
+  let slamImpactY = state.slamImpactY;
   if (ability === "slam" && p.slamming && p.onGround) {
     p.slamming = false;
     const slamCx = p.x + p.width / 2, slamCy = p.y + p.height;
@@ -447,6 +451,9 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
       const dx = ecx - slamCx, dy = ecy - slamCy;
       return dx * dx + dy * dy >= slamR * slamR;
     });
+    slamLanded = true;
+    slamImpactX = slamCx;
+    slamImpactY = slamCy;
   }
 
   // 12. Enemy collision → respawn
@@ -703,6 +710,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     lavaVents, fireballs, nextFireballId,
     iceVents,  iceBalls,  nextIceBallId,
     projectiles, nextProjectileId,
+    slamLanded, slamImpactX, slamImpactY,
   };
 }
 

@@ -137,4 +137,9 @@ export interface GameState {
   nextIceBallId: number;
   projectiles: Projectile[];
   nextProjectileId: number;
+  /** Set to true for exactly one frame when the slam ability lands */
+  slamLanded: boolean;
+  /** World-space impact centre used for the shockwave effect */
+  slamImpactX: number;
+  slamImpactY: number;
 }

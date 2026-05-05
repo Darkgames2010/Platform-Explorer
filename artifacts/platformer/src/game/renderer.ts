@@ -9,6 +9,8 @@ type Particle = { x: number; y: number; vx: number; vy: number; r: number; color
 let particles: Particle[] = [];
 type TrailPoint = { x: number; y: number; facing: boolean; alpha: number };
 let dashTrail: TrailPoint[] = [];
+type Shockwave = { cx: number; cy: number; r: number; maxR: number; life: number };
+let shockwaves: Shockwave[] = [];
 
 export function initStars(canvasWidth: number, canvasHeight: number, count = 120) {
   stars = Array.from({ length: count }, () => ({
@@ -19,6 +21,26 @@ export function initStars(canvasWidth: number, canvasHeight: number, count = 120
   }));
   particles = [];
   dashTrail = [];
+  shockwaves = [];
+}
+
+function spawnSlamEffects(cx: number, cy: number, theme: LevelTheme) {
+  // Expanding shockwave ring
+  shockwaves.push({ cx, cy, r: 0, maxR: 140, life: 1 });
+  // Debris burst — wide horizontal spray + some upward
+  const debrisColors = [theme.groundAccent, "#f97316", "#fbbf24", "#fff", theme.platColor];
+  for (let i = 0; i < 55; i++) {
+    const angle = Math.PI + (Math.random() - 0.5) * Math.PI * 1.4; // mostly downward/sideways
+    const speed = 120 + Math.random() * 280;
+    particles.push({
+      x: cx, y: cy,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 60,
+      r: 2.5 + Math.random() * 4.5,
+      color: debrisColors[Math.floor(Math.random() * debrisColors.length)],
+      life: 0.8 + Math.random() * 0.5,
+    });
+  }
 }
 
 function spawnParticles(x: number, y: number, theme: LevelTheme) {
@@ -349,6 +371,35 @@ export function renderGame(
       spawnParticles(gx + 20, gy - 50, theme);
     }
   }
+
+  // Slam shockwave spawn
+  if (state.slamLanded) {
+    spawnSlamEffects(state.slamImpactX, state.slamImpactY, theme);
+  }
+
+  // Shockwaves — expanding rings
+  for (const sw of shockwaves) {
+    sw.r += (sw.maxR / 0.38) * dt; // full expansion in ~0.38s
+    sw.life -= dt * 2.6;
+    if (sw.life <= 0) continue;
+    const alpha = sw.life * 0.85;
+    const lineW = 6 * sw.life + 2;
+    // Outer fiery ring
+    ctx.beginPath();
+    ctx.arc(sw.cx, sw.cy, sw.r, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(255,160,20,${alpha})`;
+    ctx.lineWidth = lineW;
+    ctx.globalAlpha = 1;
+    ctx.stroke();
+    // Inner bright core
+    ctx.beginPath();
+    ctx.arc(sw.cx, sw.cy, sw.r * 0.55, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(255,240,120,${alpha * 0.5})`;
+    ctx.lineWidth = lineW * 0.5;
+    ctx.stroke();
+  }
+  shockwaves = shockwaves.filter((sw) => sw.life > 0);
+  ctx.lineWidth = 1;
 
   // Particles
   for (const p of particles) {
