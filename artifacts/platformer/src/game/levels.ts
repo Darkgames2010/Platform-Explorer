@@ -193,8 +193,9 @@ export const LEVELS: LevelDef[] = [
       enemy(0, 1060, 960, 1500, 60, _ch - 92),
     ],
     buildCheckpoints: (ch) => [
-      { id: 0, x: 1710, y: ch - 60, activated: false },  // before spike passage
-      { id: 1, x: 2500, y: ch - 60, activated: false },  // before wall-jump passage
+      // Single checkpoint on top of the stomp platform — player reaches it by
+      // jumping up to the elevated platform in the enemy passage.
+      { id: 0, x: 1185, y: ch - 210, activated: false },
     ],
   },
 

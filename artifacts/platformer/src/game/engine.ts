@@ -522,10 +522,19 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     p.slamCooldown = SLAM_COOLDOWN;
   }
 
-  // 12. Enemy collision → respawn
+  // 12. Enemy collision → stomp (passive) or respawn
   if (hitFlash <= 0) {
     for (const e of enemies) {
       if (rectsOverlap(p, e)) {
+        // Passive stomp: player falls onto the top portion of an enemy → kill it + bounce
+        const playerBottom = p.y + p.height;
+        const stompZone = e.y + e.height * 0.38;
+        if (p.velY > 30 && playerBottom <= stompZone) {
+          enemies = enemies.filter((en) => en.id !== e.id);
+          p.velY = -480;   // small bounce so the player feels the impact
+          break;
+        }
+        // Normal collision — shield absorbs or player respawns
         if (ability === "shield" && p.shieldActive) {
           p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
         } else {
