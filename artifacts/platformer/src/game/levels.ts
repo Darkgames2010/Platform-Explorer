@@ -688,7 +688,7 @@ export const LEVELS: LevelDef[] = [
       { id: 21, x: 1855, y: ch - 190, width: 130,  height: 20, color: "#4ade80" },
       { id: 22, x: 2155, y: ch - 225, width: 130,  height: 20, color: "#4ade80" },
       { id: 23, x: 2455, y: ch - 195, width: 130,  height: 20, color: "#4ade80" },
-      spike(200, 1720, ch, 52), spike(201, 2020, ch, 52), spike(202, 2320, ch, 52),
+      spike(200, 1590, ch, 52), spike(201, 1880, ch, 52), spike(202, 2180, ch, 52),
 
       // ── ZONE 2: FROZEN PEAKS (icy ground + elevated ice platforms) ────────────
       { id: 30, x: 2700, y: ch - 60,  width: 200,  height: 60, isIcy: true },
@@ -717,7 +717,7 @@ export const LEVELS: LevelDef[] = [
       { id: 66, x: 5595, y: ch - 225, width: 90,   height: 20, color: "#f87171" },
       { id: 100, x: 5145, y: ch - 300, width: 90,  height: 20, color: "#f87171",
         moveVelX: 80, moveMinX: 5015, moveMaxX: 5165 },
-      spike(203, 5200, ch, 52), spike(204, 5465, ch, 52), spike(205, 5725, ch, 52),
+      spike(203, 5090, ch, 52), spike(204, 5310, ch, 52), spike(205, 5620, ch, 52),
 
       // ── ZONE 5: GOLDEN SUMMIT (small intense platforms + vertical mover) ───────
       { id: 70, x: 6080, y: ch - 145, width: 80,   height: 20, color: "#fbbf24" },
@@ -727,7 +727,7 @@ export const LEVELS: LevelDef[] = [
       { id: 74, x: 6750, y: ch - 185, width: 80,   height: 20, color: "#fbbf24" },
       { id: 101, x: 6170, y: ch - 330, width: 75,  height: 20, color: "#fbbf24",
         moveVelY: -65, moveMinY: ch - 370, moveMaxY: ch - 215 },
-      spike(206, 6010, ch, 52), spike(207, 6540, ch, 52),
+      spike(206, 5900, ch, 52), spike(207, 7000, ch, 52),
 
       // ── FINAL STRETCH ────────────────────────────────────────────────────────
       { id: 75, x: 6920, y: ch - 60,  width: 400,  height: 60 },
