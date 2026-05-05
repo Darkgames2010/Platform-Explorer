@@ -531,6 +531,78 @@ export default function MainMenu({
         })}
       </div>
 
+      {/* secret level */}
+      <div className="mt-6 px-6 w-full max-w-3xl">
+        {secretUnlocked ? (
+          <button
+            onClick={() => onSelectLevel(SECRET_LEVEL_ID)}
+            className="relative w-full rounded-2xl p-5 text-left transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] focus:outline-none overflow-hidden"
+            style={{
+              background: "linear-gradient(135deg, #120025 0%, #06001a 60%, #000000 100%)",
+              border: "2px solid transparent",
+              boxShadow: "0 0 40px #e879f966, 0 4px 32px rgba(0,0,0,0.7)",
+            }}
+          >
+            <RainbowBorder active />
+            <div className="relative z-10 flex items-center gap-5">
+              <div className="text-4xl select-none" style={{ filter: "drop-shadow(0 0 12px #e879f9)" }}>🌀</div>
+              <div className="flex-1">
+                <div className="flex items-center gap-3 mb-1">
+                  <h2 className="text-white font-black text-xl" style={{ textShadow: "0 0 16px #e879f9, 0 0 32px #818cf8" }}>
+                    {secretLevel.name}
+                  </h2>
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full"
+                    style={{ background: "#e879f922", color: "#e879f9", border: "1px solid #e879f944" }}>
+                    SECRET
+                  </span>
+                  {completedLevels.has(SECRET_LEVEL_ID) && (
+                    <span className="text-xl" style={{ filter: "drop-shadow(0 0 8px #fbbf24)" }}>⭐</span>
+                  )}
+                </div>
+                <p className="text-slate-400 text-sm">{secretLevel.subtitle}</p>
+                {bestTimesByLevel[SECRET_LEVEL_ID] !== undefined && (
+                  <p className="text-xs font-mono mt-1" style={{ color: "#e879f9" }}>
+                    ⏱ {formatTime(bestTimesByLevel[SECRET_LEVEL_ID])} best
+                  </p>
+                )}
+              </div>
+              {coinsByLevel[SECRET_LEVEL_ID] && (
+                <span className="text-sm text-amber-400 font-mono shrink-0">
+                  🪙 {coinsByLevel[SECRET_LEVEL_ID].collected}/{coinsByLevel[SECRET_LEVEL_ID].total}
+                </span>
+              )}
+            </div>
+          </button>
+        ) : (
+          <div className="w-full rounded-2xl p-5 select-none"
+            style={{ background: "rgba(0,0,0,0.4)", border: "2px dashed rgba(255,255,255,0.08)" }}>
+            <div className="flex items-center gap-4">
+              <div className="text-4xl opacity-30">🔒</div>
+              <div>
+                <h2 className="text-slate-500 font-black text-xl">Secret Level</h2>
+                <p className="text-slate-600 text-sm mt-0.5">Collect every coin in all 5 levels to unlock</p>
+                <div className="mt-2 flex gap-2 flex-wrap">
+                  {MAIN_LEVEL_IDS.map((id) => {
+                    const p = coinsByLevel[id];
+                    const full = p && p.total > 0 && p.collected >= p.total;
+                    return (
+                      <div key={id} className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full"
+                        style={{
+                          background: full ? "#fbbf2422" : "rgba(255,255,255,0.04)",
+                          color: full ? "#fbbf24" : "#475569",
+                          border: `1px solid ${full ? "#fbbf2444" : "rgba(255,255,255,0.06)"}`,
+                        }}>
+                        {full ? "🪙" : "○"} Lv{id}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* abyss level */}
       <div className="mt-4 px-6 w-full max-w-3xl">
         <button
