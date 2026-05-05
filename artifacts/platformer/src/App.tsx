@@ -83,7 +83,11 @@ export default function App() {
     // After tutorial, ask for a name if they haven't set one yet
     if (levelId === TUTORIAL_LEVEL_ID) {
       setScreen(playerName === "" ? "name_entry" : "menu");
-    } else if (levelId !== 6) {
+    } else if (levelId === 6) {
+      // Secret level complete → drop into the Abyss
+      setCurrentLevel(-1);
+      setScreen("game");
+    } else {
       setScreen("menu");
     }
   }, [playerName]);

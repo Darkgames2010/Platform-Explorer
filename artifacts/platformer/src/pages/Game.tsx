@@ -215,16 +215,7 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, onB
       const record = bestTime === undefined || finalTime < bestTime;
       setIsNewRecord(record);
 
-      const isSecretEnd = levelId === 6 && (gameState.glitchPhase ?? 0) >= 4;
-      if (isSecretEnd && onCredits) {
-        // Save progress immediately, then play cinematic ending
-        onComplete(levelId, gameState.collectedCoins, gameState.totalCoins, finalTime);
-        setEndingPhase("light");
-        setTimeout(() => setEndingPhase("fade"), 3600);
-        setTimeout(() => onCredits(), 5200);
-      } else {
-        onComplete(levelId, gameState.collectedCoins, gameState.totalCoins, finalTime);
-      }
+      onComplete(levelId, gameState.collectedCoins, gameState.totalCoins, finalTime);
     }
   }, [gameState?.completionTimer, gameState?.completed, levelId, onComplete, bestTime, onCredits]);
 

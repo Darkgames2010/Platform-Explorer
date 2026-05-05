@@ -881,6 +881,36 @@ export function renderGame(
 
   // Completion overlay
   if (completed) {
+    // Level 6: void-fall cinematic replaces normal completion UI
+    if (levelId === 6) {
+      const darkness = state.crackProgress ?? 0;
+      // Full-screen darkness rising in
+      if (darkness > 0) {
+        ctx.save();
+        ctx.globalAlpha = darkness;
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+        ctx.globalAlpha = 1;
+        ctx.restore();
+      }
+      // "TELEPORT INTERRUPTED" text at mid-darkness
+      if (darkness > 0.25 && darkness < 0.95) {
+        const textAlpha = Math.min(1, (darkness - 0.25) / 0.25) * Math.min(1, (0.95 - darkness) / 0.2);
+        ctx.save();
+        ctx.globalAlpha = textAlpha;
+        ctx.textAlign = "center";
+        ctx.font = "bold 18px monospace";
+        ctx.fillStyle = "#ff2244";
+        ctx.shadowColor = "#ff2244"; ctx.shadowBlur = 14;
+        ctx.fillText("TELEPORT INTERRUPTED", canvasWidth / 2, canvasHeight / 2 - 12);
+        ctx.shadowBlur = 0;
+        ctx.font = "12px monospace";
+        ctx.fillStyle = "#ff8899";
+        ctx.fillText("ERROR: DESTINATION CORRUPTED", canvasWidth / 2, canvasHeight / 2 + 14);
+        ctx.globalAlpha = 1;
+        ctx.restore();
+      }
+    } else {
     const overlayT = Math.max(0, Math.min((completionTimer - 0.7) / 0.5, 1));
     if (overlayT > 0) {
       ctx.fillStyle = `rgba(0,0,0,${0.6 * overlayT})`;
@@ -910,7 +940,8 @@ export function renderGame(
       ctx.fillStyle = `rgba(255,255,255,${flashAlpha * 0.85})`;
       ctx.fillRect(0, 0, canvasWidth, canvasHeight);
     }
-  }
+  } // end else (normal levels)
+  } // end if (completed)
 }
 
 function drawCheckpoints(
