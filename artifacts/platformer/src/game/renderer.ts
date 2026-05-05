@@ -43,6 +43,252 @@ function spawnSlamEffects(cx: number, cy: number, theme: LevelTheme) {
   }
 }
 
+// ─── Themed Backgrounds ───────────────────────────────────────────────────────
+
+function drawLevelBackground(
+  ctx: CanvasRenderingContext2D, levelId: number,
+  cw: number, ch: number, cameraX: number, time: number
+) {
+  if (levelId === 1) {
+    // Rolling hills + lollipop trees
+    const px1 = cameraX * 0.12, px2 = cameraX * 0.22;
+    ctx.save();
+    ctx.fillStyle = "rgba(8,28,8,0.72)";
+    ctx.beginPath();
+    ctx.moveTo(0, ch);
+    for (let x = 0; x <= cw; x += 6) {
+      const w = x + px1;
+      ctx.lineTo(x, ch * 0.58 + Math.sin(w * 0.0025 + 0.8) * ch * 0.10 + Math.sin(w * 0.006) * ch * 0.05);
+    }
+    ctx.lineTo(cw, ch); ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = "rgba(12,40,12,0.70)";
+    ctx.beginPath();
+    ctx.moveTo(0, ch);
+    for (let x = 0; x <= cw; x += 6) {
+      const w = x + px2;
+      ctx.lineTo(x, ch * 0.65 + Math.sin(w * 0.0035 + 2.1) * ch * 0.07 + Math.sin(w * 0.009) * ch * 0.035);
+    }
+    ctx.lineTo(cw, ch); ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    // Trees
+    for (let i = 0; i < 18; i++) {
+      const wp = i * 317 + 80;
+      const sx = ((wp - cameraX * 0.18) % (cw + 300) + cw + 300) % (cw + 300) - 50;
+      if (sx < -30 || sx > cw + 30) continue;
+      const th = 28 + (i * 7) % 22;
+      const ty = ch * 0.66 - th;
+      ctx.fillStyle = "rgba(25,12,4,0.45)";
+      ctx.fillRect(sx - 3, ty + th * 0.55, 6, th * 0.45);
+      ctx.beginPath();
+      ctx.arc(sx, ty + th * 0.38, 13 + (i * 5) % 9, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(8,36,8,0.50)";
+      ctx.fill();
+    }
+  }
+
+  if (levelId === 2) {
+    // Mountain silhouettes
+    const px = cameraX * 0.14;
+    const peaks = [
+      { bx: 0.05, peak: 0.28, w: 0.22 }, { bx: 0.20, peak: 0.18, w: 0.18 },
+      { bx: 0.40, peak: 0.24, w: 0.20 }, { bx: 0.60, peak: 0.15, w: 0.16 },
+      { bx: 0.75, peak: 0.22, w: 0.19 }, { bx: 0.90, peak: 0.20, w: 0.17 },
+      { bx: 1.08, peak: 0.26, w: 0.21 },
+    ];
+    ctx.save();
+    ctx.fillStyle = "rgba(14,30,55,0.80)";
+    ctx.beginPath();
+    ctx.moveTo(0, ch);
+    for (const p of peaks) {
+      const bx = p.bx * cw - px * 0.5;
+      const hw = p.w * cw * 0.5;
+      ctx.lineTo(bx - hw, ch * 0.78);
+      ctx.lineTo(bx, ch * p.peak);
+      ctx.lineTo(bx + hw, ch * 0.78);
+    }
+    ctx.lineTo(cw, ch * 0.78); ctx.lineTo(cw, ch); ctx.lineTo(0, ch);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    // Snow caps on mountains
+    ctx.save();
+    ctx.fillStyle = "rgba(220,240,255,0.22)";
+    ctx.beginPath();
+    for (const p of peaks) {
+      const bx = p.bx * cw - px * 0.5;
+      const hw = p.w * cw * 0.35;
+      const peakY = ch * p.peak;
+      ctx.moveTo(bx, peakY);
+      ctx.lineTo(bx - hw * 0.45, peakY + ch * 0.04);
+      ctx.lineTo(bx + hw * 0.45, peakY + ch * 0.04);
+      ctx.closePath();
+    }
+    ctx.fill();
+    ctx.restore();
+
+    // Aurora borealis bands at top
+    for (let b = 0; b < 3; b++) {
+      const aAlpha = (0.06 + 0.04 * Math.sin(time * 0.7 + b * 1.4)) * (1 - b * 0.25);
+      const aGrad = ctx.createLinearGradient(0, ch * (0.04 + b * 0.06), 0, ch * (0.10 + b * 0.07));
+      aGrad.addColorStop(0, `rgba(100,220,220,${aAlpha})`);
+      aGrad.addColorStop(0.5, `rgba(56,189,248,${aAlpha * 1.4})`);
+      aGrad.addColorStop(1, "rgba(56,189,248,0)");
+      ctx.fillStyle = aGrad;
+      ctx.fillRect(0, ch * (0.04 + b * 0.06), cw, ch * 0.10);
+    }
+
+    // Drifting snow
+    for (let i = 0; i < 48; i++) {
+      const sx = ((i * 197 + time * (12 + (i % 5) * 2.5)) % (cw + 40) + cw + 40) % (cw + 40);
+      const sy = ((i * 83 + time * (22 + (i % 4) * 6)) % (ch + 10) + ch + 10) % (ch + 10);
+      const sr = 1 + (i % 3) * 0.7;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(220,240,255,${0.35 + 0.25 * Math.sin(time * 2 + i)})`;
+      ctx.fill();
+    }
+  }
+
+  if (levelId === 3) {
+    // Tall crystal spires
+    const px = cameraX * 0.10;
+    const spires = [
+      { bx: 0.08, h: 0.42, w: 14 }, { bx: 0.22, h: 0.55, w: 10 }, { bx: 0.35, h: 0.38, w: 16 },
+      { bx: 0.50, h: 0.62, w: 9  }, { bx: 0.65, h: 0.44, w: 13 }, { bx: 0.80, h: 0.50, w: 11 },
+      { bx: 0.93, h: 0.40, w: 15 }, { bx: 1.05, h: 0.58, w: 10 },
+    ];
+    for (const s of spires) {
+      const sx = s.bx * cw - px * 0.6;
+      if (sx < -40 || sx > cw + 40) continue;
+      const topY = ch * (1 - s.h);
+      const grd = ctx.createLinearGradient(sx, topY, sx, ch * 0.85);
+      grd.addColorStop(0, "rgba(88,28,135,0.55)");
+      grd.addColorStop(0.5, "rgba(59,7,100,0.40)");
+      grd.addColorStop(1, "rgba(30,5,50,0.15)");
+      ctx.beginPath();
+      ctx.moveTo(sx, topY);
+      ctx.lineTo(sx - s.w, ch * 0.85);
+      ctx.lineTo(sx + s.w, ch * 0.85);
+      ctx.closePath();
+      ctx.fillStyle = grd; ctx.fill();
+      // Glowing tip
+      ctx.beginPath();
+      ctx.arc(sx, topY + 3, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(196,165,250,${0.4 + 0.3 * Math.sin(time * 2 + s.bx * 10)})`;
+      ctx.fill();
+    }
+
+    // Floating sparkles
+    for (let i = 0; i < 30; i++) {
+      const fx = ((i * 211 + time * (8 + i % 5)) % (cw + 60)) - 30;
+      const fy = ((i * 137 + time * (4 + i % 3) * (i % 2 === 0 ? 1 : -1)) % ch + ch) % ch;
+      const fa = 0.15 + 0.2 * Math.abs(Math.sin(time * 1.5 + i));
+      ctx.beginPath();
+      ctx.arc(fx, fy, 1.2 + (i % 3) * 0.5, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(196,165,250,${fa})`;
+      ctx.fill();
+    }
+  }
+
+  if (levelId === 4) {
+    // Volcanic cone silhouettes
+    const px = cameraX * 0.11;
+    const volcs = [
+      { bx: 0.10, h: 0.40, w: 0.14 }, { bx: 0.30, h: 0.55, w: 0.12 },
+      { bx: 0.52, h: 0.38, w: 0.13 }, { bx: 0.72, h: 0.50, w: 0.11 },
+      { bx: 0.90, h: 0.42, w: 0.12 }, { bx: 1.07, h: 0.48, w: 0.13 },
+    ];
+    for (const v of volcs) {
+      const vx = v.bx * cw - px * 0.55;
+      const vPeak = ch * (1 - v.h);
+      const vBase = v.w * cw;
+      const grd = ctx.createLinearGradient(vx, vPeak, vx, ch * 0.85);
+      grd.addColorStop(0, "rgba(60,8,8,0.75)");
+      grd.addColorStop(1, "rgba(25,2,2,0.30)");
+      ctx.beginPath();
+      ctx.moveTo(vx, vPeak);
+      ctx.lineTo(vx - vBase, ch * 0.85);
+      ctx.lineTo(vx + vBase, ch * 0.85);
+      ctx.closePath();
+      ctx.fillStyle = grd; ctx.fill();
+      // Crater glow
+      const cGlow = 0.20 + 0.15 * Math.sin(time * 1.8 + v.bx * 5);
+      ctx.beginPath();
+      ctx.arc(vx, vPeak + 4, 7, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,80,0,${cGlow})`; ctx.fill();
+    }
+    // Horizon glow
+    const hGrad = ctx.createLinearGradient(0, ch * 0.60, 0, ch * 0.80);
+    hGrad.addColorStop(0, `rgba(180,30,0,${0.12 + 0.06 * Math.sin(time * 0.8)})`);
+    hGrad.addColorStop(1, "rgba(100,10,0,0)");
+    ctx.fillStyle = hGrad; ctx.fillRect(0, ch * 0.60, cw, ch * 0.20);
+
+    // Smoke particles drifting up
+    for (let i = 0; i < 24; i++) {
+      const sBase = volcs[i % volcs.length];
+      const sx = sBase.bx * cw - px * 0.55 + (i % 3 - 1) * 6;
+      const drift = ((i * 61 + time * (18 + i % 4 * 5)) % (ch * 0.7) + ch * 0.7) % (ch * 0.7);
+      const sy = ch * (1 - sBase.h) - drift * 0.9;
+      if (sy < 0) continue;
+      const sa = (1 - drift / (ch * 0.7)) * 0.18;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 3 + drift * 0.01, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(80,20,0,${sa})`; ctx.fill();
+    }
+  }
+
+  if (levelId === 5) {
+    // Mountain ridges
+    const px = cameraX * 0.13;
+    ctx.save();
+    ctx.fillStyle = "rgba(30,22,8,0.65)";
+    ctx.beginPath();
+    ctx.moveTo(0, ch);
+    const ridgePts = [0, 0.12, 0.22, 0.32, 0.44, 0.55, 0.67, 0.78, 0.90, 1.0, 1.0];
+    const ridgeH   = [0.82, 0.55, 0.72, 0.42, 0.60, 0.38, 0.52, 0.45, 0.68, 0.55, 0.82];
+    for (let i = 0; i < ridgePts.length; i++) {
+      ctx.lineTo(ridgePts[i] * cw - px * 0.4, ch * ridgeH[i]);
+    }
+    ctx.lineTo(cw, ch); ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    // Golden light rays from top
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (let r = 0; r < 4; r++) {
+      const rAlpha = (0.03 + 0.015 * Math.sin(time * 0.6 + r * 1.5));
+      const rayGrd = ctx.createLinearGradient(cw * (0.6 + r * 0.1), 0, cw * (0.3 + r * 0.15), ch * 0.7);
+      rayGrd.addColorStop(0, `rgba(251,191,36,${rAlpha * 4})`);
+      rayGrd.addColorStop(1, "rgba(251,191,36,0)");
+      ctx.fillStyle = rayGrd;
+      ctx.beginPath();
+      ctx.moveTo(cw * (0.6 + r * 0.1), 0);
+      ctx.lineTo(cw * (0.55 + r * 0.12), 0);
+      ctx.lineTo(cw * (0.2 + r * 0.18), ch * 0.7);
+      ctx.lineTo(cw * (0.25 + r * 0.16), ch * 0.7);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
+    ctx.restore();
+
+    // Clouds
+    for (let c = 0; c < 5; c++) {
+      const cx2 = ((c * 340 + 80 - cameraX * 0.09) % (cw + 280) + cw + 280) % (cw + 280) - 80;
+      const cy2 = ch * (0.15 + c * 0.06);
+      const cw2 = 80 + c * 20;
+      const ca  = 0.08 + 0.04 * Math.sin(time * 0.4 + c);
+      for (let b = 0; b < 4; b++) {
+        ctx.beginPath();
+        ctx.arc(cx2 + b * cw2 * 0.28, cy2 + (b % 2) * 8, cw2 * 0.22 + b * 4, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(251,191,36,${ca})`; ctx.fill();
+      }
+    }
+  }
+}
+
 function spawnParticles(x: number, y: number, theme: LevelTheme) {
   const colors = [theme.platColor, theme.groundAccent, "#fff", "#fbbf24", "#f97316"];
   for (let i = 0; i < 40; i++) {
@@ -128,6 +374,8 @@ export function renderGame(
       ctx.fillStyle = `rgba(255,255,255,${alpha})`;
       ctx.fill();
     }
+    // Level-specific background layers (parallax, in screen space)
+    drawLevelBackground(ctx, levelId, canvasWidth, canvasHeight, cameraX, time);
   }
 
   ctx.save();
@@ -341,8 +589,8 @@ export function renderGame(
 
   // Enemies (ground) + flying enemies + projectiles
   for (const e of enemies) {
-    if (e.flying) drawFlyingEnemy(ctx, e, time, theme);
-    else drawEnemy(ctx, e, time, theme);
+    if (e.flying) drawFlyingEnemy(ctx, e, time, theme, levelId);
+    else drawEnemy(ctx, e, time, theme, levelId);
   }
   for (const proj of projectiles) drawProjectile(ctx, proj, time);
 
@@ -715,103 +963,172 @@ function drawProjectile(ctx: CanvasRenderingContext2D, proj: Projectile, time: n
   ctx.restore();
 }
 
-function drawFlyingEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number, theme: LevelTheme) {
+function drawFlyingEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number, theme: LevelTheme, levelId: number) {
+  if (levelId === 5) { drawEagleEnemy(ctx, e, time); return; }
+  drawOrbEnemy(ctx, e, time, theme);
+}
+
+// ── Level 3/default flying: dark orb with spike crown ─────────────────────────
+function drawOrbEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number, theme: LevelTheme) {
   const { x, y, width: w, height: h, facingRight, id, shootTimer, shootInterval } = e;
   const cx = x + w / 2, cy = y + h / 2;
-
-  // Hover bob
   const bob = Math.sin(time * 2.8 + id * 1.7) * 4;
   const actualCy = cy + bob;
 
-  // Shadow on ground
+  // Shadow
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(cx, y + h + 6 + bob * 0.5, w * 0.38, 4, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(0,0,0,0.22)";
-  ctx.fill();
+  ctx.fillStyle = "rgba(0,0,0,0.22)"; ctx.fill();
   ctx.restore();
 
-  // Charging glow ring (pulses bigger as shoot timer approaches 0)
+  // Charge ring
   if (shootInterval != null && shootTimer != null) {
     const charge = 1 - Math.max(0, Math.min(1, shootTimer / shootInterval));
     const ringR = w * 0.55 + charge * w * 0.4;
     ctx.save();
     ctx.globalAlpha = 0.18 + charge * 0.45;
-    ctx.shadowColor = "#e879f9";
-    ctx.shadowBlur = 20 + charge * 24;
-    ctx.beginPath();
-    ctx.arc(cx, actualCy, ringR, 0, Math.PI * 2);
-    ctx.strokeStyle = "#e879f9";
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
+    ctx.shadowColor = "#e879f9"; ctx.shadowBlur = 20 + charge * 24;
+    ctx.beginPath(); ctx.arc(cx, actualCy, ringR, 0, Math.PI * 2);
+    ctx.strokeStyle = "#e879f9"; ctx.lineWidth = 2.5; ctx.stroke();
     ctx.restore();
   }
 
-  // Body — glowing dark orb
+  // Body
   ctx.save();
-  ctx.shadowColor = "#7c3aed";
-  ctx.shadowBlur = 14 + Math.sin(time * 3 + id) * 6;
+  ctx.shadowColor = theme.platColor; ctx.shadowBlur = 14 + Math.sin(time * 3 + id) * 6;
   const bodyGrad = ctx.createRadialGradient(cx - w * 0.18, actualCy - h * 0.18, w * 0.05, cx, actualCy, w * 0.52);
-  bodyGrad.addColorStop(0, "#c4b5fd");
-  bodyGrad.addColorStop(0.35, "#7c3aed");
-  bodyGrad.addColorStop(0.75, "#3b0764");
-  bodyGrad.addColorStop(1, "#1a0030");
-  ctx.beginPath();
-  ctx.arc(cx, actualCy, w * 0.48, 0, Math.PI * 2);
-  ctx.fillStyle = bodyGrad;
-  ctx.fill();
-  ctx.restore();
+  bodyGrad.addColorStop(0, "#c4b5fd"); bodyGrad.addColorStop(0.35, "#7c3aed");
+  bodyGrad.addColorStop(0.75, "#3b0764"); bodyGrad.addColorStop(1, "#1a0030");
+  ctx.beginPath(); ctx.arc(cx, actualCy, w * 0.48, 0, Math.PI * 2);
+  ctx.fillStyle = bodyGrad; ctx.fill(); ctx.restore();
 
-  // Wing slashes (left + right)
+  // Wings
   const wingSwing = Math.sin(time * 5 + id * 1.2) * 0.3;
   for (const side of [-1, 1]) {
     ctx.save();
-    ctx.translate(cx + side * w * 0.46, actualCy);
-    ctx.rotate(side * (0.5 + wingSwing));
+    ctx.translate(cx + side * w * 0.46, actualCy); ctx.rotate(side * (0.5 + wingSwing));
+    ctx.beginPath(); ctx.moveTo(0, 0);
+    ctx.lineTo(side * w * 0.7, -h * 0.45); ctx.lineTo(side * w * 0.55, h * 0.2); ctx.closePath();
+    ctx.fillStyle = `rgba(167,139,250,${0.55 + Math.abs(wingSwing) * 0.4})`;
+    ctx.shadowColor = "#a78bfa"; ctx.shadowBlur = 8; ctx.fill(); ctx.restore();
+  }
+
+  // Eye + pupil
+  const eyeOffX = facingRight ? w * 0.1 : -w * 0.1;
+  ctx.beginPath(); ctx.arc(cx + eyeOffX, actualCy - h * 0.05, w * 0.16, 0, Math.PI * 2);
+  ctx.fillStyle = "#fff"; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx + eyeOffX + (facingRight ? 2 : -2), actualCy - h * 0.05 + 1, w * 0.09, 0, Math.PI * 2);
+  ctx.fillStyle = "#e879f9"; ctx.shadowColor = "#e879f9"; ctx.shadowBlur = 6; ctx.fill(); ctx.shadowBlur = 0;
+
+  // Spike crown
+  for (let i = 0; i < 5; i++) {
+    const ang = -Math.PI * 0.8 + (i / 4) * Math.PI * 0.6;
+    const sx = cx + Math.cos(ang) * w * 0.5, sy = actualCy + Math.sin(ang) * w * 0.5;
+    const tipX = cx + Math.cos(ang) * (w * 0.5 + 8 + Math.sin(time * 4 + i) * 2);
+    const tipY = actualCy + Math.sin(ang) * (w * 0.5 + 8 + Math.sin(time * 4 + i) * 2);
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(tipX, tipY);
+    ctx.strokeStyle = `rgba(196,165,250,${0.7 + 0.3 * Math.sin(time * 3 + i)})`; ctx.lineWidth = 2; ctx.stroke();
+  }
+}
+
+// ── Level 5 flying: golden storm eagle ────────────────────────────────────────
+function drawEagleEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number) {
+  const { x, y, width: w, height: h, facingRight, id, shootTimer, shootInterval } = e;
+  const cx = x + w / 2, cy = y + h / 2;
+  const bob = Math.sin(time * 2.2 + id * 1.4) * 3;
+  const actualCy = cy + bob;
+  const dir = facingRight ? 1 : -1;
+
+  // Shadow
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, y + h + 5 + bob * 0.4, w * 0.35, 3.5, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(0,0,0,0.20)"; ctx.fill(); ctx.restore();
+
+  // Charge ring (gold)
+  if (shootInterval != null && shootTimer != null) {
+    const charge = 1 - Math.max(0, Math.min(1, shootTimer / shootInterval));
+    ctx.save();
+    ctx.globalAlpha = 0.15 + charge * 0.5;
+    ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 18 + charge * 20;
+    ctx.beginPath(); ctx.arc(cx, actualCy, w * 0.55 + charge * w * 0.38, 0, Math.PI * 2);
+    ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+  }
+
+  // Wings — large angular feathered triangles
+  const wingFlap = Math.sin(time * 6 + id * 1.3);
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(cx + side * w * 0.42, actualCy - h * 0.05);
+    const tilt = side * (0.42 + wingFlap * 0.28);
+    ctx.rotate(tilt);
+    // Main wing panel
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo(side * w * 0.7, -h * 0.45);
-    ctx.lineTo(side * w * 0.55, h * 0.2);
+    ctx.lineTo(side * w * 0.85, -h * 0.55);
+    ctx.lineTo(side * w * 0.70, h * 0.15);
+    ctx.lineTo(side * w * 0.35, h * 0.22);
     ctx.closePath();
-    ctx.fillStyle = `rgba(167,139,250,${0.55 + Math.abs(wingSwing) * 0.4})`;
-    ctx.shadowColor = "#a78bfa";
-    ctx.shadowBlur = 8;
+    const wGrad = ctx.createLinearGradient(0, -h * 0.55, side * w * 0.85, h * 0.22);
+    wGrad.addColorStop(0, `rgba(251,191,36,${0.85 + Math.abs(wingFlap) * 0.12})`);
+    wGrad.addColorStop(0.5, "rgba(180,100,0,0.75)");
+    wGrad.addColorStop(1, "rgba(80,30,0,0.40)");
+    ctx.fillStyle = wGrad;
+    ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 10;
     ctx.fill();
+    // Feather quill lines
+    ctx.strokeStyle = "rgba(255,220,80,0.45)"; ctx.lineWidth = 1;
+    for (let f = 0; f < 4; f++) {
+      const t = (f + 1) / 5;
+      ctx.beginPath();
+      ctx.moveTo(side * w * 0.85 * t, -h * 0.55 * t);
+      ctx.lineTo(side * w * (0.85 * t + 0.12), h * 0.15 * t + 5);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
-  // Eye — tracks player direction
-  const eyeOffX = facingRight ? w * 0.1 : -w * 0.1;
-  ctx.beginPath();
-  ctx.arc(cx + eyeOffX, actualCy - h * 0.05, w * 0.16, 0, Math.PI * 2);
-  ctx.fillStyle = "#fff";
-  ctx.fill();
-  // Pupil
-  ctx.beginPath();
-  ctx.arc(cx + eyeOffX + (facingRight ? 2 : -2), actualCy - h * 0.05 + 1, w * 0.09, 0, Math.PI * 2);
-  ctx.fillStyle = "#e879f9";
-  ctx.shadowColor = "#e879f9";
-  ctx.shadowBlur = 6;
-  ctx.fill();
-  ctx.shadowBlur = 0;
+  // Body — golden orb
+  ctx.save();
+  ctx.shadowColor = "#f59e0b"; ctx.shadowBlur = 16 + Math.sin(time * 2.5 + id) * 5;
+  const bodyGrad = ctx.createRadialGradient(cx - w * 0.15, actualCy - h * 0.15, w * 0.05, cx, actualCy, w * 0.46);
+  bodyGrad.addColorStop(0, "#fef3c7");
+  bodyGrad.addColorStop(0.3, "#fbbf24");
+  bodyGrad.addColorStop(0.65, "#b45309");
+  bodyGrad.addColorStop(1, "#451a03");
+  ctx.beginPath(); ctx.arc(cx, actualCy, w * 0.44, 0, Math.PI * 2);
+  ctx.fillStyle = bodyGrad; ctx.fill(); ctx.restore();
 
-  // Spike crown
-  const spikes = 5;
-  for (let i = 0; i < spikes; i++) {
-    const ang = -Math.PI * 0.8 + (i / (spikes - 1)) * Math.PI * 0.6;
-    const sx = cx + Math.cos(ang) * w * 0.5;
-    const sy = actualCy + Math.sin(ang) * w * 0.5;
-    const tipX = cx + Math.cos(ang) * (w * 0.5 + 8 + Math.sin(time * 4 + i) * 2);
-    const tipY = actualCy + Math.sin(ang) * (w * 0.5 + 8 + Math.sin(time * 4 + i) * 2);
+  // Beak
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(cx + dir * w * 0.42, actualCy + h * 0.04);
+  ctx.lineTo(cx + dir * w * 0.68, actualCy + h * 0.10);
+  ctx.lineTo(cx + dir * w * 0.42, actualCy + h * 0.18);
+  ctx.closePath();
+  ctx.fillStyle = "#f59e0b"; ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 4; ctx.fill(); ctx.restore();
+
+  // Eyes
+  const eyeX = cx + dir * w * 0.15;
+  ctx.beginPath(); ctx.arc(eyeX, actualCy - h * 0.08, w * 0.13, 0, Math.PI * 2);
+  ctx.fillStyle = "#fff"; ctx.fill();
+  ctx.beginPath(); ctx.arc(eyeX + dir * 1.5, actualCy - h * 0.08 + 1, w * 0.07, 0, Math.PI * 2);
+  ctx.fillStyle = "#78350f"; ctx.fill();
+  // Fierce brow
+  ctx.beginPath();
+  ctx.moveTo(eyeX - dir * w * 0.12, actualCy - h * 0.20);
+  ctx.lineTo(eyeX + dir * w * 0.10, actualCy - h * 0.14);
+  ctx.strokeStyle = "#92400e"; ctx.lineWidth = 2; ctx.stroke();
+
+  // Talons
+  for (const side of [-1, 1]) {
     ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.lineTo(tipX, tipY);
-    ctx.strokeStyle = `rgba(196,165,250,${0.7 + 0.3 * Math.sin(time * 3 + i)})`;
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    ctx.moveTo(cx + side * w * 0.15, actualCy + h * 0.42);
+    ctx.lineTo(cx + side * w * 0.22, actualCy + h * 0.56);
+    ctx.lineTo(cx + side * w * 0.30, actualCy + h * 0.44);
+    ctx.strokeStyle = "rgba(120,53,15,0.8)"; ctx.lineWidth = 2; ctx.stroke();
   }
-
-  void theme;
 }
 
 function drawFireball(ctx: CanvasRenderingContext2D, fb: Fireball, time: number) {
@@ -891,57 +1208,330 @@ function drawFireball(ctx: CanvasRenderingContext2D, fb: Fireball, time: number)
   ctx.restore();
 }
 
-function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number, _theme: LevelTheme) {
-  const { x, y, width, height, facingRight, id } = e;
-  const cx = x + width / 2, cy = y + height / 2;
-  const wobble = Math.sin(time * 6 + id * 1.3) * 1.5;
-
-  ctx.beginPath();
-  ctx.ellipse(cx, y + height + 3, width * 0.4, 4, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(0,0,0,0.3)";
-  ctx.fill();
-
-  const bodyGrad = ctx.createRadialGradient(cx - 4, cy - 4 + wobble, 2, cx, cy + wobble, width * 0.62);
-  bodyGrad.addColorStop(0, "#fb7185");
-  bodyGrad.addColorStop(0.5, "#be123c");
-  bodyGrad.addColorStop(1, "#7f1d1d");
-  ctx.beginPath();
-  ctx.ellipse(cx, cy + wobble, width * 0.5, height * 0.48, 0, 0, Math.PI * 2);
-  ctx.fillStyle = bodyGrad;
-  ctx.fill();
-
-  for (let i = 0; i < 3; i++) {
-    const sx = cx + (i - 1) * (width * 0.28);
-    const baseY = cy + wobble - height * 0.3;
-    ctx.beginPath();
-    ctx.moveTo(sx - 5, baseY);
-    ctx.lineTo(sx, baseY - 10);
-    ctx.lineTo(sx + 5, baseY);
-    ctx.closePath();
-    ctx.fillStyle = "#be123c";
-    ctx.fill();
+function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number, _theme: LevelTheme, levelId: number) {
+  switch (levelId) {
+    case 2: drawFrostEnemy(ctx, e, time); break;
+    case 3: drawWraithEnemy(ctx, e, time); break;
+    case 4: drawFireImpEnemy(ctx, e, time); break;
+    case 6: drawGlitchEnemy(ctx, e, time); break;
+    default: drawSlimeEnemy(ctx, e, time); break; // Level 1 + fallback
   }
+}
 
-  const eyeOffX = width * 0.18;
-  const eyeY = cy + wobble - height * 0.08;
-  const eyeR = 5;
-  const dirMult = facingRight ? 1 : -1;
+// ── Level 1: Wobbly green slime ───────────────────────────────────────────────
+function drawSlimeEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number) {
+  const { x, y, width: w, height: h, facingRight, id } = e;
+  const cx = x + w / 2, cy = y + h / 2;
+  const squish = Math.sin(time * 5 + id * 1.4);
+  const scaleX = 1 + squish * 0.06, scaleY = 1 - squish * 0.06;
+  const dir = facingRight ? 1 : -1;
+
+  // Shadow
+  ctx.beginPath();
+  ctx.ellipse(cx, y + h + 3, w * 0.42 * scaleX, 4, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(0,0,0,0.28)"; ctx.fill();
+
+  // Body
+  ctx.save();
+  ctx.translate(cx, cy); ctx.scale(scaleX, scaleY);
+  ctx.shadowColor = "#4ade80"; ctx.shadowBlur = 10 + squish * 4;
+  const g = ctx.createRadialGradient(-w * 0.15, -h * 0.15, w * 0.04, 0, 0, w * 0.55);
+  g.addColorStop(0, "#bbf7d0"); g.addColorStop(0.35, "#4ade80");
+  g.addColorStop(0.70, "#16a34a"); g.addColorStop(1, "#052e16");
+  ctx.beginPath(); ctx.ellipse(0, 0, w * 0.50, h * 0.46, 0, 0, Math.PI * 2);
+  ctx.fillStyle = g; ctx.fill(); ctx.restore();
+
+  // Antennae blobs on top
   for (const side of [-1, 1]) {
-    const ex = cx + side * eyeOffX;
-    ctx.beginPath(); ctx.arc(ex, eyeY, eyeR, 0, Math.PI * 2);
-    ctx.fillStyle = "#fff"; ctx.fill();
+    const ax = cx + side * w * 0.22;
+    const ay = cy - h * 0.38 - 6;
     ctx.beginPath();
-    ctx.moveTo(ex - eyeR, eyeY - eyeR - 1);
-    ctx.lineTo(ex + eyeR * side * dirMult * 0.5, eyeY - eyeR - 4);
-    ctx.strokeStyle = "#be123c"; ctx.lineWidth = 2; ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(ex + dirMult * 2, eyeY + 1, eyeR * 0.5, 0, Math.PI * 2);
-    ctx.fillStyle = "#1e293b"; ctx.fill();
+    ctx.moveTo(ax, cy - h * 0.38);
+    ctx.quadraticCurveTo(ax + side * 5, ay - 6, ax + side * 3, ay - 14);
+    ctx.strokeStyle = "#15803d"; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.beginPath(); ctx.arc(ax + side * 3, ay - 16, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#86efac"; ctx.shadowColor = "#4ade80"; ctx.shadowBlur = 6; ctx.fill();
   }
 
+  // Eyes
+  const eyeOff = w * 0.16, eyeY = cy - h * 0.10;
+  for (const side of [-1, 1]) {
+    const ex = cx + side * eyeOff;
+    ctx.beginPath(); ctx.arc(ex, eyeY, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff"; ctx.shadowBlur = 0; ctx.fill();
+    ctx.beginPath(); ctx.arc(ex + dir * 1.5, eyeY + 1, 3, 0, Math.PI * 2);
+    ctx.fillStyle = "#052e16"; ctx.fill();
+    // Highlight dot
+    ctx.beginPath(); ctx.arc(ex + dir * 0.5 - 1, eyeY - 1, 1.2, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff"; ctx.fill();
+  }
+
+  // Smile
   ctx.beginPath();
-  ctx.ellipse(cx, cy + wobble, width * 0.5, height * 0.48, 0, 0, Math.PI * 2);
+  ctx.arc(cx + dir * 2, cy + h * 0.08, w * 0.18, 0.15, Math.PI - 0.15);
+  ctx.strokeStyle = "#052e16"; ctx.lineWidth = 2; ctx.stroke();
+
+  // Rim
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(scaleX, scaleY);
+  ctx.beginPath(); ctx.ellipse(0, 0, w * 0.50, h * 0.46, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = "#15803d"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+}
+
+// ── Level 2: Frost / ice chunk creature ───────────────────────────────────────
+function drawFrostEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number) {
+  const { x, y, width: w, height: h, facingRight, id } = e;
+  const cx = x + w / 2, cy = y + h / 2;
+  const bob = Math.sin(time * 4.5 + id * 1.2) * 1.2;
+  const dir = facingRight ? 1 : -1;
+
+  // Shadow
+  ctx.beginPath();
+  ctx.ellipse(cx, y + h + 3, w * 0.40, 4, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(0,40,80,0.28)"; ctx.fill();
+
+  // Frost aura
+  ctx.save();
+  ctx.shadowColor = "#38bdf8"; ctx.shadowBlur = 14 + Math.sin(time * 2.2 + id) * 4;
+  const g = ctx.createRadialGradient(cx - w * 0.16, cy - h * 0.16 + bob, w * 0.04, cx, cy + bob, w * 0.56);
+  g.addColorStop(0, "#e0f2fe"); g.addColorStop(0.28, "#7dd3fc");
+  g.addColorStop(0.60, "#0284c7"); g.addColorStop(1, "#0c4a6e");
+  ctx.beginPath(); ctx.ellipse(cx, cy + bob, w * 0.50, h * 0.47, 0, 0, Math.PI * 2);
+  ctx.fillStyle = g; ctx.fill(); ctx.restore();
+
+  // Icicle crown (3 spikes)
+  const icicleOffsets = [-w * 0.24, 0, w * 0.24];
+  for (let i = 0; i < 3; i++) {
+    const ix = cx + icicleOffsets[i];
+    const iy = cy + bob - h * 0.38;
+    const ih = 10 + (i === 1 ? 5 : 0);
+    const iciGrad = ctx.createLinearGradient(ix, iy - ih, ix, iy);
+    iciGrad.addColorStop(0, "#ffffff"); iciGrad.addColorStop(1, "#7dd3fc");
+    ctx.beginPath();
+    ctx.moveTo(ix - 4, iy);
+    ctx.lineTo(ix, iy - ih);
+    ctx.lineTo(ix + 4, iy);
+    ctx.closePath();
+    ctx.fillStyle = iciGrad; ctx.shadowColor = "#bae6fd"; ctx.shadowBlur = 5; ctx.fill();
+  }
+
+  // Eyes (cold, squinting)
+  const eyeOff = w * 0.17, eyeY = cy + bob - h * 0.08;
+  for (const side of [-1, 1]) {
+    const ex = cx + side * eyeOff;
+    ctx.beginPath(); ctx.arc(ex, eyeY, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#e0f2fe"; ctx.shadowBlur = 0; ctx.fill();
+    ctx.beginPath(); ctx.arc(ex + dir * 1.2, eyeY + 1, 2.8, 0, Math.PI * 2);
+    ctx.fillStyle = "#0c4a6e"; ctx.fill();
+    // Scowl brow (thick line angled inward)
+    ctx.beginPath();
+    ctx.moveTo(ex - side * 5.5, eyeY - 6.5);
+    ctx.lineTo(ex + side * 2.5, eyeY - 4.5);
+    ctx.strokeStyle = "#0284c7"; ctx.lineWidth = 2.2; ctx.stroke();
+  }
+
+  // Frost crack lines on body
+  ctx.save(); ctx.globalAlpha = 0.30;
+  ctx.strokeStyle = "#bae6fd"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx - 4, cy + bob - 8); ctx.lineTo(cx + 2, cy + bob + 4); ctx.lineTo(cx + 8, cy + bob + 1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - 10, cy + bob + 2); ctx.lineTo(cx - 4, cy + bob + 8); ctx.stroke();
+  ctx.restore();
+
+  // Rim
+  ctx.beginPath(); ctx.ellipse(cx, cy + bob, w * 0.50, h * 0.47, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.5; ctx.stroke();
+}
+
+// ── Level 3: Shadow wraith / ghost ────────────────────────────────────────────
+function drawWraithEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number) {
+  const { x, y, width: w, height: h, facingRight, id } = e;
+  const cx = x + w / 2, cy = y + h / 2;
+  const bob = Math.sin(time * 1.8 + id * 2.1) * 5;
+  const dir = facingRight ? 1 : -1;
+
+  // Wispy tail tendrils
+  ctx.save(); ctx.globalAlpha = 0.30;
+  for (let t = 0; t < 3; t++) {
+    const tx = cx + (t - 1) * w * 0.22;
+    const waveAmp = 5 + t * 2;
+    ctx.beginPath(); ctx.moveTo(tx, cy + bob + h * 0.30);
+    for (let seg = 1; seg <= 6; seg++) {
+      const sy2 = cy + bob + h * 0.30 + seg * 7;
+      const sx2 = tx + Math.sin(time * 3 + t * 1.4 + seg) * waveAmp;
+      ctx.lineTo(sx2, sy2);
+    }
+    ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = 3 - t * 0.5; ctx.stroke();
+  }
+  ctx.restore();
+
+  // Body glow
+  ctx.save();
+  ctx.shadowColor = "#7c3aed"; ctx.shadowBlur = 18 + Math.sin(time * 2.2 + id) * 6;
+  ctx.globalAlpha = 0.82;
+  const g = ctx.createRadialGradient(cx - w * 0.14, cy + bob - h * 0.18, w * 0.04, cx, cy + bob, w * 0.52);
+  g.addColorStop(0, "#c4b5fd"); g.addColorStop(0.30, "#6d28d9");
+  g.addColorStop(0.65, "#2e1065"); g.addColorStop(1, "rgba(10,0,30,0)");
+  ctx.beginPath(); ctx.arc(cx, cy + bob, w * 0.48, 0, Math.PI * 2);
+  ctx.fillStyle = g; ctx.fill(); ctx.restore();
+
+  // Glowing eyes (no pupils — hollow stare)
+  const eyeOff = w * 0.17, eyeY = cy + bob - h * 0.10;
+  for (const side of [-1, 1]) {
+    const ex = cx + side * eyeOff + dir * 2;
+    // Outer glow
+    ctx.beginPath(); ctx.arc(ex, eyeY, 6, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(196,165,250,${0.18 + 0.12 * Math.sin(time * 4 + id + side)})`; ctx.fill();
+    // Core
+    ctx.beginPath(); ctx.arc(ex, eyeY, 4, 0, Math.PI * 2);
+    ctx.fillStyle = "#ddd6fe"; ctx.shadowColor = "#c4b5fd"; ctx.shadowBlur = 8; ctx.fill();
+    ctx.beginPath(); ctx.arc(ex, eyeY, 2, 0, Math.PI * 2);
+    ctx.fillStyle = "#1a0030"; ctx.shadowBlur = 0; ctx.fill();
+  }
+
+  // Jagged lower edge
+  ctx.save(); ctx.globalAlpha = 0.55;
+  ctx.beginPath(); ctx.moveTo(cx - w * 0.46, cy + bob + h * 0.15);
+  for (let j = 0; j < 6; j++) {
+    const jx = cx - w * 0.46 + j * (w * 0.92 / 5);
+    const jy = j % 2 === 0 ? cy + bob + h * 0.28 : cy + bob + h * 0.18;
+    ctx.lineTo(jx, jy);
+  }
+  ctx.lineTo(cx + w * 0.46, cy + bob + h * 0.15);
+  ctx.strokeStyle = "#6d28d9"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.restore();
+}
+
+// ── Level 4: Fire imp ─────────────────────────────────────────────────────────
+function drawFireImpEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number) {
+  const { x, y, width: w, height: h, facingRight, id } = e;
+  const cx = x + w / 2, cy = y + h / 2;
+  const wobble = Math.sin(time * 7 + id * 1.5) * 1.8;
+  const dir = facingRight ? 1 : -1;
+
+  // Shadow
+  ctx.beginPath();
+  ctx.ellipse(cx, y + h + 3, w * 0.40, 4, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(80,0,0,0.30)"; ctx.fill();
+
+  // Fire aura
+  ctx.save();
+  ctx.shadowColor = "#ff6000"; ctx.shadowBlur = 18 + Math.sin(time * 4 + id) * 8;
+  const g = ctx.createRadialGradient(cx - w * 0.14, cy - h * 0.14 + wobble, w * 0.04, cx, cy + wobble, w * 0.58);
+  g.addColorStop(0, "#fef9c3"); g.addColorStop(0.22, "#fb923c");
+  g.addColorStop(0.55, "#be123c"); g.addColorStop(1, "#7f1d1d");
+  ctx.beginPath(); ctx.ellipse(cx, cy + wobble, w * 0.50, h * 0.47, 0, 0, Math.PI * 2);
+  ctx.fillStyle = g; ctx.fill(); ctx.restore();
+
+  // Flame spikes on top (animated)
+  const flameColors = ["#fef08a", "#fb923c", "#dc2626"];
+  for (let i = 0; i < 3; i++) {
+    const fx = cx + (i - 1) * w * 0.26;
+    const fy = cy + wobble - h * 0.34;
+    const flicker = Math.sin(time * 10 + id * 2 + i * 1.8) * 3;
+    const fh = 14 + (i === 1 ? 5 : 0) + flicker;
+    for (let f = 0; f < 3; f++) {
+      ctx.beginPath();
+      ctx.moveTo(fx - 4 + f * 2, fy);
+      ctx.bezierCurveTo(fx - 6 + f, fy - fh * 0.5, fx + 2 + f, fy - fh * 0.7, fx, fy - fh);
+      ctx.bezierCurveTo(fx - 2 + f, fy - fh * 0.6, fx + 5 - f, fy - fh * 0.3, fx + 4 - f, fy);
+      ctx.closePath();
+      ctx.fillStyle = flameColors[f];
+      ctx.globalAlpha = 0.6 + f * 0.15; ctx.fill(); ctx.globalAlpha = 1;
+    }
+  }
+
+  // Horns
+  for (const side of [-1, 1]) {
+    const hx = cx + side * w * 0.30;
+    const hy = cy + wobble - h * 0.35;
+    ctx.beginPath();
+    ctx.moveTo(hx - side * 4, hy + 2);
+    ctx.lineTo(hx + side * 8, hy - 12);
+    ctx.lineTo(hx + side * 2, hy - 1);
+    ctx.closePath();
+    ctx.fillStyle = "#7f1d1d"; ctx.fill();
+  }
+
+  // Eyes (fierce orange glow)
+  const eyeOff = w * 0.17, eyeY = cy + wobble - h * 0.09;
+  for (const side of [-1, 1]) {
+    const ex = cx + side * eyeOff;
+    ctx.beginPath(); ctx.arc(ex, eyeY, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff7ed"; ctx.fill();
+    ctx.beginPath(); ctx.arc(ex + dir * 1.5, eyeY + 1, 3, 0, Math.PI * 2);
+    ctx.fillStyle = "#c2410c"; ctx.shadowColor = "#ff6000"; ctx.shadowBlur = 5; ctx.fill();
+    // Angry brow (V-shape inward)
+    ctx.beginPath();
+    ctx.moveTo(ex - side * 6, eyeY - 7);
+    ctx.lineTo(ex + side * 3, eyeY - 4);
+    ctx.strokeStyle = "#7f1d1d"; ctx.lineWidth = 2.2; ctx.shadowBlur = 0; ctx.stroke();
+  }
+
+  // Rim
+  ctx.beginPath(); ctx.ellipse(cx, cy + wobble, w * 0.50, h * 0.47, 0, 0, Math.PI * 2);
   ctx.strokeStyle = "#7f1d1d"; ctx.lineWidth = 1.5; ctx.stroke();
+}
+
+// ── Level 6 / dimension: glitch entity ────────────────────────────────────────
+function drawGlitchEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number) {
+  const { x, y, width: w, height: h, facingRight, id } = e;
+  const cx = x + w / 2, cy = y + h / 2;
+  const dir = facingRight ? 1 : -1;
+  const glitch = Math.sin(time * 18 + id * 3.7);
+
+  // Shadow
+  ctx.beginPath();
+  ctx.ellipse(cx, y + h + 3, w * 0.38, 4, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(80,0,80,0.28)"; ctx.fill();
+
+  // Glitch offset fragment copies
+  ctx.save();
+  for (let g2 = 0; g2 < 3; g2++) {
+    const offX = (Math.sin(time * 22 + id + g2 * 1.7) > 0.6) ? (g2 % 2 === 0 ? -8 : 8) : 0;
+    const offY = (Math.sin(time * 17 + id + g2 * 2.3) > 0.5) ? (g2 === 1 ? -4 : 3) : 0;
+    if (offX === 0 && offY === 0) continue;
+    ctx.globalAlpha = 0.28;
+    ctx.beginPath(); ctx.ellipse(cx + offX, cy + offY, w * 0.46, h * 0.44, 0, 0, Math.PI * 2);
+    ctx.fillStyle = g2 % 2 === 0 ? "#cc00ff" : "#00ffcc"; ctx.fill();
+  }
+  ctx.globalAlpha = 1; ctx.restore();
+
+  // Body
+  ctx.save();
+  ctx.shadowColor = "#9333ea"; ctx.shadowBlur = 12 + glitch * 5;
+  const bg = ctx.createRadialGradient(cx - w * 0.15, cy - h * 0.15, w * 0.04, cx, cy, w * 0.52);
+  bg.addColorStop(0, "#e9d5ff"); bg.addColorStop(0.28, "#7c3aed");
+  bg.addColorStop(0.60, "#1a0030"); bg.addColorStop(1, "#0a0010");
+  ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.50, h * 0.47, 0, 0, Math.PI * 2);
+  ctx.fillStyle = bg; ctx.fill(); ctx.restore();
+
+  // Pixel scan-line tears across body
+  ctx.save(); ctx.globalAlpha = 0.35;
+  for (let scan = 0; scan < 4; scan++) {
+    const scanY = cy - h * 0.30 + scan * h * 0.20;
+    if (Math.sin(time * 14 + id + scan * 2.2) > 0.3) {
+      const offX2 = (scan % 2 === 0 ? 1 : -1) * 6;
+      ctx.fillStyle = scan % 2 === 0 ? "#cc44ff" : "#44ffee";
+      ctx.fillRect(cx - w * 0.40 + offX2, scanY, w * 0.80, 3);
+    }
+  }
+  ctx.globalAlpha = 1; ctx.restore();
+
+  // Eyes: red X marks
+  const eyeOff = w * 0.17, eyeY = cy - h * 0.09;
+  for (const side of [-1, 1]) {
+    const ex = cx + side * eyeOff + dir * 1.5;
+    ctx.save();
+    ctx.translate(ex, eyeY);
+    ctx.strokeStyle = "#ff2244"; ctx.lineWidth = 2.5;
+    ctx.shadowColor = "#ff0000"; ctx.shadowBlur = 6;
+    ctx.beginPath(); ctx.moveTo(-4, -4); ctx.lineTo(4, 4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(4, -4); ctx.lineTo(-4, 4); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Corrupted rim
+  ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.50, h * 0.47, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(${glitch > 0 ? "204,0,255" : "0,255,204"},0.55)`; ctx.lineWidth = 1.5; ctx.stroke();
 }
 
 function drawErrorOverlay(
