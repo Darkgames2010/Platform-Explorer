@@ -16,13 +16,10 @@ export function useGameLoop(
   abilityPressed: React.MutableRefObject<boolean>,
   ability: AbilityId
 ) {
-  const rafRef    = useRef<number>(0);
+  const rafRef      = useRef<number>(0);
   const lastTimeRef = useRef<number | null>(null);
   const abilityRef  = useRef<AbilityId>(ability);
   abilityRef.current = ability;
-
-  // Sounds queued inside the state updater, played immediately after
-  const sfxQueueRef = useRef<string[]>([]);
 
   const loop = useCallback(
     (timestamp: number) => {
@@ -31,78 +28,68 @@ export function useGameLoop(
       const dt = Math.min(rawDt, 0.05);
       lastTimeRef.current = timestamp;
 
-      sfxQueueRef.current = [];
+      // ── Compute state synchronously from the mutable ref ─────────────────
+      // (React 18 batches setState updaters async; we must detect events here
+      //  before handing the result off to React, so sounds fire correctly.)
+      const prev = getState();
+      const ab   = abilityRef.current;
+      let next   = updateGame(prev, keys.current, dt, ab);
 
-      setState((prev) => {
-        const ab  = abilityRef.current;
-        const sfx = sfxQueueRef.current;
+      // ── Per-frame event detection ─────────────────────────────────────────
+      const sfxQueue: string[] = [];
 
-        let next = updateGame(prev, keys.current, dt, ab);
+      if (prev.player.slamming && !prev.player.onGround && next.player.onGround) {
+        sfxQueue.push("slamLand");
+      }
+      if (prev.player.shieldActive && !next.player.shieldActive) {
+        sfxQueue.push("shieldAbsorb");
+      }
+      if (prev.hitFlash <= 0 && next.hitFlash > 0.5) {
+        sfxQueue.push("hit");
+      }
+      if (next.collectedCoins > prev.collectedCoins) {
+        sfxQueue.push("coin");
+      }
+      const prevActive = prev.checkpoints.filter((c) => c.activated).length;
+      const nextActive = next.checkpoints.filter((c) => c.activated).length;
+      if (nextActive > prevActive) sfxQueue.push("checkpoint");
+      if (!prev.completed && next.completed) sfxQueue.push("complete");
 
-        // ── Per-frame event detection (on updateGame result) ────────────────
+      // ── Jump input ────────────────────────────────────────────────────────
+      if (jumpPressed.current) {
+        const prevVelY     = next.player.velY;
+        const prevCount    = next.player.jumpCount;
+        const wasWallSlide = next.player.wallSliding;
 
-        // Slam land
-        if (prev.player.slamming && !prev.player.onGround && next.player.onGround) {
-          sfx.push("slamLand");
+        next = handleJump(next, ab);
+        jumpPressed.current = false;
+
+        const didJump = next.player.velY < prevVelY - 1 && next.player.velY < 0;
+        if (didJump) {
+          if (wasWallSlide)                                           sfxQueue.push("wallJump");
+          else if (next.player.jumpCount > prevCount && next.player.jumpCount > 1) sfxQueue.push("doubleJump");
+          else                                                         sfxQueue.push("jump");
         }
+      }
 
-        // Shield absorbed a hit (shieldActive flipped to false)
-        if (prev.player.shieldActive && !next.player.shieldActive) {
-          sfx.push("shieldAbsorb");
-        }
+      // ── Ability input ─────────────────────────────────────────────────────
+      if (abilityPressed.current) {
+        const wasDashing  = next.player.isDashing;
+        const wasSlamming = next.player.slamming;
 
-        // Hit / death (hitFlash jumps up from zero)
-        if (prev.hitFlash <= 0 && next.hitFlash > 0.5) {
-          sfx.push("hit");
-        }
+        next = handleAbility(next, ab);
+        abilityPressed.current = false;
 
-        // Coin collected (one sound even if multiple coins this frame)
-        if (next.collectedCoins > prev.collectedCoins) {
-          sfx.push("coin");
-        }
+        if (!wasDashing  && next.player.isDashing) sfxQueue.push("dash");
+        if (!wasSlamming && next.player.slamming)  sfxQueue.push("slam");
+      }
 
-        // Checkpoint activated
-        const prevActive = prev.checkpoints.filter((c) => c.activated).length;
-        const nextActive = next.checkpoints.filter((c) => c.activated).length;
-        if (nextActive > prevActive) sfx.push("checkpoint");
+      // ── Commit to React (pass computed value, bypass double-invoke risk) ──
+      const committed = next;
+      setState(() => committed);
 
-        // Level complete
-        if (!prev.completed && next.completed) sfx.push("complete");
-
-        // ── Jump input ──────────────────────────────────────────────────────
-        if (jumpPressed.current) {
-          const prevVelY     = next.player.velY;
-          const prevCount    = next.player.jumpCount;
-          const wasWallSlide = next.player.wallSliding;
-
-          next = handleJump(next, ab);
-          jumpPressed.current = false;
-
-          const didJump = next.player.velY < prevVelY - 1 && next.player.velY < 0;
-          if (didJump) {
-            if (wasWallSlide)               sfx.push("wallJump");
-            else if (next.player.jumpCount > prevCount && next.player.jumpCount > 1) sfx.push("doubleJump");
-            else                             sfx.push("jump");
-          }
-        }
-
-        // ── Ability input ───────────────────────────────────────────────────
-        if (abilityPressed.current) {
-          const wasDashing  = next.player.isDashing;
-          const wasSlamming = next.player.slamming;
-
-          next = handleAbility(next, ab);
-          abilityPressed.current = false;
-
-          if (!wasDashing  && next.player.isDashing) sfx.push("dash");
-          if (!wasSlamming && next.player.slamming)  sfx.push("slam");
-        }
-
-        return next;
-      });
-
-      // Play all queued sounds (outside the updater to avoid React StrictMode issues)
-      for (const s of sfxQueueRef.current) {
+      // ── Play sounds (synchronously, after state is computed) ──────────────
+      for (const s of sfxQueue) {
         switch (s) {
           case "jump":          sfxJump();          break;
           case "doubleJump":    sfxDoubleJump();    break;
@@ -117,11 +104,10 @@ export function useGameLoop(
           case "complete":      sfxComplete();      break;
         }
       }
-      sfxQueueRef.current = [];
 
       rafRef.current = requestAnimationFrame(loop);
     },
-    [setState, keys, jumpPressed, abilityPressed]
+    [getState, setState, keys, jumpPressed, abilityPressed]
   );
 
   useEffect(() => {
