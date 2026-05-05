@@ -97,16 +97,14 @@ export default function SaveSlotPicker({ onSwitch, onClose }: Props) {
                   </div>
                 </button>
 
-                {/* Reset button */}
-                {!summary.isEmpty && (
-                  <button
-                    onClick={(e) => { e.stopPropagation(); setConfirmReset(i); }}
-                    title="Reset this save file"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center rounded-lg text-slate-600 hover:text-red-400 hover:bg-red-900/20 transition-all"
-                  >
-                    🗑
-                  </button>
-                )}
+                {/* Reset button — always visible so any slot can be cleared */}
+                <button
+                  onClick={(e) => { e.stopPropagation(); setConfirmReset(i); }}
+                  title="Reset this save file"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center rounded-lg transition-all text-slate-600 hover:text-red-400 hover:bg-red-900/20"
+                >
+                  🗑
+                </button>
               </div>
             );
           })}
