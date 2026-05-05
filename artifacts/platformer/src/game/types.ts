@@ -44,6 +44,10 @@ export interface Enemy {
   flying?: boolean;
   shootTimer?: number;    // counts down; fires when ≤ 0
   shootInterval?: number; // seconds between shots
+  /** True while the enemy is dead — invisible and non-colliding */
+  dead?: boolean;
+  /** Counts down from ENEMY_RESPAWN_TIME; clears dead when it reaches 0 */
+  respawnTimer?: number;
 }
 
 export interface Projectile {

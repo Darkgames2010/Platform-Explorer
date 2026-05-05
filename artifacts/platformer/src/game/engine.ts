@@ -191,6 +191,7 @@ export const DASH_SPEED = 560;
 export const DASH_DURATION = 0.26;
 export const DASH_COOLDOWN = 2.0;
 export const SLAM_COOLDOWN = 10.0;
+export const ENEMY_RESPAWN_TIME = 5.0;   // seconds before a killed enemy reappears
 
 // Smooth gameplay constants
 export const COYOTE_TIME = 0.10;       // seconds you can jump after walking off a ledge
@@ -473,6 +474,16 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   let nextProjectileId = state.nextProjectileId;
   const newProjectiles: Projectile[] = [];
   let enemies = state.enemies.map((e) => {
+    // Dead enemy: tick the respawn countdown, revive when it expires
+    if (e.dead) {
+      const respawnTimer = (e.respawnTimer ?? 0) - dt;
+      if (respawnTimer <= 0) {
+        // Revive at the left edge of the patrol zone
+        return { ...e, dead: false, respawnTimer: 0, x: e.minX, velX: e.speed, facingRight: true };
+      }
+      return { ...e, respawnTimer };
+    }
+
     let { x, velX, facingRight } = e;
     x += velX * dt;
     if (x <= e.minX)            { x = e.minX; velX =  e.speed; facingRight = true; }
@@ -511,10 +522,13 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     p.slamming = false;
     const slamCx = p.x + p.width / 2, slamCy = p.y + p.height;
     const slamR = 90;
-    enemies = enemies.filter((e) => {
+    enemies = enemies.map((e) => {
       const ecx = e.x + e.width / 2, ecy = e.y + e.height / 2;
       const dx = ecx - slamCx, dy = ecy - slamCy;
-      return dx * dx + dy * dy >= slamR * slamR;
+      if (dx * dx + dy * dy < slamR * slamR) {
+        return { ...e, dead: true, respawnTimer: ENEMY_RESPAWN_TIME };
+      }
+      return e;
     });
     slamLanded = true;
     slamImpactX = slamCx;
@@ -525,12 +539,15 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   // 12. Enemy collision → stomp (passive) or respawn
   if (hitFlash <= 0) {
     for (const e of enemies) {
+      if (e.dead) continue;   // dead enemies don't collide
       if (rectsOverlap(p, e)) {
         // Passive stomp: player falls onto the top portion of an enemy → kill it + bounce
         const playerBottom = p.y + p.height;
         const stompZone = e.y + e.height * 0.38;
         if (p.velY > 30 && playerBottom <= stompZone) {
-          enemies = enemies.filter((en) => en.id !== e.id);
+          enemies = enemies.map((en) =>
+            en.id === e.id ? { ...en, dead: true, respawnTimer: ENEMY_RESPAWN_TIME } : en
+          );
           p.velY = -480;   // small bounce so the player feels the impact
           break;
         }

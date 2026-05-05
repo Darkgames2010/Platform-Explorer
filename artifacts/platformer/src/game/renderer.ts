@@ -595,8 +595,9 @@ export function renderGame(
     ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
   }
 
-  // Enemies (ground) + flying enemies + projectiles
+  // Enemies (ground) + flying enemies + projectiles — skip dead ones
   for (const e of enemies) {
+    if (e.dead) continue;
     if (e.flying) drawFlyingEnemy(ctx, e, time, theme, levelId);
     else drawEnemy(ctx, e, time, theme, levelId);
   }
