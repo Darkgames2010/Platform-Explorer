@@ -109,61 +109,92 @@ function flyingEnemy(
 
 export const LEVELS: LevelDef[] = [
   // ── TUTORIAL LEVEL ───────────────────────────────────────────────────────────
+  //
+  //  4 separate passages, each teaching one mechanic.
+  //  Each sign board is placed right next to the thing it describes.
+  //
+  //  ┌─ PASSAGE 1 ─┐ gap ┌─ PASSAGE 2 ─┐ gap ┌─ PASSAGE 3 ─┐ gap ┌─ PASSAGE 4 ──────────────────────┐
+  //  │ Move & Jump │     │   Enemy      │     │   Spikes     │     │ Wall Jump (left pillar→spike pit  │
+  //  │ (small gap) │     │ (stomp plat) │     │ (3 strips)   │     │  →right pillar, exit to goal)     │
+  //  └─────────────┘     └─────────────┘     └──────────────┘     └───────────────────────────────────┘
   {
     id: 0,
     name: "Tutorial Zone",
     subtitle: "Learn the basics",
     difficulty: 1,
     theme: THEMES[0],
-    worldWidth: 3000,
+    worldWidth: 3360,
     tutorialHints: [
-      { x: 150,  text: "Move & Jump",   subtext: "← → to move  ·  Space / ↑ to jump" },
-      { x: 1010, text: "Enemies!",      subtext: "Stomp from above — or run away!" },
-      { x: 1820, text: "Spikes!",       subtext: "They are deadly — jump over them!" },
-      { x: 2480, text: "Wall Jump!",    subtext: "Press jump while sliding on a wall" },
+      // sign sits right before the first gap — teaches jumping
+      { x: 210,  text: "Move & Jump",  subtext: "← → to move  ·  Space / ↑ to jump" },
+      // sign hovers directly above the enemy's patrol path
+      { x: 1210, text: "Enemy!",       subtext: "Stomp from above to defeat it!" },
+      // sign is right beside the first spike strip
+      { x: 1826, text: "Spikes!",      subtext: "Jump over them — they are deadly!" },
+      // sign is at the entry of the wall-jump corridor, next to the left pillar
+      { x: 2630, text: "Wall Jump!",   subtext: "Slide a wall, then press jump!" },
     ],
     buildPlatforms: (ch) => [
-      // ── Ground segments ───────────────────────────────────────────────────────
-      { id: 0, x: 0,    y: ch - 60,  width: 820,  height: 60 },   // intro
-      { id: 1, x: 940,  y: ch - 60,  width: 680,  height: 60 },   // enemy zone (120px gap)
-      { id: 2, x: 1740, y: ch - 60,  width: 560,  height: 60 },   // spike zone (120px gap)
-      { id: 3, x: 2420, y: ch - 60,  width: 580,  height: 60 },   // wall-jump zone (120px gap)
-      // ── Elevated platforms ────────────────────────────────────────────────────
-      { id: 4, x: 100,  y: ch - 180, width: 140,  height: 20, color: "#4ade80" }, // intro coins
-      { id: 5, x: 970,  y: ch - 200, width: 120,  height: 20, color: "#4ade80" }, // enemy upper
-      { id: 6, x: 1360, y: ch - 200, width: 130,  height: 20, color: "#4ade80" }, // pre-spike
-      { id: 7, x: 1790, y: ch - 170, width: 120,  height: 20, color: "#4ade80" }, // over spike 1
-      { id: 8, x: 1970, y: ch - 170, width: 120,  height: 20, color: "#4ade80" }, // over spike 2
-      // ── Wall-jump demo ─────────────────────────────────────────────────────────
-      //    Tall sign-wall at left edge of Ground 3; bottom flush with ground surface
-      { id: 9,  x: 2418, y: ch - 220, width: 22,  height: 160, color: "#4ade80" },
-      //    Bonus platform — only reachable by wall-jumping off the sign-wall's left face
-      { id: 10, x: 2200, y: ch - 260, width: 200, height: 20,  color: "#fbbf24" },
-      // ── Spike strips ──────────────────────────────────────────────────────────
-      spike(200, 1836, ch),
-      spike(201, 2006, ch),
+      // ── PASSAGE 1 : Move & Jump ───────────────────────────────────────────────
+      //   Flat intro ground, then a 110 px gap forces the first jump.
+      { id: 0,  x: 0,    y: ch - 60,  width: 360,  height: 60 },           // run-up
+      { id: 1,  x: 470,  y: ch - 60,  width: 260,  height: 60 },           // landing (gap = 110 px)
+      //   Elevated shelf with coins — invites the player to explore height
+      { id: 10, x: 80,   y: ch - 190, width: 150,  height: 20, color: "#4ade80" },
+
+      // ── PASSAGE 2 : Enemy ─────────────────────────────────────────────────────
+      //   150 px gap separates this passage from the previous one.
+      { id: 2,  x: 880,  y: ch - 60,  width: 680,  height: 60 },           // enemy ground
+      //   Stomp platform directly above the enemy's patrol zone
+      { id: 11, x: 1090, y: ch - 210, width: 190,  height: 20, color: "#4ade80" },
+
+      // ── PASSAGE 3 : Spikes ────────────────────────────────────────────────────
+      { id: 3,  x: 1710, y: ch - 60,  width: 640,  height: 60 },           // spike ground
+      //   Three jump platforms — one above each spike strip
+      { id: 12, x: 1788, y: ch - 175, width: 110,  height: 20, color: "#4ade80" },
+      { id: 13, x: 1958, y: ch - 175, width: 110,  height: 20, color: "#4ade80" },
+      { id: 14, x: 2128, y: ch - 175, width: 110,  height: 20, color: "#4ade80" },
+      //   Three spike strips on the ground surface
+      spike(200, 1800, ch),
+      spike(201, 1970, ch),
+      spike(202, 2140, ch),
+
+      // ── PASSAGE 4 : Wall Jump ─────────────────────────────────────────────────
+      //   Small entry platform leads right up to the left pillar.
+      { id: 4,  x: 2500, y: ch - 60,  width: 230,  height: 60 },           // entry ground
+      //   LEFT PILLAR — player slides its right (inner) face at x = 2752
+      { id: 15, x: 2730, y: ch - 280, width: 22,   height: 220, color: "#4ade80" },
+      //   Spike pit fills the entire floor between the two pillars — must wall-jump!
+      { id: 220, x: 2752, y: ch - 76, width: 126,  height: 16,  spikes: true },
+      //   RIGHT PILLAR — player clears this or slides its left (inner) face at x = 2878
+      { id: 16, x: 2878, y: ch - 280, width: 22,   height: 220, color: "#4ade80" },
+      //   Exit ground — accessible after clearing the right pillar
+      { id: 5,  x: 2900, y: ch - 60,  width: 460,  height: 60 },           // exit / goal area
     ],
     buildCoins: (ch) => [
-      // Intro
-      coin(0, 80,  ch - 100), coin(1, 130, ch - 100), coin(2, 180, ch - 100),
-      coin(3, 140, ch - 220), coin(4, 195, ch - 220),
-      // Enemy zone
-      coin(5,  995, ch - 240), coin(6,  1040, ch - 240),
-      coin(7,  1380, ch - 240), coin(8,  1440, ch - 240),
-      // Spike zone (on jump platforms)
-      coin(9,  1820, ch - 210), coin(10, 1870, ch - 210),
-      coin(11, 2000, ch - 210), coin(12, 2050, ch - 210),
-      // Final ground
-      coin(13, 2470, ch - 100), coin(14, 2530, ch - 100), coin(15, 2590, ch - 100),
-      // Wall-jump bonus coins (on the golden platform)
-      coin(16, 2260, ch - 300), coin(17, 2310, ch - 300), coin(18, 2360, ch - 300),
+      // Passage 1 — trail leading toward the gap, two on the elevated shelf
+      coin(0,  100, ch - 100), coin(1,  190, ch - 100), coin(2,  300, ch - 100),
+      coin(3,  120, ch - 235), coin(4,  195, ch - 235),
+      // Passage 2 — three coins on the stomp platform (reward for jumping up)
+      coin(5,  1120, ch - 255), coin(6,  1185, ch - 255), coin(7,  1250, ch - 255),
+      // Passage 3 — one coin above each jump platform
+      coin(8,  1843, ch - 215),
+      coin(9,  2013, ch - 215),
+      coin(10, 2183, ch - 215),
+      // Passage 4 — coins on pillar tops + one mid-air in the spike-pit crossing
+      coin(11, 2741, ch - 300),   // top of left pillar
+      coin(12, 2815, ch - 190),   // mid-air (reachable only during the wall-jump arc)
+      coin(13, 2889, ch - 300),   // top of right pillar
+      // Exit ground — loose coins leading to the goal
+      coin(14, 2960, ch - 100), coin(15, 3040, ch - 100), coin(16, 3120, ch - 100),
     ],
-    buildEnemies: (ch) => [
-      enemy(0, 1060, 950, 1590, 60, ch - 92),
+    buildEnemies: (_ch) => [
+      // Single ground enemy patrols between x = 960 and x = 1500
+      enemy(0, 1060, 960, 1500, 60, _ch - 92),
     ],
     buildCheckpoints: (ch) => [
-      { id: 0, x: 1740, y: ch - 60, activated: false },
-      { id: 1, x: 2420, y: ch - 60, activated: false },
+      { id: 0, x: 1710, y: ch - 60, activated: false },  // before spike passage
+      { id: 1, x: 2500, y: ch - 60, activated: false },  // before wall-jump passage
     ],
   },
 
