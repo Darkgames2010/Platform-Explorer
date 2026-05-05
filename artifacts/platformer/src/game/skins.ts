@@ -57,11 +57,13 @@ export interface SkinSave {
   customColors: CustomColors;
 }
 
+import { slotKey, getActiveSlot } from "./saveSlots";
+
 const SKIN_SAVE_KEY = "platformer_skins_v1";
 
 export function loadSkinData(): SkinSave {
   try {
-    const raw = localStorage.getItem(SKIN_SAVE_KEY);
+    const raw = localStorage.getItem(slotKey(SKIN_SAVE_KEY, getActiveSlot()));
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<SkinSave>;
       return {
@@ -76,7 +78,7 @@ export function loadSkinData(): SkinSave {
 }
 
 export function saveSkinData(save: SkinSave) {
-  try { localStorage.setItem(SKIN_SAVE_KEY, JSON.stringify(save)); } catch {}
+  try { localStorage.setItem(slotKey(SKIN_SAVE_KEY, getActiveSlot()), JSON.stringify(save)); } catch {}
 }
 
 export function resolveActiveSkin(save: SkinSave): Skin {

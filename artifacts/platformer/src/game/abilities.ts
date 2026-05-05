@@ -44,11 +44,13 @@ export const ABILITIES: AbilityDef[] = [
   },
 ];
 
+import { slotKey, getActiveSlot } from "./saveSlots";
+
 const ABILITY_SAVE_KEY = "platformer_ability_v1";
 
 export function loadAbility(): AbilityId {
   try {
-    const raw = localStorage.getItem(ABILITY_SAVE_KEY);
+    const raw = localStorage.getItem(slotKey(ABILITY_SAVE_KEY, getActiveSlot()));
     if (raw && (["dash", "double_jump", "shield", "slam"] as string[]).includes(raw)) {
       return raw as AbilityId;
     }
@@ -57,5 +59,5 @@ export function loadAbility(): AbilityId {
 }
 
 export function saveAbility(id: AbilityId): void {
-  try { localStorage.setItem(ABILITY_SAVE_KEY, id); } catch {}
+  try { localStorage.setItem(slotKey(ABILITY_SAVE_KEY, getActiveSlot()), id); } catch {}
 }

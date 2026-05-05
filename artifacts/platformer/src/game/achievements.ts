@@ -84,6 +84,8 @@ export function isAchievementUnlocked(id: string, ctx: AchievementContext): bool
 
 // ── Save / load ────────────────────────────────────────────────────────────────
 
+import { slotKey, getActiveSlot } from "./saveSlots";
+
 const ACH_KEY = "platformer_achievements_v1";
 
 export interface AchievementSave {
@@ -92,7 +94,7 @@ export interface AchievementSave {
 
 export function loadAchievementSave(): AchievementSave {
   try {
-    const raw = localStorage.getItem(ACH_KEY);
+    const raw = localStorage.getItem(slotKey(ACH_KEY, getActiveSlot()));
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AchievementSave>;
       return { claimed: parsed.claimed ?? [] };
@@ -102,7 +104,7 @@ export function loadAchievementSave(): AchievementSave {
 }
 
 export function saveAchievementSave(save: AchievementSave) {
-  try { localStorage.setItem(ACH_KEY, JSON.stringify(save)); } catch {}
+  try { localStorage.setItem(slotKey(ACH_KEY, getActiveSlot()), JSON.stringify(save)); } catch {}
 }
 
 export function computeAchievementCoins(claimed: string[]): number {

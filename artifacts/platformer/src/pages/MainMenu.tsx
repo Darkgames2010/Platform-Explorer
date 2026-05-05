@@ -5,6 +5,8 @@ import type { CustomColors, Skin } from "@/game/skins";
 import { drawPlayerSkin } from "@/game/costumes";
 import { ABILITIES } from "@/game/abilities";
 import type { AbilityId } from "@/game/abilities";
+import SaveSlotPicker from "@/pages/SaveSlotPicker";
+import { NUM_SLOTS } from "@/game/saveSlots";
 
 const _CUSTOM_SKIN_ID = CUSTOM_SKIN_ID;
 
@@ -23,6 +25,8 @@ interface Props {
   activeSkin: Skin;
   activeAbility: AbilityId;
   onChangeAbility: (id: AbilityId) => void;
+  activeSlot: number;
+  onSwitchSlot: (slot: number) => void;
 }
 
 function AbilityModal({
@@ -303,14 +307,17 @@ function ColorModal({
   );
 }
 
+const SLOT_ICONS = ["🟠", "🔵", "🟢"];
+
 export default function MainMenu({
   onSelectLevel, onOpenStore, onOpenAchievements, completedLevels, coinsByLevel, bestTimesByLevel,
   secretUnlocked, wallet, activeSkinId, customColors, onChangeColors, activeSkin,
-  activeAbility, onChangeAbility,
+  activeAbility, onChangeAbility, activeSlot, onSwitchSlot,
 }: Props) {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showColorModal, setShowColorModal] = useState(false);
   const [showAbilityModal, setShowAbilityModal] = useState(false);
+  const [showSlotPicker, setShowSlotPicker] = useState(false);
 
   const abilityDef = ABILITIES.find((a) => a.id === activeAbility)!
 
@@ -343,6 +350,12 @@ export default function MainMenu({
           activeAbility={activeAbility}
           onChangeAbility={onChangeAbility}
           onClose={() => setShowAbilityModal(false)}
+        />
+      )}
+      {showSlotPicker && (
+        <SaveSlotPicker
+          onSwitch={onSwitchSlot}
+          onClose={() => setShowSlotPicker(false)}
         />
       )}
 
@@ -401,6 +414,18 @@ export default function MainMenu({
           }}
         >
           {abilityDef.icon} {abilityDef.name}
+        </button>
+        <button
+          onClick={() => setShowSlotPicker(true)}
+          className="flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm transition-all hover:scale-105 active:scale-95 relative ml-auto"
+          style={{
+            background: "rgba(255,255,255,0.04)",
+            border: "1px solid rgba(255,255,255,0.1)",
+            color: "#94a3b8",
+          }}
+          title={`Save file ${activeSlot + 1} of ${NUM_SLOTS}`}
+        >
+          {SLOT_ICONS[activeSlot]} File {activeSlot + 1}
         </button>
       </div>
 

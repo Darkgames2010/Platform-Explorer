@@ -13,6 +13,7 @@ import {
   loadAchievementSave, saveAchievementSave, computeAchievementCoins,
   isAchievementUnlocked, ACHIEVEMENTS,
 } from "@/game/achievements";
+import { getActiveSlot, setActiveSlot } from "@/game/saveSlots";
 import { startMenuMusic, stopMusic } from "@/game/music";
 
 type Screen = "menu" | "game" | "store" | "credits" | "achievements";
@@ -114,6 +115,17 @@ export default function App() {
     setActiveAbility(id);
     saveAbility(id);
   }, []);
+
+  const handleSwitchSlot = useCallback((slot: number) => {
+    setActiveSlot(slot);
+    setProgress(loadProgress());
+    setSkinSave(loadSkinData());
+    setActiveAbility(loadAbility());
+    setAchievementSave(loadAchievementSave());
+  }, []);
+
+  // expose active slot for the picker badge
+  const [, forceSlotRedraw] = useState(getActiveSlot);
 
   const completedLevels = new Set(
     Object.entries(progress).filter(([, v]) => v.completed).map(([k]) => Number(k))
@@ -255,6 +267,8 @@ export default function App() {
       activeSkin={activeSkin}
       activeAbility={activeAbility}
       onChangeAbility={handleChangeAbility}
+      activeSlot={getActiveSlot()}
+      onSwitchSlot={(slot) => { handleSwitchSlot(slot); forceSlotRedraw(slot); }}
     />
   );
 }
