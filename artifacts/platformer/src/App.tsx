@@ -4,7 +4,7 @@ import Game from "@/pages/Game";
 import Store from "@/pages/Store";
 import Credits from "@/pages/Credits";
 import Achievements from "@/pages/Achievements";
-import { MAIN_LEVEL_IDS } from "@/game/levels";
+import { MAIN_LEVEL_IDS, TUTORIAL_LEVEL_ID } from "@/game/levels";
 import { SKINS, loadSkinData, saveSkinData, SkinSave, resolveActiveSkin, CUSTOM_SKIN_ID } from "@/game/skins";
 import type { CustomColors } from "@/game/skins";
 import { loadAbility, saveAbility } from "@/game/abilities";
@@ -118,10 +118,18 @@ export default function App() {
 
   const handleSwitchSlot = useCallback((slot: number) => {
     setActiveSlot(slot);
-    setProgress(loadProgress());
+    const newProgress = loadProgress();
+    setProgress(newProgress);
     setSkinSave(loadSkinData());
     setActiveAbility(loadAbility());
     setAchievementSave(loadAchievementSave());
+    // If the new slot is empty (brand-new file), start from the tutorial
+    if (Object.keys(newProgress).length === 0) {
+      setCurrentLevel(TUTORIAL_LEVEL_ID);
+      setScreen("game");
+    } else {
+      setScreen("menu");
+    }
   }, []);
 
   // expose active slot for the picker badge
