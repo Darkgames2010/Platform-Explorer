@@ -32,7 +32,6 @@ export const SKINS: Skin[] = [
   {
     id: "white_hole", name: "White Hole", description: "The weight of nothing",
     price: 0, bodyColor: "#e0f9ff", eyeColor: "#ffffff", pupilColor: "#000000",
-    unlockHint: "100% complete: all levels, coins & achievements",
   },
 ];
 
