@@ -315,7 +315,8 @@ export function renderGame(
 ) {
   const { canvasWidth, canvasHeight, cameraX, player, platforms, coins, enemies,
           checkpoints, collectedCoins, totalCoins, levelId, completed, completionTimer,
-          hitFlash, checkpointFlash, lavaVents, fireballs, iceBalls, projectiles, glitchTimer } = state;
+          hitFlash, checkpointFlash, lavaVents, fireballs, iceBalls, projectiles, glitchTimer,
+          voiceLineTimer } = state;
   const glitchPhase = state.glitchPhase ?? 0;
   const crackProgress = state.crackProgress ?? 0;
   const theme: LevelTheme = THEMES[levelId] ?? THEMES[1];
@@ -801,6 +802,32 @@ export function renderGame(
   if (hitFlash > 0) {
     ctx.fillStyle = `rgba(220,38,38,${Math.min(hitFlash, 0.4)})`;
     ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+  }
+
+  // White-hole voice line overlay
+  const wvlt = voiceLineTimer ?? 0;
+  if (wvlt > 0) {
+    const fadeIn  = wvlt > 2.5 ? (3.0 - wvlt) / 0.5 : 1;
+    const fadeOut = wvlt < 0.8 ? wvlt / 0.8 : 1;
+    const alpha   = Math.min(fadeIn, fadeOut);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const lineH = 52;
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.beginPath();
+    ctx.roundRect(canvasWidth / 2 - 240, canvasHeight / 2 - lineH / 2 - 6, 480, lineH + 12, 10);
+    ctx.fill();
+    ctx.shadowColor = "#e0f9ff";
+    ctx.shadowBlur = 22;
+    ctx.font = "italic bold 19px sans-serif";
+    ctx.fillStyle = "#f0faff";
+    ctx.fillText("\"Aren't you tired of fighting?\"", canvasWidth / 2, canvasHeight / 2);
+    ctx.shadowBlur = 0;
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "left";
+    ctx.restore();
   }
 
   // Screen glitch (phase 1 build-up)

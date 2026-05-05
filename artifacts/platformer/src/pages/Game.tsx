@@ -195,7 +195,7 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, onB
     };
   }, [onBack]);
 
-  useGameLoop(() => stateRef.current!, setGameState, keysRef, jumpPressedRef, abilityPressedRef, activeAbility);
+  useGameLoop(() => stateRef.current!, setGameState, keysRef, jumpPressedRef, abilityPressedRef, activeAbility, activeSkin.id);
 
   // Level 6: switch to intense music the moment the portal glitch triggers
   useEffect(() => {

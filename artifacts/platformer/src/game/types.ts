@@ -48,6 +48,8 @@ export interface Enemy {
   dead?: boolean;
   /** Counts down from ENEMY_RESPAWN_TIME; clears dead when it reaches 0 */
   respawnTimer?: number;
+  /** If true the enemy never respawns (white-hole vanish) */
+  permanent?: boolean;
 }
 
 export interface Projectile {
@@ -85,6 +87,7 @@ export interface Player {
   shieldCooldown: number;  // shield ability: seconds until shield recharges
   slamming: boolean;       // slam ability: actively ground-pounding
   slamCooldown: number;    // slam ability: seconds until slam is available again
+  vanishCooldown: number;  // white-hole skin: seconds until Z-vanish is available again
 }
 
 export interface LavaVent {
@@ -150,4 +153,6 @@ export interface GameState {
   /** World-space impact centre used for the shockwave effect */
   slamImpactX: number;
   slamImpactY: number;
+  /** Counts down while the white-hole voice line is displayed (starts at 3.0 s) */
+  voiceLineTimer: number;
 }

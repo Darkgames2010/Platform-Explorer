@@ -192,6 +192,7 @@ export const DASH_DURATION = 0.26;
 export const DASH_COOLDOWN = 2.0;
 export const SLAM_COOLDOWN = 10.0;
 export const ENEMY_RESPAWN_TIME = 5.0;   // seconds before a killed enemy reappears
+export const VANISH_COOLDOWN    = 8.0;   // seconds between white-hole Z-vanishes
 
 // Smooth gameplay constants
 export const COYOTE_TIME = 0.10;       // seconds you can jump after walking off a ledge
@@ -225,7 +226,7 @@ function freshPlayer(x: number, y: number): Player {
     wallSliding: false, wallDir: 0,
     dashCooldown: 0, dashTimer: 0, isDashing: false,
     coyoteTimer: 0, jumpBuffer: 0,
-    shieldActive: true, shieldCooldown: 0, slamming: false, slamCooldown: 0,
+    shieldActive: true, shieldCooldown: 0, slamming: false, slamCooldown: 0, vanishCooldown: 0,
   };
 }
 
@@ -257,6 +258,7 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
     iceVents,  iceBalls:  [], nextIceBallId: 0,
     projectiles: [], nextProjectileId: 0,
     slamLanded: false, slamImpactX: 0, slamImpactY: 0,
+    voiceLineTimer: 0,
   };
 }
 
@@ -303,7 +305,7 @@ function movePlatforms(platforms: Platform[], dt: number): Platform[] {
   });
 }
 
-export function updateGame(state: GameState, keys: Set<string>, rawDt: number, ability: AbilityId = "dash"): GameState {
+export function updateGame(state: GameState, keys: Set<string>, rawDt: number, ability: AbilityId = "dash", skinId = "default"): GameState {
   const dt = Math.min(rawDt, 1 / 30); // cap physics step
 
   if (state.completed) {
@@ -339,6 +341,10 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   // Slam cooldown tick
   if (ability === "slam" && p.slamCooldown > 0) {
     p.slamCooldown = Math.max(0, p.slamCooldown - dt);
+  }
+  // White-hole vanish cooldown tick
+  if (p.vanishCooldown > 0) {
+    p.vanishCooldown = Math.max(0, p.vanishCooldown - dt);
   }
 
   // 3. Horizontal input and physics
@@ -476,6 +482,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   let enemies = state.enemies.map((e) => {
     // Dead enemy: tick the respawn countdown, revive when it expires
     if (e.dead) {
+      if (e.permanent) return e;  // vanished forever — never revive
       const respawnTimer = (e.respawnTimer ?? 0) - dt;
       if (respawnTimer <= 0) {
         // Revive at the left edge of the patrol zone
@@ -534,6 +541,19 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     slamImpactX = slamCx;
     slamImpactY = slamCy;
     p.slamCooldown = SLAM_COOLDOWN;
+  }
+
+  // White-hole Z-vanish: silences all on-screen enemies permanently
+  let voiceLineTimer = Math.max(0, (state.voiceLineTimer ?? 0) - dt);
+  if (skinId === "white_hole" && (keys.has("z") || keys.has("Z")) && p.vanishCooldown <= 0) {
+    enemies = enemies.map((e) => {
+      if (e.dead) return e;
+      const onScreen = e.x + e.width > state.cameraX && e.x < state.cameraX + state.canvasWidth;
+      if (onScreen) return { ...e, dead: true, permanent: true, respawnTimer: 0 };
+      return e;
+    });
+    voiceLineTimer = 3.0;
+    p.vanishCooldown = VANISH_COOLDOWN;
   }
 
   // 12. Enemy collision → stomp (passive) or respawn
@@ -818,6 +838,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     iceVents,  iceBalls,  nextIceBallId,
     projectiles, nextProjectileId,
     slamLanded, slamImpactX, slamImpactY,
+    voiceLineTimer,
   };
 }
 

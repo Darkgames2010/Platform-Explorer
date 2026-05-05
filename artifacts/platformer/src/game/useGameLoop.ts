@@ -14,12 +14,15 @@ export function useGameLoop(
   keys: React.MutableRefObject<Set<string>>,
   jumpPressed: React.MutableRefObject<boolean>,
   abilityPressed: React.MutableRefObject<boolean>,
-  ability: AbilityId
+  ability: AbilityId,
+  skinId = "default"
 ) {
   const rafRef      = useRef<number>(0);
   const lastTimeRef = useRef<number | null>(null);
   const abilityRef  = useRef<AbilityId>(ability);
   abilityRef.current = ability;
+  const skinIdRef   = useRef(skinId);
+  skinIdRef.current = skinId;
 
   const loop = useCallback(
     (timestamp: number) => {
@@ -33,7 +36,7 @@ export function useGameLoop(
       //  before handing the result off to React, so sounds fire correctly.)
       const prev = getState();
       const ab   = abilityRef.current;
-      let next   = updateGame(prev, keys.current, dt, ab);
+      let next   = updateGame(prev, keys.current, dt, ab, skinIdRef.current);
 
       // ── Per-frame event detection ─────────────────────────────────────────
       const sfxQueue: string[] = [];

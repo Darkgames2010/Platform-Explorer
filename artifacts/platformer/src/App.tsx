@@ -145,6 +145,7 @@ export default function App() {
   }, [progress, secretUnlocked]);
 
   const allAchievementsClaimed = ACHIEVEMENTS.every((a) => achievementSave.claimed.includes(a.id));
+  const allLevelsCompleted     = MAIN_LEVEL_IDS.every((id) => progress[id]?.completed === true);
 
   // Auto-unlock crown skin when every achievement is claimed
   useEffect(() => {
@@ -156,6 +157,17 @@ export default function App() {
       return next;
     });
   }, [allAchievementsClaimed]);
+
+  // Auto-unlock white_hole skin when all levels done + all achievements claimed + 100% coins
+  useEffect(() => {
+    if (!allAchievementsClaimed || !secretUnlocked || !allLevelsCompleted) return;
+    setSkinSave((prev) => {
+      if (prev.owned.includes("white_hole")) return prev;
+      const next = { ...prev, owned: [...prev.owned, "white_hole"] };
+      saveSkinData(next);
+      return next;
+    });
+  }, [allAchievementsClaimed, secretUnlocked, allLevelsCompleted]);
 
   // Auto-unlock void skin when all main levels are 100% coins
   useEffect(() => {

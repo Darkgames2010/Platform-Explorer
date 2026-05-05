@@ -29,6 +29,11 @@ export const SKINS: Skin[] = [
     price: 0, bodyColor: "#facc15", eyeColor: "#fef08a", pupilColor: "#78350f",
     unlockHint: "Claim all achievements",
   },
+  {
+    id: "white_hole", name: "White Hole", description: "The weight of nothing",
+    price: 0, bodyColor: "#e0f9ff", eyeColor: "#ffffff", pupilColor: "#000000",
+    unlockHint: "100% complete: all levels, coins & achievements",
+  },
 ];
 
 export const CUSTOM_SKIN_ID = "custom";

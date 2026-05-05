@@ -100,9 +100,10 @@ export function drawPlayerSkin(
     case "ninja":   drawNinja(ctx, x, y, bw, bh, facingRight, isDashing, time, stride); break;
     case "pirate":  drawPirate(ctx, x, y, bw, bh, facingRight, isDashing, time, stride); break;
     case "robot":   drawRobot(ctx, x, y, bw, bh, facingRight, isDashing, time, stride); break;
-    case "void":    drawVoid(ctx, x, y, bw, bh, facingRight, isDashing, time, stride, velX); break;
-    case "crown":   drawCrown(ctx, x, y, bw, bh, facingRight, isDashing, time, stride, velX); break;
-    default:        drawClassic(ctx, x, y, bw, bh, facingRight, isDashing, time, skin, stride); break;
+    case "void":       drawVoid(ctx, x, y, bw, bh, facingRight, isDashing, time, stride, velX); break;
+    case "crown":      drawCrown(ctx, x, y, bw, bh, facingRight, isDashing, time, stride, velX); break;
+    case "white_hole": drawWhiteHole(ctx, x, y, bw, bh, facingRight, time); break;
+    default:           drawClassic(ctx, x, y, bw, bh, facingRight, isDashing, time, skin, stride); break;
   }
 }
 
@@ -804,6 +805,101 @@ function drawCrown(
   ctx.restore();
 
   ctx.restore(); // crown bob
+
+  ctx.restore(); // breathe
+}
+
+// ── White Hole ────────────────────────────────────────────────────────────────
+function drawWhiteHole(
+  ctx: CanvasRenderingContext2D, x: number, y: number, bw: number, bh: number,
+  facingRight: boolean, time: number
+) {
+  const pulse     = Math.sin(time * 2.4) * 0.5 + 0.5;
+  const fastPulse = Math.sin(time * 7.0) * 0.5 + 0.5;
+  const cx = x + bw / 2;
+  const cy = y + bh / 2;
+  const breathe = Math.sin(time * 1.8) * 0.6;
+  ctx.save(); ctx.translate(0, breathe);
+
+  // 1 ── Outer luminous halos (white/pale-cyan ellipses rotating in opposite dirs)
+  for (let r = 0; r < 3; r++) {
+    const rx = bw * (0.74 + r * 0.30) + pulse * 3;
+    const ry = bh * (0.60 + r * 0.20) + pulse * 2;
+    const alpha = (0.22 - r * 0.05) * (0.55 + pulse * 0.45);
+    ctx.save();
+    ctx.shadowColor = "#e0f9ff"; ctx.shadowBlur = 16 - r * 3;
+    ctx.strokeStyle = `rgba(224,249,255,${alpha})`;
+    ctx.lineWidth = 2.2 - r * 0.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, -time * 0.22 + r * 0.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 2 ── Inward-spiraling gravitational arcs
+  for (let t = 0; t < 4; t++) {
+    const baseAngle = (t / 4) * Math.PI * 2 - time * 0.8;
+    const endX = cx + Math.cos(baseAngle) * bw * 0.72;
+    const endY = cy + Math.sin(baseAngle) * bh * 0.58;
+    const cpX  = cx + Math.cos(baseAngle - 1.2) * bw * 0.38;
+    const cpY  = cy + Math.sin(baseAngle - 1.2) * bh * 0.30;
+    const alpha = 0.12 + 0.08 * Math.sin(time * 2.8 + t);
+    ctx.save();
+    ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 6;
+    ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
+    ctx.lineWidth = 1.2 + pulse * 0.5;
+    ctx.beginPath(); ctx.moveTo(cx, cy);
+    ctx.quadraticCurveTo(cpX, cpY, endX, endY);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3 ── Main body: brilliant white with intense glow
+  ctx.save();
+  ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 36 + pulse * 20;
+  blobPath(ctx, x, y, bw, bh);
+  ctx.fillStyle = "#f8faff"; ctx.fill();
+  ctx.restore();
+
+  // 4 ── Event horizon singularity: dark circle at the core
+  const singR = bw * 0.18 + fastPulse * 2;
+  ctx.save();
+  ctx.shadowColor = "#000000"; ctx.shadowBlur = 12;
+  ctx.beginPath(); ctx.arc(cx, cy + bh * 0.04, singR, 0, Math.PI * 2);
+  const singGrad = ctx.createRadialGradient(cx, cy + bh * 0.04, 0, cx, cy + bh * 0.04, singR);
+  singGrad.addColorStop(0, "#000000");
+  singGrad.addColorStop(0.7, "#050a10");
+  singGrad.addColorStop(1, "#0a1520");
+  ctx.fillStyle = singGrad; ctx.fill();
+  ctx.restore();
+
+  // 5 ── Single eye: brilliant white iris, pure black pupil
+  const eyeX = x + (facingRight ? bw * 0.64 : bw * 0.36 - 8);
+  const eyeY = y + bh * 0.26;
+  ctx.save();
+  ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 22 + fastPulse * 10;
+  ctx.beginPath(); ctx.arc(eyeX, eyeY, 6.5, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.restore();
+  ctx.beginPath(); ctx.arc(eyeX + (facingRight ? 1.5 : -1.5), eyeY + 1, 2.8, 0, Math.PI * 2);
+  ctx.fillStyle = "#000000"; ctx.fill();
+  // Faint reflection dot
+  ctx.beginPath(); ctx.arc(eyeX - 1.5, eyeY - 2, 1.3, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255,255,255,0.7)"; ctx.fill();
+
+  // 6 ── Inward-spiraling dust motes
+  for (let i = 0; i < 8; i++) {
+    const phase = ((time * 1.1 + i * 0.72) % 1 + 1) % 1; // 0→1 inward
+    const angle = (i / 8) * Math.PI * 2 - time * 1.4;
+    const radius = bw * (0.9 - phase * 0.75);
+    const px = cx + Math.cos(angle) * radius;
+    const py = cy + Math.sin(angle) * radius * 0.7;
+    ctx.save();
+    ctx.globalAlpha = (1 - phase) * 0.65;
+    ctx.shadowColor = "#e0f9ff"; ctx.shadowBlur = 5;
+    ctx.fillStyle = "#e0f9ff";
+    ctx.beginPath(); ctx.arc(px, py, 1.6 - phase * 1.3, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
 
   ctx.restore(); // breathe
 }
