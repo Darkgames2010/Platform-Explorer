@@ -13,7 +13,7 @@ import {
   loadAchievementSave, saveAchievementSave, computeAchievementCoins,
   isAchievementUnlocked, ACHIEVEMENTS,
 } from "@/game/achievements";
-import { getActiveSlot, setActiveSlot, clearSlot } from "@/game/saveSlots";
+import { getActiveSlot, setActiveSlot, clearSlot, slotKey } from "@/game/saveSlots";
 import { startMenuMusic, stopMusic } from "@/game/music";
 
 type Screen = "menu" | "game" | "store" | "credits" | "achievements";
@@ -29,14 +29,14 @@ const SAVE_KEY = "platformer_save_v1";
 
 function loadProgress(): Record<number, LevelProgress> {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(slotKey(SAVE_KEY, getActiveSlot()));
     if (!raw) return {};
     return JSON.parse(raw) as Record<number, LevelProgress>;
   } catch { return {}; }
 }
 
 function saveProgress(progress: Record<number, LevelProgress>) {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(progress)); } catch {}
+  try { localStorage.setItem(slotKey(SAVE_KEY, getActiveSlot()), JSON.stringify(progress)); } catch {}
 }
 
 export default function App() {
