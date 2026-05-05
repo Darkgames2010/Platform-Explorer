@@ -120,46 +120,9 @@ export const LEVELS: LevelDef[] = [
     subtitle: "Darkness swallows everything",
     difficulty: 5,
     theme: THEMES[-1],
-    worldWidth: 4500,
+    worldWidth: 1300,
     buildPlatforms: (ch) => [
-      // ── START PAD ────────────────────────────────────────────────────────────
-      { id: 0, x: 0,    y: ch - 60,  width: 320,  height: 60 },
-
-      // ── SECTION 1: Floating leap sequence ───────────────────────────────────
-      { id: 1, x: 430,  y: ch - 130, width: 100, height: 20, color: "#5b21b6" },
-      { id: 2, x: 620,  y: ch - 215, width: 90,  height: 20, color: "#5b21b6" },
-      { id: 3, x: 800,  y: ch - 150, width: 90,  height: 20, color: "#5b21b6" },
-      { id: 4, x: 980,  y: ch - 270, width: 80,  height: 20, color: "#5b21b6" },
-      { id: 5, x: 1140, y: ch - 185, width: 80,  height: 20, color: "#5b21b6" },
-      { id: 6, x: 1300, y: ch - 320, width: 80,  height: 20, color: "#5b21b6" },
-
-      // ── SAFE ZONE 1 ──────────────────────────────────────────────────────────
-      { id: 7, x: 1460, y: ch - 60,  width: 240,  height: 60 },
-      spike(200, 1540, ch, 60),
-
-      // ── SECTION 2: Moving platforms ─────────────────────────────────────────
-      { id: 100, x: 1820, y: ch - 200, width: 100, height: 20, color: "#6d28d9",
-        moveVelX: 88, moveMinX: 1800, moveMaxX: 2000 },
-      { id: 101, x: 2110, y: ch - 255, width: 90,  height: 20, color: "#6d28d9",
-        moveVelY: -72, moveMinY: ch - 340, moveMaxY: ch - 145 },
-      { id: 102, x: 2360, y: ch - 190, width: 100, height: 20, color: "#6d28d9",
-        moveVelX: -82, moveMinX: 2330, moveMaxX: 2530 },
-
-      // ── SAFE ZONE 2 ──────────────────────────────────────────────────────────
-      { id: 8, x: 2650, y: ch - 60,  width: 240,  height: 60 },
-      spike(201, 2730, ch, 60),
-
-      // ── SECTION 3: Precision jumps + spike strips ────────────────────────────
-      { id: 9,  x: 2990, y: ch - 160, width: 75,  height: 20, color: "#5b21b6" },
-      { id: 10, x: 3160, y: ch - 290, width: 70,  height: 20, color: "#5b21b6" },
-      { id: 11, x: 3320, y: ch - 180, width: 70,  height: 20, color: "#5b21b6" },
-      { id: 12, x: 3480, y: ch - 330, width: 70,  height: 20, color: "#5b21b6" },
-      { id: 13, x: 3640, y: ch - 210, width: 70,  height: 20, color: "#5b21b6" },
-      { id: 14, x: 3800, y: ch - 360, width: 70,  height: 20, color: "#5b21b6" },
-      spike(202, 2900, ch, 52), spike(203, 3240, ch, 52), spike(204, 3560, ch, 52),
-
-      // ── FINAL STRETCH ────────────────────────────────────────────────────────
-      { id: 15, x: 3960, y: ch - 60,  width: 540,  height: 60 },
+      { id: 0, x: 0, y: ch - 60, width: 1300, height: 60 },
     ],
     buildCoins: (ch) => [
       coin(0,  140, ch - 100), coin(1,  220, ch - 100),
@@ -708,9 +671,46 @@ export const LEVELS: LevelDef[] = [
     subtitle: "Just keep running",
     difficulty: 1,
     theme: THEMES[6],
-    worldWidth: 1300,
+    worldWidth: 4500,
     buildPlatforms: (ch) => [
-      { id: 0, x: 0, y: ch - 60, width: 1300, height: 60 },
+      // ── START PAD ────────────────────────────────────────────────────────────
+      { id: 0, x: 0,    y: ch - 60,  width: 320,  height: 60 },
+
+      // ── SECTION 1: Floating leap sequence ───────────────────────────────────
+      { id: 1, x: 430,  y: ch - 130, width: 100, height: 20, color: "#4ade80" },
+      { id: 2, x: 620,  y: ch - 215, width: 90,  height: 20, color: "#4ade80" },
+      { id: 3, x: 800,  y: ch - 150, width: 90,  height: 20, color: "#4ade80" },
+      { id: 4, x: 980,  y: ch - 270, width: 80,  height: 20, color: "#4ade80" },
+      { id: 5, x: 1140, y: ch - 185, width: 80,  height: 20, color: "#4ade80" },
+      { id: 6, x: 1300, y: ch - 320, width: 80,  height: 20, color: "#4ade80" },
+
+      // ── SAFE ZONE 1 ──────────────────────────────────────────────────────────
+      { id: 7, x: 1460, y: ch - 60,  width: 240,  height: 60 },
+      spike(200, 1540, ch, 60),
+
+      // ── SECTION 2: Moving platforms ─────────────────────────────────────────
+      { id: 100, x: 1820, y: ch - 200, width: 100, height: 20, color: "#4ade80",
+        moveVelX: 88, moveMinX: 1800, moveMaxX: 2000 },
+      { id: 101, x: 2110, y: ch - 255, width: 90,  height: 20, color: "#4ade80",
+        moveVelY: -72, moveMinY: ch - 340, moveMaxY: ch - 145 },
+      { id: 102, x: 2360, y: ch - 190, width: 100, height: 20, color: "#4ade80",
+        moveVelX: -82, moveMinX: 2330, moveMaxX: 2530 },
+
+      // ── SAFE ZONE 2 ──────────────────────────────────────────────────────────
+      { id: 8, x: 2650, y: ch - 60,  width: 240,  height: 60 },
+      spike(201, 2730, ch, 60),
+
+      // ── SECTION 3: Precision jumps + spike strips ────────────────────────────
+      { id: 9,  x: 2990, y: ch - 160, width: 75,  height: 20, color: "#4ade80" },
+      { id: 10, x: 3160, y: ch - 290, width: 70,  height: 20, color: "#4ade80" },
+      { id: 11, x: 3320, y: ch - 180, width: 70,  height: 20, color: "#4ade80" },
+      { id: 12, x: 3480, y: ch - 330, width: 70,  height: 20, color: "#4ade80" },
+      { id: 13, x: 3640, y: ch - 210, width: 70,  height: 20, color: "#4ade80" },
+      { id: 14, x: 3800, y: ch - 360, width: 70,  height: 20, color: "#4ade80" },
+      spike(202, 2900, ch, 52), spike(203, 3240, ch, 52), spike(204, 3560, ch, 52),
+
+      // ── FINAL STRETCH ────────────────────────────────────────────────────────
+      { id: 15, x: 3960, y: ch - 60,  width: 540,  height: 60 },
     ],
     buildCoins: () => [],
     buildEnemies: () => [],
