@@ -127,8 +127,10 @@ export interface GameState {
   checkpointCoins: Coin[];
   checkpointCollectedCoins: number;
   cameraX: number;
+  cameraY: number;
   worldWidth: number;
   worldHeight: number;
+  goalY: number;
   canvasWidth: number;
   canvasHeight: number;
   completed: boolean;

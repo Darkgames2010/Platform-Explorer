@@ -339,8 +339,9 @@ export function renderGame(
   const glitchPhase = state.glitchPhase ?? 0;
   const crackProgress = state.crackProgress ?? 0;
   const theme: LevelTheme = THEMES[levelId] ?? THEMES[1];
+  const cameraY = state.cameraY ?? 0;
   const gx = goalX(state.worldWidth);
-  const gy = canvasHeight - 60;
+  const gy = state.goalY ?? canvasHeight - 60;
 
   // Phase 3+: dimension void background replaces normal sky
   if (glitchPhase >= 3) {
@@ -399,7 +400,7 @@ export function renderGame(
   }
 
   ctx.save();
-  ctx.translate(-cameraX, 0);
+  ctx.translate(-cameraX, -cameraY);
 
   // Lava floor (Level 4 only — drawn behind everything so platforms overlay it)
   if (lavaVents.length > 0) {
@@ -789,7 +790,7 @@ export function renderGame(
   // Shield aura around player
   if (ability === "shield" && player.shieldActive) {
     ctx.save();
-    ctx.translate(-cameraX, 0);
+    ctx.translate(-cameraX, -cameraY);
     const pcx = player.x + player.width / 2;
     const pcy = player.y + player.height / 2;
     const pulse = 0.65 + 0.35 * Math.sin(time * 5);
@@ -807,7 +808,7 @@ export function renderGame(
   // Slam trail — orange streaks while ground pounding
   if (ability === "slam" && player.slamming) {
     ctx.save();
-    ctx.translate(-cameraX, 0);
+    ctx.translate(-cameraX, -cameraY);
     const pcx = player.x + player.width / 2;
     for (let i = 0; i < 5; i++) {
       const trailY = player.y - i * 14;

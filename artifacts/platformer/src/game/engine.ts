@@ -232,14 +232,18 @@ function freshPlayer(x: number, y: number): Player {
 
 export function createLevelState(levelId: number, canvasWidth: number, canvasHeight: number): GameState {
   const def = LEVELS.find((l) => l.id === levelId) ?? LEVELS[0];
+  const levelWorldHeight = def.worldHeight ?? canvasHeight;
   const platforms = def.buildPlatforms(canvasHeight);
   const rawCoins  = def.buildCoins(canvasHeight);
   const coins: Coin[] = rawCoins.map((c) => ({ ...c, collected: false }));
   const enemies: Enemy[] = def.buildEnemies(canvasHeight);
   const checkpoints: Checkpoint[] = def.buildCheckpoints(canvasHeight);
 
-  const spawnX = 60;
-  const spawnY = canvasHeight - 60 - PLAYER_HEIGHT;
+  const isVertical = levelWorldHeight > canvasHeight;
+  const spawnX = isVertical ? 50 : 60;
+  const spawnY = isVertical
+    ? levelWorldHeight - 60 - PLAYER_HEIGHT
+    : canvasHeight - 60 - PLAYER_HEIGHT;
 
   const lavaVents = def.buildLavaVents ? def.buildLavaVents(canvasHeight) : [];
   const iceVents  = def.buildIceVents  ? def.buildIceVents(canvasHeight)  : [];
@@ -249,8 +253,9 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
     player: freshPlayer(spawnX, spawnY),
     collectedCoins: 0, totalCoins: coins.length,
     checkpointCoins: coins.map((c) => ({ ...c })), checkpointCollectedCoins: 0,
-    cameraX: 0, worldWidth: def.worldWidth,
-    worldHeight: canvasHeight, canvasWidth, canvasHeight,
+    cameraX: 0, cameraY: 0, worldWidth: def.worldWidth,
+    worldHeight: levelWorldHeight, canvasWidth, canvasHeight,
+    goalY: def.goalY ?? canvasHeight - 60,
     completed: false, completionTimer: 0, hitFlash: 0, glitchTimer: 0, glitchPhase: 0, crackProgress: 0,
     respawnX: spawnX, respawnY: spawnY,
     checkpointFlash: 0,
@@ -337,7 +342,16 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
       p.velX = 0; p.velY = -60;
       p.y += p.velY * dt;
     }
-    return { ...state, player: p, completionTimer };
+    // Keep vertical camera tracking during completion animation
+    let cameraY = state.cameraY ?? 0;
+    if (state.levelId === -1) {
+      const targetCamY = Math.max(0, Math.min(
+        p.y - state.canvasHeight / 2 + p.height / 2,
+        state.worldHeight - state.canvasHeight
+      ));
+      cameraY = cameraY + (targetCamY - cameraY) * Math.min(1, CAM_LERP * dt);
+    }
+    return { ...state, player: p, completionTimer, cameraY };
   }
 
   const hitFlash = Math.max(0, state.hitFlash - dt);
@@ -763,15 +777,29 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     return cp;
   });
 
-  // 15. Smooth camera lerp
-  const targetCamX = Math.max(0, Math.min(
+  // 15. Smooth camera lerp (horizontal — locked at 0 for vertical levels)
+  const targetCamX = state.levelId === -1 ? 0 : Math.max(0, Math.min(
     p.x - state.canvasWidth / 2 + p.width / 2,
     state.worldWidth - state.canvasWidth
   ));
   const newCameraX = state.cameraX + (targetCamX - state.cameraX) * Math.min(1, CAM_LERP * dt);
 
+  // Vertical camera for bottom-to-top climbing levels
+  let cameraY = state.cameraY ?? 0;
+  if (state.levelId === -1) {
+    const targetCamY = Math.max(0, Math.min(
+      p.y - state.canvasHeight / 2 + p.height / 2,
+      state.worldHeight - state.canvasHeight
+    ));
+    cameraY = cameraY + (targetCamY - cameraY) * Math.min(1, CAM_LERP * dt);
+  }
+
   const gx = goalX(state.worldWidth);
-  const inPortalZone = p.x + p.width / 2 >= gx && p.x + p.width / 2 <= gx + 60;
+  const goalYVal = state.goalY ?? (state.canvasHeight - 60);
+  const inPortalZone = state.levelId === -1
+    ? p.x + p.width / 2 >= gx && p.x + p.width / 2 <= gx + 60
+      && p.y + p.height >= goalYVal - 10 && p.y + p.height <= goalYVal + 60
+    : p.x + p.width / 2 >= gx && p.x + p.width / 2 <= gx + 60;
 
   let glitchTimer = Math.max(0, state.glitchTimer - dt);
   let glitchPhase = state.glitchPhase ?? 0;
@@ -786,7 +814,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   return {
     ...state, player: p, platforms, coins, enemies, checkpoints, collectedCoins,
     checkpointCoins, checkpointCollectedCoins,
-    cameraX: newCameraX, hitFlash: hitFlashOut,
+    cameraX: newCameraX, cameraY, hitFlash: hitFlashOut,
     respawnX, respawnY, checkpointFlash,
     completed, completionTimer, glitchTimer, glitchPhase, crackProgress,
     lavaVents, fireballs, nextFireballId,
