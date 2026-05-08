@@ -535,8 +535,11 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     if (e.flying && e.shootInterval != null) {
       const shootTimer = (e.shootTimer ?? 0) - dt;
       if (shootTimer <= 0) {
-        // Only fire if the enemy is currently visible on screen
-        const onScreen = x + e.width > state.cameraX && x < state.cameraX + state.canvasWidth;
+        // Only fire if the enemy is currently visible on screen (both axes)
+        const camY = state.cameraY ?? 0;
+        const onScreen =
+          x + e.width > state.cameraX && x < state.cameraX + state.canvasWidth &&
+          e.y + e.height > camY && e.y < camY + state.canvasHeight;
         if (onScreen) {
           const ex = x + e.width / 2, ey = e.y + e.height / 2;
           const tx = p.x + p.width / 2,  ty = p.y + p.height / 2;

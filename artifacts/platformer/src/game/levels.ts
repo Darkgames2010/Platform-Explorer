@@ -176,12 +176,22 @@ export const LEVELS: LevelDef[] = [
       coin(20, 595, 280),  coin(21, 185, 160),
     ],
     buildEnemies: (_ch) => [
+      // ── Flying enemies (patrol full width, shoot on sight) ────────────────────
       flyingEnemy(0, 400, 3100, 50, 750, 70, 3.0, 0.0),   // Zone 1
       flyingEnemy(1, 200, 2680, 50, 750, 75, 2.8, 0.8),   // Zone 2
       flyingEnemy(2, 600, 2220, 50, 750, 80, 2.6, 1.4),   // Zone 3
       flyingEnemy(3, 300, 1760, 50, 750, 85, 2.5, 0.4),   // Zone 4
       flyingEnemy(4, 550, 1060, 50, 750, 88, 2.4, 1.2),   // Zone 5
       flyingEnemy(5, 200, 550,  50, 750, 92, 2.2, 0.6),   // Zone 5 top
+      // ── Ground enemies (patrol on their platform) ─────────────────────────────
+      enemy(6,  510, 500, 720,  44, 3338),  // Zone 1 R — platform 1
+      enemy(7,   80,  70, 290,  40, 3168),  // Zone 1 L — platform 2
+      enemy(8,  500, 490, 690,  48, 3018),  // Zone 2 R — platform 3
+      enemy(9,   90,  80, 270,  42, 2868),  // Zone 2 L — platform 4
+      enemy(10, 530, 520, 680,  50, 2418),  // Zone 3 R — platform 7
+      enemy(11,  90,  80, 230,  46, 2268),  // Zone 3 L — platform 8
+      enemy(12, 540, 530, 660,  52, 1808),  // Zone 4 R — platform 11
+      enemy(13, 550, 545, 665,  48, 1508),  // Zone 4 R — platform 13
     ],
     buildCheckpoints: (_ch) => [
       { id: 0, x: 490, y: 2750, activated: false },        // on R platform zone 2
