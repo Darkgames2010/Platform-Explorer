@@ -118,6 +118,9 @@ function flyingEnemy(
 
 export const LEVELS: LevelDef[] = [
   // ── ABYSS (level -1) — vertical bottom-to-top climb ─────────────────────────
+  // worldHeight 5400 — all y-values are world-space (0 = top, 5400 = bottom).
+  // Zone layout (top→bottom): Goal(80) → Z6(270–1880) → Z5(2020–3040) →
+  //   Z4(3190–3790) → Z3(3940–4400) → Z2(4550–4850) → Z1(5000–5170) → Floor(5340)
   {
     id: -1,
     name: "Abyss",
@@ -125,77 +128,107 @@ export const LEVELS: LevelDef[] = [
     difficulty: 5,
     theme: THEMES[-1],
     worldWidth: 800,
-    worldHeight: 3600,
+    worldHeight: 5400,
     goalY: 80,
     buildPlatforms: (_ch) => [
       // ── Starting floor ────────────────────────────────────────────────────────
-      { id: 0,  x: 0,   y: 3540, width: 800, height: 60 },    // bottom floor
-      // ── Zone 1 (Easy, y 3200–3540) ───────────────────────────────────────────
-      { id: 1,  x: 500, y: 3370, width: 230, height: 20 },    // R
-      { id: 2,  x: 70,  y: 3200, width: 230, height: 20 },    // L
-      // ── Zone 2 (Easy–Medium, y 2700–3200) ────────────────────────────────────
-      { id: 3,  x: 490, y: 3050, width: 210, height: 20 },    // R
-      { id: 4,  x: 80,  y: 2900, width: 200, height: 20 },    // L
-      { id: 5,  x: 490, y: 2750, width: 190, height: 20 },    // R [checkpoint 1]
-      // ── Zone 3 (Medium, y 2100–2700) ─────────────────────────────────────────
-      { id: 6,  x: 70,  y: 2600, width: 180, height: 20 },    // L
-      { id: 7,  x: 520, y: 2450, width: 170, height: 20 },    // R
-      { id: 8,  x: 80,  y: 2300, width: 160, height: 20 },    // L
-      { id: 9,  x: 520, y: 2140, width: 160, height: 20 },    // R [checkpoint 2]
-      // ── Zone 4 (Hard, y 1300–2100) ───────────────────────────────────────────
-      { id: 10, x: 80,  y: 1990, width: 150, height: 20 },    // L
-      { id: 11, x: 530, y: 1840, width: 140, height: 20 },    // R
-      { id: 12, x: 90,  y: 1690, width: 130, height: 20 },    // L
-      { id: 13, x: 545, y: 1540, width: 130, height: 20 },    // R
-      { id: 14, x: 90,  y: 1390, width: 120, height: 20 },    // L
-      // ── Zone 5 (Very Hard, y 500–1300) ───────────────────────────────────────
-      { id: 15, x: 555, y: 1240, width: 110, height: 20 },    // R
-      { id: 16, x: 100, y: 1090, width: 110, height: 20 },    // L
-      { id: 17, x: 560, y: 940,  width: 100, height: 20 },    // R
-      { id: 18, x: 110, y: 790,  width: 100, height: 20 },    // L
-      { id: 19, x: 555, y: 640,  width: 100, height: 20 },    // R
-      { id: 20, x: 120, y: 490,  width: 100, height: 20 },    // L
-      { id: 21, x: 545, y: 340,  width: 100, height: 20 },    // R
-      { id: 22, x: 130, y: 220,  width: 110, height: 20 },    // L (penultimate)
+      { id: 0,  x: 0,   y: 5340, width: 800, height: 60 },   // bottom floor
+      // ── Zone 1 (Easy, y 5000–5340) ───────────────────────────────────────────
+      { id: 1,  x: 500, y: 5170, width: 230, height: 20 },   // R
+      { id: 2,  x: 70,  y: 5000, width: 230, height: 20 },   // L
+      // ── Zone 2 (Easy–Medium, y 4550–5000) ────────────────────────────────────
+      { id: 3,  x: 490, y: 4850, width: 210, height: 20 },   // R
+      { id: 4,  x: 80,  y: 4700, width: 200, height: 20 },   // L
+      { id: 5,  x: 490, y: 4550, width: 190, height: 20 },   // R [checkpoint 1]
+      // ── Zone 3 (Medium, y 3940–4550) ─────────────────────────────────────────
+      { id: 6,  x: 70,  y: 4400, width: 180, height: 20 },   // L
+      { id: 7,  x: 520, y: 4250, width: 170, height: 20 },   // R
+      { id: 8,  x: 80,  y: 4100, width: 160, height: 20 },   // L
+      { id: 9,  x: 520, y: 3940, width: 160, height: 20 },   // R [checkpoint 2]
+      // ── Zone 4 (Hard, y 3190–3940) ───────────────────────────────────────────
+      { id: 10, x: 80,  y: 3790, width: 150, height: 20 },   // L
+      { id: 11, x: 530, y: 3640, width: 140, height: 20 },   // R
+      { id: 12, x: 90,  y: 3490, width: 130, height: 20 },   // L
+      { id: 13, x: 545, y: 3340, width: 130, height: 20 },   // R
+      { id: 14, x: 90,  y: 3190, width: 120, height: 20 },   // L
+      // ── Zone 5 (Very Hard, y 2020–3190) ──────────────────────────────────────
+      { id: 15, x: 555, y: 3040, width: 110, height: 20 },   // R
+      { id: 16, x: 100, y: 2890, width: 110, height: 20 },   // L
+      { id: 17, x: 560, y: 2740, width: 100, height: 20 },   // R
+      { id: 18, x: 110, y: 2590, width: 100, height: 20 },   // L
+      { id: 19, x: 555, y: 2440, width: 100, height: 20 },   // R
+      { id: 20, x: 120, y: 2290, width: 100, height: 20 },   // L
+      { id: 21, x: 545, y: 2140, width: 100, height: 20 },   // R
+      { id: 22, x: 130, y: 2020, width: 110, height: 20 },   // L [checkpoint 3]
+      // ── Zone 6 (Extreme, y 270–2020) ─────────────────────────────────────────
+      { id: 24, x: 560, y: 1880, width: 90,  height: 20 },   // R
+      { id: 25, x: 145, y: 1740, width: 85,  height: 20 },   // L
+      { id: 26, x: 565, y: 1600, width: 80,  height: 20 },   // R
+      { id: 27, x: 150, y: 1470, width: 80,  height: 20 },   // L
+      { id: 28, x: 565, y: 1340, width: 80,  height: 20 },   // R
+      { id: 29, x: 150, y: 1210, width: 75,  height: 20 },   // L
+      { id: 30, x: 575, y: 1080, width: 75,  height: 20 },   // R
+      { id: 31, x: 155, y: 960,  width: 75,  height: 20 },   // L
+      { id: 32, x: 570, y: 840,  width: 70,  height: 20 },   // R
+      { id: 33, x: 160, y: 720,  width: 70,  height: 20 },   // L
+      { id: 34, x: 565, y: 600,  width: 70,  height: 20 },   // R
+      { id: 35, x: 165, y: 490,  width: 65,  height: 20 },   // L
+      { id: 36, x: 560, y: 380,  width: 65,  height: 20 },   // R
+      { id: 37, x: 170, y: 270,  width: 65,  height: 20 },   // L
       // ── Goal floor (top) ──────────────────────────────────────────────────────
-      { id: 23, x: 0,   y: 80,   width: 800, height: 20 },    // top floor / goal
+      { id: 38, x: 0,   y: 80,   width: 800, height: 20 },   // top floor / goal
     ],
     buildCoins: (_ch) => [
-      // Zone 1 — trail leading upward
-      coin(0,  560, 3310), coin(1,  130, 3140),
+      // One coin on every stepping platform (y = platformY - 25, centred)
+      // Zone 1
+      coin(0,  615, 5145), coin(1,  185, 4975),
       // Zone 2
-      coin(2,  545, 2990), coin(3,  135, 2840), coin(4,  545, 2690),
+      coin(2,  595, 4825), coin(3,  180, 4675), coin(4,  585, 4525),
       // Zone 3
-      coin(5,  130, 2540), coin(6,  575, 2390), coin(7,  135, 2240), coin(8,  575, 2080),
+      coin(5,  160, 4375), coin(6,  605, 4225), coin(7,  160, 4075), coin(8,  600, 3915),
       // Zone 4
-      coin(9,  135, 1930), coin(10, 580, 1780), coin(11, 145, 1630), coin(12, 595, 1480),
-      coin(13, 145, 1330),
+      coin(9,  155, 3765), coin(10, 600, 3615), coin(11, 155, 3465),
+      coin(12, 610, 3315), coin(13, 150, 3165),
       // Zone 5
-      coin(14, 605, 1180), coin(15, 155, 1030), coin(16, 610, 880),
-      coin(17, 165, 730),  coin(18, 605, 580),  coin(19, 175, 430),
-      coin(20, 595, 280),  coin(21, 185, 160),
+      coin(14, 610, 3015), coin(15, 155, 2865), coin(16, 610, 2715),
+      coin(17, 160, 2565), coin(18, 605, 2415), coin(19, 170, 2265),
+      coin(20, 595, 2115), coin(21, 185, 1995),
+      // Zone 6
+      coin(22, 605, 1855), coin(23, 187, 1715), coin(24, 605, 1575),
+      coin(25, 190, 1445), coin(26, 605, 1315), coin(27, 187, 1185),
+      coin(28, 612, 1055), coin(29, 192, 935),  coin(30, 605, 815),
+      coin(31, 195, 695),  coin(32, 600, 575),  coin(33, 197, 465),
+      coin(34, 592, 355),  coin(35, 202, 245),
     ],
     buildEnemies: (_ch) => [
       // ── Flying enemies (patrol full width, shoot on sight) ────────────────────
-      flyingEnemy(0, 400, 3100, 50, 750, 70, 3.0, 0.0),   // Zone 1
-      flyingEnemy(1, 200, 2680, 50, 750, 75, 2.8, 0.8),   // Zone 2
-      flyingEnemy(2, 600, 2220, 50, 750, 80, 2.6, 1.4),   // Zone 3
-      flyingEnemy(3, 300, 1760, 50, 750, 85, 2.5, 0.4),   // Zone 4
-      flyingEnemy(4, 550, 1060, 50, 750, 88, 2.4, 1.2),   // Zone 5
-      flyingEnemy(5, 200, 550,  50, 750, 92, 2.2, 0.6),   // Zone 5 top
+      flyingEnemy(0, 400, 4900, 50, 750, 70, 3.0, 0.0),   // Zone 1
+      flyingEnemy(1, 200, 4480, 50, 750, 75, 2.8, 0.8),   // Zone 2
+      flyingEnemy(2, 600, 4020, 50, 750, 80, 2.6, 1.4),   // Zone 3
+      flyingEnemy(3, 300, 3560, 50, 750, 85, 2.5, 0.4),   // Zone 4
+      flyingEnemy(4, 550, 2860, 50, 750, 88, 2.4, 1.2),   // Zone 5
+      flyingEnemy(5, 200, 2350, 50, 750, 92, 2.2, 0.6),   // Zone 5 top
+      flyingEnemy(6, 350, 1700, 50, 750, 96, 2.0, 0.3),   // Zone 6 lower
+      flyingEnemy(7, 600, 1000, 50, 750,100, 1.8, 0.8),   // Zone 6 mid
+      flyingEnemy(8, 200, 400,  50, 750,104, 1.6, 0.3),   // Zone 6 top
       // ── Ground enemies (patrol on their platform) ─────────────────────────────
-      enemy(6,  510, 500, 720,  44, 3338),  // Zone 1 R — platform 1
-      enemy(7,   80,  70, 290,  40, 3168),  // Zone 1 L — platform 2
-      enemy(8,  500, 490, 690,  48, 3018),  // Zone 2 R — platform 3
-      enemy(9,   90,  80, 270,  42, 2868),  // Zone 2 L — platform 4
-      enemy(10, 530, 520, 680,  50, 2418),  // Zone 3 R — platform 7
-      enemy(11,  90,  80, 230,  46, 2268),  // Zone 3 L — platform 8
-      enemy(12, 540, 530, 660,  52, 1808),  // Zone 4 R — platform 11
-      enemy(13, 550, 545, 665,  48, 1508),  // Zone 4 R — platform 13
+      enemy(9,  510, 500, 720,  44, 5138),  // Zone 1 R — platform 1
+      enemy(10,  80,  70, 290,  40, 4968),  // Zone 1 L — platform 2
+      enemy(11, 500, 490, 690,  48, 4818),  // Zone 2 R — platform 3
+      enemy(12,  90,  80, 270,  42, 4668),  // Zone 2 L — platform 4
+      enemy(13, 530, 520, 680,  50, 4218),  // Zone 3 R — platform 7
+      enemy(14,  90,  80, 230,  46, 4068),  // Zone 3 L — platform 8
+      enemy(15, 540, 530, 660,  52, 3608),  // Zone 4 R — platform 11
+      enemy(16, 550, 545, 665,  48, 3308),  // Zone 4 R — platform 13
+      enemy(17, 560, 560, 640,  55, 1848),  // Zone 6 — platform 24
+      enemy(18, 150, 145, 225,  52, 1708),  // Zone 6 — platform 25
+      enemy(19, 565, 565, 635,  58, 1568),  // Zone 6 — platform 26
+      enemy(20, 155, 150, 220,  55, 1438),  // Zone 6 — platform 27
     ],
     buildCheckpoints: (_ch) => [
-      { id: 0, x: 490, y: 2750, activated: false },        // on R platform zone 2
-      { id: 1, x: 520, y: 2140, activated: false },        // on R platform zone 3
+      { id: 0, x: 490, y: 4550, activated: false },        // on R platform zone 2
+      { id: 1, x: 520, y: 3940, activated: false },        // on R platform zone 3
+      { id: 2, x: 130, y: 2020, activated: false },        // on L platform zone 5/6 boundary
     ],
   },
 
@@ -721,7 +754,7 @@ export const LEVELS: LevelDef[] = [
     subtitle: "Just keep running",
     difficulty: 1,
     theme: THEMES[6],
-    worldWidth: 6050,
+    worldWidth: 8500,
     buildPlatforms: (ch) => [
       // ── START ────────────────────────────────────────────────────────────────
       { id: 0,  x: 0,    y: ch - 60,  width: 200,  height: 60 },
@@ -770,6 +803,23 @@ export const LEVELS: LevelDef[] = [
       spike(203, 5090, ch, 52), spike(204, 5310, ch, 52), spike(205, 5620, ch, 52),
 
       spike(206, 5900, ch, 52),
+
+      // ── ZONE 5: VOID ECLIPSE (dark floaters + lava gaps + fast flyers) ─────────
+      { id: 70, x: 6200, y: ch - 60,  width: 180, height: 60 },
+      { id: 71, x: 6490, y: ch - 60,  width: 160, height: 60 },
+      { id: 72, x: 6760, y: ch - 60,  width: 160, height: 60 },
+      { id: 73, x: 7030, y: ch - 60,  width: 150, height: 60 },
+      // Floating spires (no ground beneath)
+      { id: 74, x: 7290, y: ch - 155, width: 110, height: 20, color: "#5b21b6" },
+      { id: 75, x: 7475, y: ch - 280, width: 100, height: 20, color: "#5b21b6" },
+      { id: 76, x: 7655, y: ch - 160, width: 100, height: 20, color: "#5b21b6" },
+      // Return to ground + goal floor
+      { id: 77, x: 7860, y: ch - 60,  width: 165, height: 60 },
+      { id: 78, x: 8130, y: ch - 60,  width: 160, height: 60 },
+      { id: 79, x: 8390, y: ch - 60,  width: 260, height: 60 },
+      spike(207, 6260, ch, 52), spike(208, 6540, ch, 52),
+      spike(209, 6820, ch, 52), spike(210, 7090, ch, 52),
+      spike(211, 7920, ch, 52), spike(212, 8195, ch, 52),
     ],
     buildCoins: (ch) => [
       // Abyss flat run
@@ -784,8 +834,14 @@ export const LEVELS: LevelDef[] = [
       coin(12, 3885, ch - 200), coin(13, 4060, ch - 325),
       coin(14, 4225, ch - 215), coin(15, 4395, ch - 360), coin(16, 4560, ch - 240),
       // Zone 4 — Lava Run
-      coin(17, 5090, ch - 260), coin(18, 5380, ch - 240),
-      coin(19, 5190, ch - 350), coin(20, 5845, ch - 100),
+      coin(17, 5090, ch - 240), coin(18, 5380, ch - 220),
+      coin(19, 5190, ch - 340), coin(20, 5845, ch - 100),
+      // Zone 5 — Void Eclipse
+      coin(21, 6290, ch - 95),  coin(22, 6570, ch - 95),
+      coin(23, 6845, ch - 95),  coin(24, 7110, ch - 95),
+      coin(25, 7345, ch - 205), coin(26, 7525, ch - 330),
+      coin(27, 7705, ch - 210), coin(28, 7942, ch - 95),
+      coin(29, 8210, ch - 95),  coin(30, 8490, ch - 95),
     ],
     buildEnemies: (ch) => [
       // Zone 1: ground enemy on second platform
@@ -795,15 +851,24 @@ export const LEVELS: LevelDef[] = [
       // Zone 4: two flying fire bats over the lava gaps
       flyingEnemy(1, 5380, ch - 430, 4980, 5460, 88, 2.8, 0.6),
       flyingEnemy(2, 5720, ch - 440, 5540, 5800, 85, 3.0, 1.4),
+      // Zone 5: three fast void hunters
+      flyingEnemy(3, 6650, ch - 440, 6200, 7200, 92, 2.5, 0.0),
+      flyingEnemy(4, 7500, ch - 420, 7200, 7820, 95, 2.3, 1.0),
+      flyingEnemy(5, 8300, ch - 460, 7950, 8500, 98, 2.1, 0.5),
     ],
     buildCheckpoints: (ch) => [
       { id: 0, x: 2440, y: ch - 60, activated: false },
       { id: 1, x: 3580, y: ch - 60, activated: false },
       { id: 2, x: 5840, y: ch - 60, activated: false },
+      { id: 3, x: 7920, y: ch - 60, activated: false },
     ],
     buildLavaVents: (_ch) => [
       vent(0, 4920, 0.0), vent(1, 5230, 0.7),
       vent(2, 5490, 1.4), vent(3, 5750, 2.1),
+      // Zone 5 — denser lava bursts across the gaps
+      vent(4, 6110, 0.4), vent(5, 6400, 1.1),
+      vent(6, 6670, 1.8), vent(7, 6950, 2.5),
+      vent(8, 8070, 0.6), vent(9, 8320, 1.5),
     ],
     buildIceVents: (ch) => [
       iceVent(0, 2640, ch - 180,  220, 0.0, 3.0),
