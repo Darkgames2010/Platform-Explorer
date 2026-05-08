@@ -629,7 +629,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
       .map((proj) => ({ ...proj, x: proj.x + proj.velX * dt, y: proj.y + proj.velY * dt }))
       .filter((proj) =>
         proj.x > -30 && proj.x < state.worldWidth + 30 &&
-        proj.y > -30 && proj.y < state.canvasHeight + 30
+        proj.y > -30 && proj.y < state.worldHeight + 30
       ),
     ...newProjectiles,
   ];
