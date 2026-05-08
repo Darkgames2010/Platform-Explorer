@@ -297,7 +297,7 @@ export const LEVELS: LevelDef[] = [
     ],
     buildCoins: (ch) => [
       // Passage 1 — trail leading toward the gap, two on the elevated shelf
-      coin(0,  100, ch - 100), coin(1,  190, ch - 100), coin(2,  300, ch - 100),
+      coin(0,  130, ch - 100), coin(1,  220, ch - 100), coin(2,  320, ch - 100),
       coin(3,  120, ch - 235), coin(4,  195, ch - 235),
       // Passage 2 — three coins on the stomp platform (reward for jumping up)
       coin(5,  1120, ch - 255), coin(6,  1185, ch - 255), coin(7,  1250, ch - 255),
@@ -354,7 +354,7 @@ export const LEVELS: LevelDef[] = [
       spike(203, 2100, ch), spike(204, 2870, ch), spike(205, 3230, ch),
     ],
     buildCoins: (ch) => [
-      coin(0, 80,   ch - 100), coin(1, 120, ch - 100), coin(2, 160, ch - 100),
+      coin(0, 110,  ch - 100), coin(1, 150, ch - 100), coin(2, 190, ch - 100),
       coin(3, 260,  ch - 220), coin(4, 300, ch - 220),
       coin(5, 480,  ch - 340), coin(6, 520, ch - 340),
       coin(7, 850,  ch - 240), coin(8, 890, ch - 240),
@@ -423,7 +423,7 @@ export const LEVELS: LevelDef[] = [
       spike(206, 2700, ch), spike(207, 3190, ch),
     ],
     buildCoins: (ch) => [
-      coin(0,  80,  ch-100), coin(1,  120, ch-100),
+      coin(0,  110, ch-100), coin(1,  150, ch-100),
       coin(2,  190, ch-240), coin(3,  230, ch-240),
       coin(4,  430, ch-360), coin(5,  470, ch-360),
       coin(6,  640, ch-240), coin(7,  680, ch-240),
@@ -514,7 +514,7 @@ export const LEVELS: LevelDef[] = [
       spike(202, 2730, ch), spike(203, 3950, ch),
     ],
     buildCoins: (ch) => [
-      coin(0,  60,  ch-100), coin(1, 100,  ch-100), coin(2,  140, ch-100),
+      coin(0,  120, ch-100), coin(1, 160,  ch-100), coin(2,  200, ch-100),
       coin(3,  375, ch-200), coin(4,  800, ch-300), coin(5,  940, ch-220),
       coin(6, 1095, ch-360), coin(7, 1140, ch-360), coin(8, 1240, ch-260),
       coin(9, 1350, ch-100), coin(10,1390, ch-100),
@@ -593,7 +593,7 @@ export const LEVELS: LevelDef[] = [
       spike(202, 2305, ch), spike(203, 3175, ch), spike(204, 4130, ch),
     ],
     buildCoins: (ch) => [
-      coin(0,  60,  ch-100), coin(1,  120, ch-100),
+      coin(0,  120, ch-100), coin(1,  160, ch-100),
       coin(2,  390, ch-160), coin(3,  555, ch-260),
       coin(4,  715, ch-180), coin(5,  875, ch-300),
       coin(6, 1035, ch-200), coin(7, 1195, ch-340),
@@ -701,7 +701,7 @@ export const LEVELS: LevelDef[] = [
       spike(200, 175, ch), spike(201, 4465, ch),
     ],
     buildCoins: (ch) => [
-      coin(0,  50,  ch-100), coin(1,  90,  ch-100),
+      coin(0,  50,  ch-100), coin(1,  120, ch-100),
       coin(2,  355, ch-180), coin(3,  515, ch-300),
       coin(4,  675, ch-200), coin(5,  835, ch-360),
       coin(6,  995, ch-100),
@@ -823,7 +823,7 @@ export const LEVELS: LevelDef[] = [
     ],
     buildCoins: (ch) => [
       // Abyss flat run
-      coin(0,  100,  ch - 100), coin(1,  450,  ch - 100),
+      coin(0,  130,  ch - 100), coin(1,  450,  ch - 100),
       coin(2,  800,  ch - 100), coin(3,  1150, ch - 100), coin(4, 1350, ch - 100),
       // Zone 1 — Green Hills
       coin(5,  1615, ch - 260), coin(6,  1920, ch - 240),
