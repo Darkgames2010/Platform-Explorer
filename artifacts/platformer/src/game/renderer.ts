@@ -66,8 +66,179 @@ function spawnSlamEffects(cx: number, cy: number, theme: LevelTheme) {
 
 function drawLevelBackground(
   ctx: CanvasRenderingContext2D, levelId: number,
-  cw: number, ch: number, cameraX: number, time: number
+  cw: number, ch: number, cameraX: number, cameraY: number, time: number
 ) {
+  // ── ABYSS (level -1) ──────────────────────────────────────────────────────────
+  if (levelId === -1) {
+    // progress: 0 = bottom of shaft, 1 = near goal at top
+    const progress = Math.max(0, Math.min(1, 1 - cameraY / 4500));
+    const wallW = 80;
+
+    // Dark side-wall vignette — the shaft walls closing in
+    const wallL = ctx.createLinearGradient(0, 0, wallW, 0);
+    wallL.addColorStop(0, "rgba(0,0,10,0.80)");
+    wallL.addColorStop(1, "rgba(0,0,10,0)");
+    ctx.fillStyle = wallL;
+    ctx.fillRect(0, 0, wallW, ch);
+
+    const wallR = ctx.createLinearGradient(cw, 0, cw - wallW, 0);
+    wallR.addColorStop(0, "rgba(0,0,10,0.80)");
+    wallR.addColorStop(1, "rgba(0,0,10,0)");
+    ctx.fillStyle = wallR;
+    ctx.fillRect(cw - wallW, 0, wallW, ch);
+
+    // Energy veins crawling up both walls
+    const veinBase = 0.12 + progress * 0.40;
+    for (let v = 0; v < 6; v++) {
+      const onLeft  = v % 2 === 0;
+      const veinX   = onLeft ? 14 + (v >> 1) * 22 : cw - 14 - (v >> 1) * 22;
+      const alpha   = Math.min(1, veinBase + 0.12 * Math.sin(time * 1.4 + v * 1.1));
+      ctx.save();
+      ctx.strokeStyle = `rgba(124,58,237,${alpha})`;
+      ctx.lineWidth = 1.4;
+      ctx.shadowColor = "#7c3aed";
+      ctx.shadowBlur = 7 + 5 * Math.sin(time * 2 + v);
+      ctx.beginPath();
+      const startY = ((v * 200 - time * 20) % ch + ch) % ch;
+      ctx.moveTo(veinX + Math.sin(startY * 0.04 + v) * 10, startY);
+      for (let seg = 1; seg <= 25; seg++) {
+        const sy = (startY + seg * 8) % ch;
+        ctx.lineTo(veinX + Math.sin((startY + seg * 8) * 0.04 + v) * 10, sy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Floating void motes drifting upward
+    const moteIntensity = 1 + progress * 1.2;
+    for (let i = 0; i < 40; i++) {
+      const mx  = ((i * 137 + 55) % (cw - 100)) + 50;
+      const my  = ((i * 83 - time * (14 + i % 5 * 4)) % ch + ch) % ch;
+      const ma  = Math.min(1, (0.06 + 0.14 * Math.abs(Math.sin(time * 1.3 + i))) * moteIntensity);
+      const mr  = 1 + (i % 3) * 0.7;
+      const col = i % 3 === 0 ? `rgba(124,58,237,${ma})`
+                : i % 3 === 1 ? `rgba(91,33,182,${ma})`
+                :               `rgba(196,165,250,${ma * 0.55})`;
+      ctx.beginPath();
+      ctx.arc(mx, my, mr, 0, Math.PI * 2);
+      ctx.fillStyle = col;
+      ctx.fill();
+    }
+
+    // Scan-line shimmer that intensifies near the top
+    if (progress > 0.25) {
+      const scanAlpha = (progress - 0.25) * 0.09;
+      for (let y = 0; y < ch; y += 9) {
+        const a = scanAlpha * Math.abs(Math.sin(y * 0.18 + time * 0.9));
+        ctx.fillStyle = `rgba(88,28,135,${a})`;
+        ctx.fillRect(0, y, cw, 1);
+      }
+    }
+  }
+
+  // ── TUTORIAL (level 0) ────────────────────────────────────────────────────────
+  if (levelId === 0) {
+    const px  = cameraX * 0.12;
+    const px2 = cameraX * 0.20;
+
+    // Back hill layer
+    ctx.save();
+    ctx.fillStyle = "rgba(8,22,8,0.62)";
+    ctx.beginPath();
+    ctx.moveTo(0, ch);
+    for (let x = 0; x <= cw; x += 6) {
+      const w = x + px;
+      ctx.lineTo(x, ch * 0.60 + Math.sin(w * 0.0028 + 1.1) * ch * 0.09 + Math.sin(w * 0.007) * ch * 0.04);
+    }
+    ctx.lineTo(cw, ch); ctx.closePath(); ctx.fill();
+
+    // Closer hill layer
+    ctx.fillStyle = "rgba(12,30,12,0.52)";
+    ctx.beginPath();
+    ctx.moveTo(0, ch);
+    for (let x = 0; x <= cw; x += 6) {
+      const w = x + px2;
+      ctx.lineTo(x, ch * 0.70 + Math.sin(w * 0.0042 + 2.6) * ch * 0.05 + Math.sin(w * 0.011) * ch * 0.024);
+    }
+    ctx.lineTo(cw, ch); ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    // Tree silhouettes
+    for (let i = 0; i < 18; i++) {
+      const sx = ((i * 280 + 80 - cameraX * 0.15) % (cw + 280) + cw + 280) % (cw + 280) - 50;
+      if (sx < -30 || sx > cw + 30) continue;
+      const th = 32 + (i * 9) % 24;
+      const ty = ch * 0.68 - th;
+      ctx.fillStyle = "rgba(8,20,8,0.52)";
+      ctx.fillRect(sx - 3, ty + th * 0.52, 6, th * 0.48);
+      ctx.beginPath();
+      ctx.arc(sx, ty + th * 0.34, 14 + (i * 6) % 10, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(10,26,10,0.48)";
+      ctx.fill();
+    }
+
+    // Fireflies
+    for (let i = 0; i < 24; i++) {
+      const fx = ((i * 211 + 55 - cameraX * 0.10) % (cw + 80) + cw + 80) % (cw + 80) - 40;
+      const fy = ch * (0.36 + (i % 5) * 0.075) + Math.sin(time * 0.85 + i * 1.4) * 16;
+      const fa = 0.20 + 0.40 * Math.abs(Math.sin(time * 2.4 + i * 0.95));
+      ctx.save();
+      ctx.shadowColor = "#4ade80";
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 1.6, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(74,222,128,${fa})`;
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // ── SECRET LEVEL (level 6) ────────────────────────────────────────────────────
+  if (levelId === 6) {
+    const px = cameraX * 0.08;
+
+    // Distant ruin pillars
+    ctx.save();
+    ctx.fillStyle = "rgba(6,16,6,0.68)";
+    for (let i = 0; i < 10; i++) {
+      const pillarX = ((i * 370 + 110 - px * 0.55) % (cw + 220) + cw + 220) % (cw + 220) - 55;
+      const pillarH = ch * (0.24 + (i % 4) * 0.07);
+      const pillarW = 18 + (i % 3) * 8;
+      ctx.fillRect(pillarX - pillarW / 2, ch - pillarH, pillarW, pillarH);
+      // Capital
+      ctx.fillRect(pillarX - pillarW / 2 - 5, ch - pillarH, pillarW + 10, 9);
+    }
+    ctx.restore();
+
+    // Drifting green spores
+    for (let i = 0; i < 44; i++) {
+      const sx = ((i * 179 + 38 - cameraX * 0.06) % (cw + 60) + cw + 60) % (cw + 60) - 30;
+      const sy = ((i * 97 + time * (7 + i % 4 * 3)) % (ch + 20) + ch + 20) % (ch + 20);
+      const sa = 0.08 + 0.18 * Math.abs(Math.sin(time * 1.9 + i * 0.75));
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.2 + (i % 3) * 0.5, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(74,222,128,${sa})`;
+      ctx.fill();
+    }
+
+    // Ethereal horizontal light beams
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (let b = 0; b < 3; b++) {
+      const beamY = ch * (0.22 + b * 0.17);
+      const ba    = 0.022 + 0.014 * Math.sin(time * 0.55 + b * 2.1);
+      const beamW = cw * (0.55 + b * 0.12);
+      const bg    = ctx.createLinearGradient(0, beamY - 13, 0, beamY + 13);
+      bg.addColorStop(0, "rgba(74,222,128,0)");
+      bg.addColorStop(0.5, `rgba(74,222,128,${ba * 3.5})`);
+      bg.addColorStop(1, "rgba(74,222,128,0)");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, beamY - 13, beamW, 26);
+    }
+    ctx.globalCompositeOperation = "source-over";
+    ctx.restore();
+  }
+
   if (levelId === 1) {
     // Rolling hills + lollipop trees
     const px1 = cameraX * 0.12, px2 = cameraX * 0.22;
@@ -396,7 +567,7 @@ export function renderGame(
       ctx.fill();
     }
     // Level-specific background layers (parallax, in screen space)
-    drawLevelBackground(ctx, levelId, canvasWidth, canvasHeight, cameraX, time);
+    drawLevelBackground(ctx, levelId, canvasWidth, canvasHeight, cameraX, cameraY, time);
   }
 
   ctx.save();
@@ -535,6 +706,10 @@ export function renderGame(
         const pulse = 0.5 + 0.5 * Math.sin(time * 4 + plat.id * 0.8);
         ctx.shadowColor = plat.color ?? theme.platColor;
         ctx.shadowBlur = 8 + pulse * 10;
+      } else if (levelId === -1) {
+        const pulse = 0.5 + 0.5 * Math.sin(time * 2.2 + plat.id * 0.7);
+        ctx.shadowColor = "#7c3aed";
+        ctx.shadowBlur = 5 + pulse * 9;
       }
       ctx.fillStyle = plat.color ?? theme.platColor;
       const rx = 6;
@@ -554,6 +729,13 @@ export function renderGame(
 
       if (isMoving) {
         drawMovingPlatformArrows(ctx, plat, time);
+      } else if (levelId === -1) {
+        // Void energy edge — bright top stripe with purple shimmer
+        const edgeGrd = ctx.createLinearGradient(plat.x, plat.y, plat.x, plat.y + 5);
+        edgeGrd.addColorStop(0, `rgba(196,165,250,${0.55 + 0.30 * Math.sin(time * 2.2 + plat.id * 0.7)})`);
+        edgeGrd.addColorStop(1, "rgba(124,58,237,0)");
+        ctx.fillStyle = edgeGrd;
+        ctx.fillRect(plat.x + rx, plat.y, plat.width - rx * 2, 5);
       } else {
         ctx.fillStyle = "rgba(255,255,255,0.25)";
         ctx.fillRect(plat.x + rx, plat.y + 2, plat.width - rx * 2, 4);
