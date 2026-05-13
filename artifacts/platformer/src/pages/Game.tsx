@@ -7,6 +7,7 @@ import type { Skin } from "@/game/skins";
 import { ABILITIES } from "@/game/abilities";
 import type { AbilityId } from "@/game/abilities";
 import { startLevelMusic, switchToIntenseMusic } from "@/game/music";
+import AbilityCutscene from "@/pages/AbilityCutscene";
 
 const CANVAS_HEIGHT = 520;
 const SHIELD_RECHARGE = 5.0;
@@ -294,6 +295,16 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, onB
           <div className="absolute bottom-2 right-2 pointer-events-none">
             <AbilityHUD state={gameState} ability={activeAbility} />
           </div>
+        )}
+
+        {/* Ability cutscene overlay */}
+        {gameState && (
+          <AbilityCutscene
+            skinId={activeSkin.id}
+            voidTimer={gameState.voidVoiceTimer ?? 0}
+            godTimer={gameState.godVoiceTimer ?? 0}
+            whiteTimer={gameState.voiceLineTimer ?? 0}
+          />
         )}
 
         {/* Secret ending animation overlay */}
