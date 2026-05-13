@@ -29,6 +29,7 @@ interface Props {
   onSwitchSlot: (slot: number) => void;
   onResetSlot: (slot: number) => void;
   playerName: string;
+  onUnlockAll: () => void;
 }
 
 function AbilityModal({
@@ -315,12 +316,32 @@ const SLOT_ICONS = ["🟠", "🔵", "🟢"];
 export default function MainMenu({
   onSelectLevel, onOpenStore, onOpenAchievements, completedLevels, coinsByLevel, bestTimesByLevel,
   secretUnlocked, wallet, activeSkinId, customColors, onChangeColors, activeSkin,
-  activeAbility, onChangeAbility, activeSlot, onSwitchSlot, onResetSlot, playerName,
+  activeAbility, onChangeAbility, activeSlot, onSwitchSlot, onResetSlot, playerName, onUnlockAll,
 }: Props) {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showColorModal, setShowColorModal] = useState(false);
   const [showAbilityModal, setShowAbilityModal] = useState(false);
   const [showSlotPicker, setShowSlotPicker] = useState(false);
+  const [unlockFlash, setUnlockFlash] = useState(false);
+
+  // Secret keyboard sequence: type "unlock" on the main menu to grant everything
+  useEffect(() => {
+    const SECRET = "unlock";
+    const buf: string[] = [];
+    const handler = (e: KeyboardEvent) => {
+      if (e.key.length !== 1) return;
+      buf.push(e.key.toLowerCase());
+      if (buf.length > SECRET.length) buf.shift();
+      if (buf.join("") === SECRET) {
+        onUnlockAll();
+        setUnlockFlash(true);
+        buf.length = 0;
+        setTimeout(() => setUnlockFlash(false), 2800);
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [onUnlockAll]);
 
   const abilityDef = ABILITIES.find((a) => a.id === activeAbility)!
 
@@ -339,6 +360,25 @@ export default function MainMenu({
       className="min-h-screen flex flex-col items-center py-10 overflow-y-auto"
       style={{ background: "linear-gradient(160deg, #0f0e17 0%, #1a1a2e 100%)" }}
     >
+      {/* Unlock-all toast */}
+      {unlockFlash && (
+        <div
+          className="fixed top-6 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-2xl flex items-center gap-3 select-none"
+          style={{
+            background: "linear-gradient(135deg, #e0f9ff22 0%, #0a0015cc 100%)",
+            border: "1.5px solid #e0f9ffaa",
+            boxShadow: "0 0 40px #e0f9ff55, 0 4px 32px rgba(0,0,0,0.8)",
+            backdropFilter: "blur(12px)",
+            animation: "fadeInDown 0.3s ease",
+          }}
+        >
+          <span className="text-2xl" style={{ filter: "drop-shadow(0 0 8px #e0f9ff)" }}>⚪</span>
+          <div>
+            <p className="text-white font-black text-sm tracking-wide">All unlocked!</p>
+            <p className="text-slate-400 text-xs">All levels, coins, achievements &amp; White Hole skin</p>
+          </div>
+        </div>
+      )}
       {showColorModal && (
         <ColorModal
           customColors={customColors}

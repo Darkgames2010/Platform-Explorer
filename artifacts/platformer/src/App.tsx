@@ -161,6 +161,28 @@ export default function App() {
     setScreen("menu");
   }, []);
 
+  // Coin totals per level (must match buildCoins in levels.ts)
+  const LEVEL_COIN_TOTALS: Record<number, number> = {
+    [-1]: 36, 0: 17, 1: 40, 2: 45, 3: 38, 4: 40, 5: 40, 6: 31,
+  };
+
+  const handleUnlockAll = useCallback(() => {
+    // Mark every level complete with 100% coins and a fast best time
+    const fullProgress: Record<number, LevelProgress> = {};
+    for (const [idStr, total] of Object.entries(LEVEL_COIN_TOTALS)) {
+      fullProgress[Number(idStr)] = { collected: total, total, completed: true, bestTime: 1.0 };
+    }
+    setProgress(fullProgress);
+    saveProgress(fullProgress);
+
+    // Claim every achievement
+    const newAchSave = { claimed: ACHIEVEMENTS.map((a) => a.id) };
+    setAchievementSave(newAchSave);
+    saveAchievementSave(newAchSave);
+    // Skin auto-unlocks (void / crown / white_hole) fire via existing useEffect hooks
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // expose active slot for the picker badge
   const [, forceSlotRedraw] = useState(getActiveSlot);
 
@@ -309,6 +331,7 @@ export default function App() {
       onSwitchSlot={(slot) => { handleSwitchSlot(slot); forceSlotRedraw(slot); }}
       onResetSlot={(slot) => { handleResetSlot(slot); forceSlotRedraw(getActiveSlot()); }}
       playerName={playerName}
+      onUnlockAll={handleUnlockAll}
     />
   );
 }
