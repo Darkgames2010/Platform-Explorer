@@ -322,6 +322,7 @@ export default function MainMenu({
   const [showColorModal, setShowColorModal] = useState(false);
   const [showAbilityModal, setShowAbilityModal] = useState(false);
   const [showSlotPicker, setShowSlotPicker] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [unlockFlash, setUnlockFlash] = useState(false);
 
   // Secret keyboard sequence: type "unlock" on the main menu to grant everything
@@ -402,6 +403,72 @@ export default function MainMenu({
           onClose={() => setShowSlotPicker(false)}
         />
       )}
+      {showSettingsModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: "rgba(0,0,0,0.78)" }}
+          onClick={(e) => { if (e.target === e.currentTarget) setShowSettingsModal(false); }}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl p-6"
+            style={{
+              background: "linear-gradient(135deg, #0f0e17 0%, #1a1a2e 100%)",
+              border: "1px solid rgba(255,255,255,0.1)",
+              boxShadow: "0 0 50px rgba(0,0,0,0.8)",
+            }}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h2 className="text-white font-black text-lg tracking-tight">⚙️ Settings</h2>
+                <p className="text-slate-500 text-xs mt-0.5">Game options &amp; tools</p>
+              </div>
+              <button
+                onClick={() => setShowSettingsModal(false)}
+                className="text-slate-400 hover:text-white text-xl leading-none transition w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10"
+              >✕</button>
+            </div>
+
+            {/* Controls reference */}
+            <div className="rounded-xl p-4 mb-4" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}>
+              <p className="text-slate-400 text-xs font-bold uppercase tracking-widest mb-3">Controls</p>
+              <div className="grid grid-cols-2 gap-y-2 gap-x-4 text-xs">
+                {[
+                  ["Move", "← → / A D"],
+                  ["Jump", "↑ / W / Space"],
+                  ["Wall jump", "Jump near wall"],
+                  ["Ability", "Shift / E"],
+                  ["Skin ability", "Z"],
+                  ["Menu", "Esc"],
+                ].map(([action, key]) => (
+                  <div key={action} className="contents">
+                    <span className="text-slate-500">{action}</span>
+                    <span className="text-slate-300 font-mono">{key}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Unlock all */}
+            <button
+              onClick={() => {
+                onUnlockAll();
+                setUnlockFlash(true);
+                setTimeout(() => setUnlockFlash(false), 2800);
+                setShowSettingsModal(false);
+              }}
+              className="w-full py-3 rounded-xl font-bold text-sm transition-all hover:scale-[1.02] active:scale-95"
+              style={{
+                background: "linear-gradient(135deg, rgba(224,249,255,0.08) 0%, rgba(10,0,30,0.6) 100%)",
+                border: "1px solid rgba(224,249,255,0.2)",
+                color: "#e0f9ff",
+              }}
+            >
+              ⚪ Unlock Everything
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="mb-8 text-center select-none">
         <h1 className="text-5xl font-black tracking-tight text-white drop-shadow-lg">
@@ -470,6 +537,19 @@ export default function MainMenu({
           title={`Save file ${activeSlot + 1} of ${NUM_SLOTS}`}
         >
           {SLOT_ICONS[activeSlot]} File {activeSlot + 1}
+        </button>
+        <button
+          onClick={() => setShowSettingsModal(true)}
+          className="flex items-center justify-center w-10 h-10 rounded-xl transition-all hover:scale-110 active:scale-95"
+          style={{
+            background: "rgba(255,255,255,0.05)",
+            border: "1px solid rgba(255,255,255,0.12)",
+            color: "#94a3b8",
+            fontSize: 18,
+          }}
+          title="Settings"
+        >
+          ⚙️
         </button>
       </div>
 
