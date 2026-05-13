@@ -278,6 +278,29 @@ function rectsOverlap(a: Rect, b: Rect): boolean {
          a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
+/** Scan platforms at a candidate X to find the nearest solid surface below the player's feet.
+ *  Returns the platform top Y if found within maxDrop pixels, otherwise null. */
+function findBlinkLandingY(
+  candidateX: number, playerY: number, playerW: number, playerH: number,
+  platforms: Platform[], maxDrop: number
+): number | null {
+  const playerRight = candidateX + playerW;
+  const feetY = playerY + playerH;
+  let bestPlatTop: number | null = null;
+  for (const plat of platforms) {
+    if (plat.spikes) continue; // never land on spikes
+    // Must overlap player width
+    if (plat.x + plat.width <= candidateX || plat.x >= playerRight) continue;
+    // Must be at or below feet, within maxDrop
+    if (plat.y < feetY - 4) continue;        // platform top is above feet (would clip through)
+    if (plat.y > feetY + maxDrop) continue;  // too far below
+    if (bestPlatTop === null || plat.y < bestPlatTop) {
+      bestPlatTop = plat.y;
+    }
+  }
+  return bestPlatTop;
+}
+
 function respawnPlayer(state: GameState): Player {
   return {
     ...freshPlayer(state.respawnX, state.respawnY),
@@ -625,16 +648,45 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     p.vanishCooldown = VANISH_COOLDOWN;
   }
 
-  // Void Entity Z-blink: short-range teleport forward
+  // Void Entity Z-blink: short-range teleport forward, always landing on a platform
   let voidVoiceTimer = Math.max(0, (state.voidVoiceTimer ?? 0) - dt);
   let blinkOrigin: { x: number; y: number } | null = null;
   if (skinId === "void" && (keys.has("z") || keys.has("Z")) && p.blinkCooldown <= 0) {
-    blinkOrigin = { x: p.x + p.width / 2, y: p.y + p.height / 2 };
-    const blinkDist = p.facingRight ? BLINK_RANGE : -BLINK_RANGE;
-    p.x = Math.max(0, Math.min(state.worldWidth - p.width, p.x + blinkDist));
-    p.velX = 0;
-    p.blinkCooldown = BLINK_COOLDOWN;
-    voidVoiceTimer = 2.5;
+    const dir = p.facingRight ? 1 : -1;
+    const rawTarget = Math.max(0, Math.min(state.worldWidth - p.width, p.x + dir * BLINK_RANGE));
+    const MAX_BLINK_DROP = 500; // px — how far below feet we'll accept a platform
+    const STEP = 32;            // px — how far we walk back per retry
+    const totalDist = Math.abs(rawTarget - p.x);
+    const steps = Math.ceil(totalDist / STEP);
+
+    let chosenX: number | null = null;
+    let chosenLandY: number | null = null;
+
+    // Try full range first, then step back toward player until a safe landing is found
+    for (let i = 0; i <= steps; i++) {
+      const candidateX = Math.max(0, Math.min(state.worldWidth - p.width,
+        rawTarget - dir * STEP * i));
+      const landY = findBlinkLandingY(candidateX, p.y, p.width, p.height, platforms, MAX_BLINK_DROP);
+      if (landY !== null) {
+        chosenX = candidateX;
+        chosenLandY = landY;
+        break;
+      }
+    }
+
+    if (chosenX !== null && chosenLandY !== null) {
+      blinkOrigin = { x: p.x + p.width / 2, y: p.y + p.height / 2 };
+      p.x = chosenX;
+      p.y = chosenLandY - p.height; // snap feet to platform top
+      p.velX = 0;
+      p.velY = 0;
+      p.onGround = true;
+      p.jumpCount = 0;
+      p.coyoteTimer = 0;
+      p.blinkCooldown = BLINK_COOLDOWN;
+      voidVoiceTimer = 2.5;
+    }
+    // If no safe landing found anywhere — silently block the blink
   }
 
   // Champion Z-god mode: full invincibility for GOD_MODE_DURATION seconds
