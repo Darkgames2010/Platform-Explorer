@@ -133,6 +133,13 @@ export function sfxCheckpoint() {
   tone(784,  784,  "sine", 0.14, t + 0.20, 0.18, 0.005); // G5
 }
 
+/** Set SFX master volume (0–1 scale factor; default max is 0.7) */
+export function setSfxVolume(scale: number) {
+  if (sfxMaster) {
+    sfxMaster.gain.value = Math.max(0, Math.min(1, scale)) * 0.7;
+  }
+}
+
 /** Level complete — upward fanfare */
 export function sfxComplete() {
   const t = ctx().currentTime;

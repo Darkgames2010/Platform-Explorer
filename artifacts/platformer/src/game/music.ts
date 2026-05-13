@@ -21,6 +21,8 @@ let ctx:        AudioContext     | null = null;
 let masterGain: GainNode         | null = null;
 let delayNode:  DelayNode        | null = null;
 
+let musicVolumeScale = 1.0;
+
 let playing     = false;
 let stopped     = false;
 let currentTrack: TrackId | null = null;
@@ -371,7 +373,7 @@ function beginTrack(track: TrackId, fadeInTime = 1.8) {
     masterGain!.gain.cancelScheduledValues(ctx!.currentTime);
     masterGain!.gain.setValueAtTime(0, ctx!.currentTime);
     masterGain!.gain.linearRampToValueAtTime(
-      track === "intense" ? 0.55 : 0.40,
+      (track === "intense" ? 0.55 : 0.40) * musicVolumeScale,
       ctx!.currentTime + fadeInTime
     );
     scheduleLoop(track);
@@ -419,9 +421,12 @@ export function stopMusic(fadeDur = 1.5) {
   tearDown(fadeDur);
 }
 
-export function setMusicVolume(v: number) {
+/** Set music volume (0–1 scale factor; applied to the calibrated track gain) */
+export function setMusicVolume(scale: number) {
+  musicVolumeScale = Math.max(0, Math.min(1, scale));
   if (ctx && masterGain) {
+    const target = (currentTrack === "intense" ? 0.55 : 0.40) * musicVolumeScale;
     masterGain.gain.cancelScheduledValues(ctx.currentTime);
-    masterGain.gain.setValueAtTime(v, ctx.currentTime);
+    masterGain.gain.setValueAtTime(target, ctx.currentTime);
   }
 }

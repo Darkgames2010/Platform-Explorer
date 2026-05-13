@@ -7,6 +7,8 @@ import { ABILITIES } from "@/game/abilities";
 import type { AbilityId } from "@/game/abilities";
 import SaveSlotPicker from "@/pages/SaveSlotPicker";
 import { NUM_SLOTS } from "@/game/saveSlots";
+import { setMusicVolume } from "@/game/music";
+import { setSfxVolume } from "@/game/sfx";
 
 const _CUSTOM_SKIN_ID = CUSTOM_SKIN_ID;
 
@@ -324,6 +326,16 @@ export default function MainMenu({
   const [showSlotPicker, setShowSlotPicker] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [unlockFlash, setUnlockFlash] = useState(false);
+  const [volume, setVolume] = useState<number>(() => {
+    const saved = localStorage.getItem("platformer_volume");
+    return saved !== null ? parseFloat(saved) : 1.0;
+  });
+
+  useEffect(() => {
+    setMusicVolume(volume);
+    setSfxVolume(volume);
+    localStorage.setItem("platformer_volume", String(volume));
+  }, [volume]);
 
   // Secret keyboard sequence: type "unlock" on the main menu to grant everything
   useEffect(() => {
@@ -427,6 +439,30 @@ export default function MainMenu({
                 onClick={() => setShowSettingsModal(false)}
                 className="text-slate-400 hover:text-white text-xl leading-none transition w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10"
               >✕</button>
+            </div>
+
+            {/* Volume slider */}
+            <div className="rounded-xl p-4 mb-4" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}>
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">Volume</p>
+                <span className="text-slate-300 text-xs font-mono tabular-nums">{Math.round(volume * 100)}%</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-base">🔇</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(volume * 100)}
+                  onChange={(e) => setVolume(Number(e.target.value) / 100)}
+                  className="flex-1 h-2 rounded-full appearance-none cursor-pointer"
+                  style={{
+                    accentColor: "#a78bfa",
+                    background: `linear-gradient(to right, #a78bfa ${Math.round(volume * 100)}%, rgba(255,255,255,0.1) ${Math.round(volume * 100)}%)`,
+                  }}
+                />
+                <span className="text-base">🔊</span>
+              </div>
             </div>
 
             {/* Controls reference */}
