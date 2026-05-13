@@ -955,9 +955,9 @@ function drawSpeedrun(
   // Front band — full width across the head
   drawBandStripes(x, hbY, bw, hbH, 2);
 
-  // Left side flap: curls down the left edge of the head
+  // Left side flap: curls down the left edge of the head, same height as the band
   const flapW = bw * 0.14;
-  const flapH = bh * 0.30;
+  const flapH = hbH;
   drawBandStripes(x, hbY, flapW, flapH, 2);
 
   // Right side flap: curls down the right edge
