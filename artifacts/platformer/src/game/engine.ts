@@ -430,11 +430,13 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   const right = keys.has("ArrowRight") || keys.has("d") || keys.has("D");
   const jumpHeld = keys.has("ArrowUp") || keys.has("w") || keys.has("W") || keys.has(" ");
 
+  const activeSpeed = skinId === "speedrun" ? PLAYER_SPEED * 2 : PLAYER_SPEED;
+
   if (p.isDashing) {
     p.velX = p.facingRight ? DASH_SPEED : -DASH_SPEED;
   } else {
-    if (left)       { p.velX = -PLAYER_SPEED; p.facingRight = false; }
-    else if (right) { p.velX =  PLAYER_SPEED; p.facingRight = true;  }
+    if (left)       { p.velX = -activeSpeed; p.facingRight = false; }
+    else if (right) { p.velX =  activeSpeed; p.facingRight = true;  }
     else {
       // Smooth stop: fast decel on ground (or very slow on ice), gentle air resistance
       const standingOnIcy = p.onGround && platforms.some(
@@ -514,8 +516,9 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   }
 
   // 6. Jump buffer auto-fire: player just landed with a recent jump input
+  const activeJumpForce = skinId === "speedrun" ? JUMP_FORCE * 2 : JUMP_FORCE;
   if (p.onGround && p.jumpBuffer > 0) {
-    p.velY = JUMP_FORCE;
+    p.velY = activeJumpForce;
     p.onGround = false;
     p.jumpCount = 1;
     p.coyoteTimer = 0;
@@ -935,7 +938,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   };
 }
 
-export function handleJump(state: GameState, ability: AbilityId = "dash"): GameState {
+export function handleJump(state: GameState, ability: AbilityId = "dash", skinId = "default"): GameState {
   if (state.completed) return state;
   const p = { ...state.player };
 
@@ -954,10 +957,11 @@ export function handleJump(state: GameState, ability: AbilityId = "dash"): GameS
   }
 
   // Double jump: allow a second air jump
+  const jumpForce = skinId === "speedrun" ? JUMP_FORCE * 2 : JUMP_FORCE;
   const maxAirJumps = ability === "double_jump" ? 2 : MAX_JUMP_COUNT;
   const canJump = p.onGround || p.coyoteTimer > 0 || p.jumpCount < maxAirJumps;
   if (canJump) {
-    p.velY = JUMP_FORCE;
+    p.velY = jumpForce;
     p.onGround = false;
     p.slamming = false; // cancel slam on jump
     p.jumpCount++;

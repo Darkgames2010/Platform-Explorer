@@ -3,6 +3,7 @@ import MainMenu from "@/pages/MainMenu";
 import WhiteHoleTutorial from "@/pages/WhiteHoleTutorial";
 import VoidTutorial from "@/pages/VoidTutorial";
 import ChampionTutorial from "@/pages/ChampionTutorial";
+import SpeedrunTutorial from "@/pages/SpeedrunTutorial";
 import Game from "@/pages/Game";
 import Store from "@/pages/Store";
 import Credits from "@/pages/Credits";
@@ -54,10 +55,12 @@ export default function App() {
   const [showWhiteHoleReveal, setShowWhiteHoleReveal] = useState(false);
   const [showVoidReveal, setShowVoidReveal] = useState(false);
   const [showChampionReveal, setShowChampionReveal] = useState(false);
+  const [showSpeedrunReveal, setShowSpeedrunReveal] = useState(false);
   // Track whether these skins were already owned on mount so we don't re-show the tutorial
   const prevWhiteHoleOwned = useRef(loadSkinData().owned.includes("white_hole"));
   const prevVoidOwned = useRef(loadSkinData().owned.includes("void"));
   const prevCrownOwned = useRef(loadSkinData().owned.includes("crown"));
+  const prevSpeedrunOwned = useRef(loadSkinData().owned.includes("speedrun"));
 
   const totalCoinsCollected = Object.values(progress).reduce((sum, p) => sum + p.collected, 0);
   const achievementCoins = computeAchievementCoins(achievementSave.claimed);
@@ -236,6 +239,12 @@ export default function App() {
   const allAchievementsClaimed = ACHIEVEMENTS.every((a) => achievementSave.claimed.includes(a.id));
   const allLevelsCompleted     = MAIN_LEVEL_IDS.every((id) => progress[id]?.completed === true);
 
+  // Speedrun skin unlocks when every main level is completed with a best time ≤ 60 s
+  const speedrunUnlocked = MAIN_LEVEL_IDS.every((id) => {
+    const p = progress[id];
+    return p?.completed === true && p.bestTime !== undefined && p.bestTime <= 60;
+  });
+
   // White Hole unlocks when every other non-custom skin is owned
   const allOtherSkinsOwned = SKINS
     .filter((s) => s.id !== "white_hole" && s.id !== CUSTOM_SKIN_ID)
@@ -288,6 +297,26 @@ export default function App() {
       setShowChampionReveal(true);
     }
     prevCrownOwned.current = nowOwned;
+  }, [skinSave.owned]);
+
+  // Auto-unlock speedrun skin when every main level is beaten in under 60 s
+  useEffect(() => {
+    if (!speedrunUnlocked) return;
+    setSkinSave((prev) => {
+      if (prev.owned.includes("speedrun")) return prev;
+      const next = { ...prev, owned: [...prev.owned, "speedrun"] };
+      saveSkinData(next);
+      return next;
+    });
+  }, [speedrunUnlocked]);
+
+  // Show speedrun tutorial the first time speedrun skin is unlocked
+  useEffect(() => {
+    const nowOwned = skinSave.owned.includes("speedrun");
+    if (!prevSpeedrunOwned.current && nowOwned) {
+      setShowSpeedrunReveal(true);
+    }
+    prevSpeedrunOwned.current = nowOwned;
   }, [skinSave.owned]);
 
   // Auto-unlock void skin when all main levels are 100% coins
@@ -357,6 +386,7 @@ export default function App() {
         {showWhiteHoleReveal && <WhiteHoleTutorial onDismiss={() => setShowWhiteHoleReveal(false)} />}
         {showVoidReveal && <VoidTutorial onDismiss={() => setShowVoidReveal(false)} />}
         {showChampionReveal && <ChampionTutorial onDismiss={() => setShowChampionReveal(false)} />}
+        {showSpeedrunReveal && <SpeedrunTutorial onDismiss={() => setShowSpeedrunReveal(false)} />}
         <Store
           onBack={() => setScreen("menu")}
           wallet={wallet}
@@ -374,6 +404,7 @@ export default function App() {
     {showWhiteHoleReveal && <WhiteHoleTutorial onDismiss={() => setShowWhiteHoleReveal(false)} />}
     {showVoidReveal && <VoidTutorial onDismiss={() => setShowVoidReveal(false)} />}
     {showChampionReveal && <ChampionTutorial onDismiss={() => setShowChampionReveal(false)} />}
+    {showSpeedrunReveal && <SpeedrunTutorial onDismiss={() => setShowSpeedrunReveal(false)} />}
     <MainMenu
       onSelectLevel={handleSelectLevel}
       onOpenStore={() => setScreen("store")}

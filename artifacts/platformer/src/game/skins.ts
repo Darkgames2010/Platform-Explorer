@@ -30,6 +30,11 @@ export const SKINS: Skin[] = [
     unlockHint: "Claim all achievements",
   },
   {
+    id: "speedrun", name: "Speedrunner", description: "Born to go fast",
+    price: 0, bodyColor: "#f97316", eyeColor: "#ffffff", pupilColor: "#1e293b",
+    unlockHint: "Beat every level in under 1 minute",
+  },
+  {
     id: "white_hole", name: "White Hole", description: "The weight of nothing",
     price: 0, bodyColor: "#e0f9ff", eyeColor: "#ffffff", pupilColor: "#000000",
     unlockHint: "Own every other skin in the game",

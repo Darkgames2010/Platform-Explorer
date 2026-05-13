@@ -103,6 +103,7 @@ export function drawPlayerSkin(
     case "void":       drawVoid(ctx, x, y, bw, bh, facingRight, isDashing, time, stride, velX); break;
     case "crown":      drawCrown(ctx, x, y, bw, bh, facingRight, isDashing, time, stride, velX); break;
     case "white_hole": drawWhiteHole(ctx, x, y, bw, bh, facingRight, time); break;
+    case "speedrun":   drawSpeedrun(ctx, x, y, bw, bh, facingRight, isDashing, time, skin, stride); break;
     default:           drawClassic(ctx, x, y, bw, bh, facingRight, isDashing, time, skin, stride); break;
   }
 }
@@ -902,6 +903,62 @@ function drawWhiteHole(
   }
 
   ctx.restore(); // breathe
+}
+
+// ── Speedrunner ───────────────────────────────────────────────────────────────
+function drawSpeedrun(
+  ctx: CanvasRenderingContext2D, x: number, y: number, bw: number, bh: number,
+  facingRight: boolean, isDashing: boolean, time: number, skin: Skin, _stride: number
+) {
+  const breathe = Math.sin(time * 1.8) * 0.7;
+  ctx.save(); ctx.translate(0, breathe);
+
+  // Classic body
+  blobPath(ctx, x, y, bw, bh);
+  ctx.fillStyle = skin.bodyColor; ctx.fill();
+  shadowStrip(ctx, x, y, bw, bh);
+
+  // Eye
+  const eyeX = x + (facingRight ? bw * 0.65 : bw * 0.35 - 6);
+  const eyeY = y + bh * 0.28;
+  const eyeR = 5;
+  ctx.beginPath(); ctx.arc(eyeX, eyeY, eyeR, 0, Math.PI * 2);
+  ctx.fillStyle = skin.eyeColor; ctx.fill();
+  ctx.beginPath(); ctx.arc(eyeX + (facingRight ? 1.5 : -1.5), eyeY + 1, eyeR * 0.45, 0, Math.PI * 2);
+  ctx.fillStyle = skin.pupilColor; ctx.fill();
+  if (!isDashing && Math.sin(time * 0.7) > 0.97) {
+    ctx.fillStyle = skin.bodyColor; ctx.fillRect(eyeX - eyeR, eyeY - 2, eyeR * 2, 4);
+  }
+  ctx.beginPath(); ctx.arc(eyeX - 1.5, eyeY - 1.5, 1.8, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255,255,255,0.8)"; ctx.fill();
+
+  // Headband — red band across the upper brow
+  const hbY  = y + bh * 0.08;
+  const hbX  = x + bw * 0.10;
+  const hbW  = bw * 0.80;
+  const hbH  = bh * 0.14;
+  ctx.save();
+  ctx.shadowColor = "#dc2626"; ctx.shadowBlur = 6 + Math.sin(time * 3) * 2;
+  // Main band
+  ctx.beginPath();
+  ctx.roundRect(hbX, hbY, hbW, hbH, 3);
+  const hbGrad = ctx.createLinearGradient(hbX, hbY, hbX, hbY + hbH);
+  hbGrad.addColorStop(0, "#ef4444");
+  hbGrad.addColorStop(0.5, "#dc2626");
+  hbGrad.addColorStop(1, "#b91c1c");
+  ctx.fillStyle = hbGrad; ctx.fill();
+  // White highlight stripe near the top of band
+  ctx.beginPath();
+  ctx.roundRect(hbX + 2, hbY + 1.5, hbW - 4, hbH * 0.28, 2);
+  ctx.fillStyle = "rgba(255,255,255,0.28)"; ctx.fill();
+  // Small white knot/accent on the side opposite the face (back-of-head look)
+  const knotX = facingRight ? hbX + hbW * 0.78 : hbX + hbW * 0.10;
+  ctx.beginPath();
+  ctx.roundRect(knotX, hbY - 1, hbW * 0.18, hbH + 2, 3);
+  ctx.fillStyle = "#fca5a5"; ctx.fill();
+  ctx.restore();
+
+  ctx.restore();
 }
 
 // Suppress unused warning for legacy helpers kept for potential future use

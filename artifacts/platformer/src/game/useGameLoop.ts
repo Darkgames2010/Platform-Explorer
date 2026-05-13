@@ -65,7 +65,7 @@ export function useGameLoop(
         const prevCount    = next.player.jumpCount;
         const wasWallSlide = next.player.wallSliding;
 
-        next = handleJump(next, ab);
+        next = handleJump(next, ab, skinIdRef.current);
         jumpPressed.current = false;
 
         const didJump = next.player.velY < prevVelY - 1 && next.player.velY < 0;
