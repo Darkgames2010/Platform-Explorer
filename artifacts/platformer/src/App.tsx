@@ -203,6 +203,15 @@ export default function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // One-time startup unlock — runs once, saves flag so it never repeats
+  useEffect(() => {
+    const FLAG = "platformer_unlockall_done_v1";
+    if (!localStorage.getItem(FLAG)) {
+      handleUnlockAll();
+      localStorage.setItem(FLAG, "1");
+    }
+  }, [handleUnlockAll]);
+
   // expose active slot for the picker badge
   const [, forceSlotRedraw] = useState(getActiveSlot);
 
