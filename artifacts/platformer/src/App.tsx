@@ -332,6 +332,16 @@ export default function App() {
 
   // Music: play chill menu track on menu/store/achievements/credits, stop in-game
   const musicActiveRef = useRef(false);
+  // Cheat shortcut: press ` (backtick) on any menu screen to unlock everything
+  useEffect(() => {
+    if (screen === "game") return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "`") handleUnlockAll();
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [screen, handleUnlockAll]);
+
   useEffect(() => {
     const isMenuScreen = screen === "menu" || screen === "store" || screen === "achievements" || screen === "credits";
     if (isMenuScreen) {
