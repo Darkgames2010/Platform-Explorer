@@ -1,6 +1,8 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import MainMenu from "@/pages/MainMenu";
 import WhiteHoleTutorial from "@/pages/WhiteHoleTutorial";
+import VoidTutorial from "@/pages/VoidTutorial";
+import ChampionTutorial from "@/pages/ChampionTutorial";
 import Game from "@/pages/Game";
 import Store from "@/pages/Store";
 import Credits from "@/pages/Credits";
@@ -50,8 +52,12 @@ export default function App() {
   const [achievementSave, setAchievementSave] = useState(loadAchievementSave);
   const [playerName, setPlayerName] = useState<string>(loadPlayerName);
   const [showWhiteHoleReveal, setShowWhiteHoleReveal] = useState(false);
-  // Track whether white_hole was already owned on mount so we don't re-show the tutorial
+  const [showVoidReveal, setShowVoidReveal] = useState(false);
+  const [showChampionReveal, setShowChampionReveal] = useState(false);
+  // Track whether these skins were already owned on mount so we don't re-show the tutorial
   const prevWhiteHoleOwned = useRef(loadSkinData().owned.includes("white_hole"));
+  const prevVoidOwned = useRef(loadSkinData().owned.includes("void"));
+  const prevCrownOwned = useRef(loadSkinData().owned.includes("crown"));
 
   const totalCoinsCollected = Object.values(progress).reduce((sum, p) => sum + p.collected, 0);
   const achievementCoins = computeAchievementCoins(achievementSave.claimed);
@@ -266,6 +272,24 @@ export default function App() {
     prevWhiteHoleOwned.current = nowOwned;
   }, [skinSave.owned]);
 
+  // Show void tutorial the first time void skin is unlocked
+  useEffect(() => {
+    const nowOwned = skinSave.owned.includes("void");
+    if (!prevVoidOwned.current && nowOwned) {
+      setShowVoidReveal(true);
+    }
+    prevVoidOwned.current = nowOwned;
+  }, [skinSave.owned]);
+
+  // Show champion tutorial the first time crown skin is unlocked
+  useEffect(() => {
+    const nowOwned = skinSave.owned.includes("crown");
+    if (!prevCrownOwned.current && nowOwned) {
+      setShowChampionReveal(true);
+    }
+    prevCrownOwned.current = nowOwned;
+  }, [skinSave.owned]);
+
   // Auto-unlock void skin when all main levels are 100% coins
   useEffect(() => {
     if (!secretUnlocked) return;
@@ -331,6 +355,8 @@ export default function App() {
     return (
       <>
         {showWhiteHoleReveal && <WhiteHoleTutorial onDismiss={() => setShowWhiteHoleReveal(false)} />}
+        {showVoidReveal && <VoidTutorial onDismiss={() => setShowVoidReveal(false)} />}
+        {showChampionReveal && <ChampionTutorial onDismiss={() => setShowChampionReveal(false)} />}
         <Store
           onBack={() => setScreen("menu")}
           wallet={wallet}
@@ -346,6 +372,8 @@ export default function App() {
   return (
     <>
     {showWhiteHoleReveal && <WhiteHoleTutorial onDismiss={() => setShowWhiteHoleReveal(false)} />}
+    {showVoidReveal && <VoidTutorial onDismiss={() => setShowVoidReveal(false)} />}
+    {showChampionReveal && <ChampionTutorial onDismiss={() => setShowChampionReveal(false)} />}
     <MainMenu
       onSelectLevel={handleSelectLevel}
       onOpenStore={() => setScreen("store")}

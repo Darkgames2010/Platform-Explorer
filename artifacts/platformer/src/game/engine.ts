@@ -193,6 +193,10 @@ export const DASH_COOLDOWN = 2.0;
 export const SLAM_COOLDOWN = 10.0;
 export const ENEMY_RESPAWN_TIME = 5.0;   // seconds before a killed enemy reappears
 export const VANISH_COOLDOWN    = 8.0;   // seconds between white-hole Z-vanishes
+export const BLINK_RANGE        = 280;   // px teleported by void blink
+export const BLINK_COOLDOWN     = 6.0;   // seconds between void blinks
+export const GOD_MODE_DURATION  = 10.0;  // seconds of champion invincibility
+export const GOD_MODE_COOLDOWN  = 25.0;  // seconds between god-mode activations
 
 // Smooth gameplay constants
 export const COYOTE_TIME = 0.10;       // seconds you can jump after walking off a ledge
@@ -227,6 +231,7 @@ function freshPlayer(x: number, y: number): Player {
     dashCooldown: 0, dashTimer: 0, isDashing: false,
     coyoteTimer: 0, jumpBuffer: 0,
     shieldActive: true, shieldCooldown: 0, slamming: false, slamCooldown: 0, vanishCooldown: 0,
+    blinkCooldown: 0, godModeDuration: 0, godModeCooldown: 0,
   };
 }
 
@@ -263,8 +268,8 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
     iceVents,  iceBalls:  [], nextIceBallId: 0,
     projectiles: [], nextProjectileId: 0,
     slamLanded: false, slamImpactX: 0, slamImpactY: 0,
-    voiceLineTimer: 0,
-    vanishedEnemies: [],
+    voiceLineTimer: 0, vanishedEnemies: [],
+    voidVoiceTimer: 0, godVoiceTimer: 0, blinkOrigin: null,
   };
 }
 
@@ -382,6 +387,20 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   if (p.vanishCooldown > 0) {
     p.vanishCooldown = Math.max(0, p.vanishCooldown - dt);
   }
+  // Void blink cooldown tick
+  if (p.blinkCooldown > 0) {
+    p.blinkCooldown = Math.max(0, p.blinkCooldown - dt);
+  }
+  // Champion god mode tick
+  if (p.godModeDuration > 0) {
+    p.godModeDuration = Math.max(0, p.godModeDuration - dt);
+    if (p.godModeDuration <= 0) {
+      p.godModeCooldown = GOD_MODE_COOLDOWN;
+    }
+  }
+  if (p.godModeCooldown > 0 && p.godModeDuration <= 0) {
+    p.godModeCooldown = Math.max(0, p.godModeCooldown - dt);
+  }
 
   // 3. Horizontal input and physics
   const left  = keys.has("ArrowLeft")  || keys.has("a") || keys.has("A");
@@ -454,7 +473,9 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
 
   // Spike kill (uses hitFlash invincibility window)
   if (hitSpike && hitFlash <= 0) {
-    if (ability === "shield" && p.shieldActive) {
+    if (p.godModeDuration > 0) {
+      // invincible — spikes deal no damage
+    } else if (ability === "shield" && p.shieldActive) {
       p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
     } else {
       return { ...state, platforms, player: respawnPlayer(state), hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
@@ -500,16 +521,21 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     p.jumpCount = MAX_JUMP_COUNT;
   }
 
-  // 10. Fell into void → respawn
+  // 10. Fell into void → respawn (god mode bounces back up instead)
   if (p.y > state.worldHeight + 100) {
-    return {
-      ...state, platforms,
-      player: respawnPlayer(state),
-      hitFlash: 0.5,
-      checkpointFlash: checkpointFlashTick,
-      coins: state.checkpointCoins.map((c) => ({ ...c })),
-      collectedCoins: state.checkpointCollectedCoins,
-    };
+    if (p.godModeDuration > 0) {
+      p.y = state.worldHeight + 95;
+      p.velY = -600;
+    } else {
+      return {
+        ...state, platforms,
+        player: respawnPlayer(state),
+        hitFlash: 0.5,
+        checkpointFlash: checkpointFlashTick,
+        coins: state.checkpointCoins.map((c) => ({ ...c })),
+        collectedCoins: state.checkpointCollectedCoins,
+      };
+    }
   }
 
   // 11. Update enemies (ground patrol + flying shoot)
@@ -599,6 +625,26 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     p.vanishCooldown = VANISH_COOLDOWN;
   }
 
+  // Void Entity Z-blink: short-range teleport forward
+  let voidVoiceTimer = Math.max(0, (state.voidVoiceTimer ?? 0) - dt);
+  let blinkOrigin: { x: number; y: number } | null = null;
+  if (skinId === "void" && (keys.has("z") || keys.has("Z")) && p.blinkCooldown <= 0) {
+    blinkOrigin = { x: p.x + p.width / 2, y: p.y + p.height / 2 };
+    const blinkDist = p.facingRight ? BLINK_RANGE : -BLINK_RANGE;
+    p.x = Math.max(0, Math.min(state.worldWidth - p.width, p.x + blinkDist));
+    p.velX = 0;
+    p.blinkCooldown = BLINK_COOLDOWN;
+    voidVoiceTimer = 2.5;
+  }
+
+  // Champion Z-god mode: full invincibility for GOD_MODE_DURATION seconds
+  let godVoiceTimer = Math.max(0, (state.godVoiceTimer ?? 0) - dt);
+  if (skinId === "crown" && (keys.has("z") || keys.has("Z")) && p.godModeCooldown <= 0 && p.godModeDuration <= 0) {
+    p.godModeDuration = GOD_MODE_DURATION;
+    p.godModeCooldown = GOD_MODE_COOLDOWN;
+    godVoiceTimer = 3.0;
+  }
+
   // 12. Enemy collision → stomp (passive) or respawn
   if (hitFlash <= 0) {
     for (const e of enemies) {
@@ -614,8 +660,10 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
           p.velY = -480;   // small bounce so the player feels the impact
           break;
         }
-        // Normal collision — shield absorbs or player respawns
-        if (ability === "shield" && p.shieldActive) {
+        // Normal collision — god mode / shield absorbs or player respawns
+        if (p.godModeDuration > 0) {
+          // invincible — enemy contact does nothing
+        } else if (ability === "shield" && p.shieldActive) {
           p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
         } else {
           return { ...state, platforms, player: respawnPlayer(state), enemies, hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
@@ -643,7 +691,9 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
       const nearY = Math.max(p.y, Math.min(p.y + p.height, proj.y));
       const dx = proj.x - nearX, dy = proj.y - nearY;
       if (dx * dx + dy * dy < proj.radius * proj.radius) {
-        if (ability === "shield" && p.shieldActive) {
+        if (p.godModeDuration > 0) {
+          // invincible — projectile passes through
+        } else if (ability === "shield" && p.shieldActive) {
           p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
         } else {
           return { ...state, platforms, player: respawnPlayer(state), enemies, projectiles: [], nextProjectileId, hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
@@ -685,7 +735,9 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
       const nearY = Math.max(p.y, Math.min(p.y + p.height, fb.y));
       const dx = fb.x - nearX, dy = fb.y - nearY;
       if (dx * dx + dy * dy < fb.radius * fb.radius) {
-        if (ability === "shield" && p.shieldActive) {
+        if (p.godModeDuration > 0) {
+          // invincible — fireball passes through
+        } else if (ability === "shield" && p.shieldActive) {
           p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
         } else {
           return { ...state, platforms, player: respawnPlayer(state), enemies, lavaVents, fireballs: [], nextFireballId, hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
@@ -735,7 +787,9 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
       const nearY = Math.max(p.y, Math.min(p.y + p.height, fb.y));
       const dx = fb.x - nearX, dy = fb.y - nearY;
       if (dx * dx + dy * dy < fb.radius * fb.radius) {
-        if (ability === "shield" && p.shieldActive) {
+        if (p.godModeDuration > 0) {
+          // invincible — ice ball passes through
+        } else if (ability === "shield" && p.shieldActive) {
           p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
         } else {
           return { ...state, platforms, player: respawnPlayer(state), enemies, iceVents, iceBalls: [], nextIceBallId, hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
@@ -825,6 +879,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     projectiles, nextProjectileId,
     slamLanded, slamImpactX, slamImpactY,
     voiceLineTimer, vanishedEnemies,
+    voidVoiceTimer, godVoiceTimer, blinkOrigin,
   };
 }
 

@@ -88,6 +88,9 @@ export interface Player {
   slamming: boolean;       // slam ability: actively ground-pounding
   slamCooldown: number;    // slam ability: seconds until slam is available again
   vanishCooldown: number;  // white-hole skin: seconds until Z-vanish is available again
+  blinkCooldown: number;   // void skin: seconds until blink teleport is available again
+  godModeDuration: number; // crown skin: seconds of invincibility remaining
+  godModeCooldown: number; // crown skin: seconds until god mode can be activated again
 }
 
 export interface LavaVent {
@@ -159,4 +162,10 @@ export interface GameState {
   voiceLineTimer: number;
   /** World-space rects of enemies vanished this frame — cleared next frame */
   vanishedEnemies: { x: number; y: number; width: number; height: number }[];
+  /** Counts down while the void-blink voice line is displayed */
+  voidVoiceTimer: number;
+  /** Counts down while the champion god-mode voice line is displayed */
+  godVoiceTimer: number;
+  /** World-space centre of blink origin for this frame — null when not blinking */
+  blinkOrigin: { x: number; y: number } | null;
 }

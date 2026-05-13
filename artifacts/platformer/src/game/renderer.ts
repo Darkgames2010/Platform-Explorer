@@ -24,6 +24,23 @@ export function initStars(canvasWidth: number, canvasHeight: number, count = 120
   shockwaves = [];
 }
 
+function spawnBlinkParticles(cx: number, cy: number) {
+  const voidColors = ["#cc00ff", "#9900cc", "#dd66ff", "#ffffff", "#aa00ee", "#6600aa"];
+  for (let i = 0; i < 28; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 60 + Math.random() * 200;
+    particles.push({
+      x: cx + (Math.random() - 0.5) * 16,
+      y: cy + (Math.random() - 0.5) * 16,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 30,
+      r: 1.5 + Math.random() * 3,
+      color: voidColors[Math.floor(Math.random() * voidColors.length)],
+      life: 0.35 + Math.random() * 0.45,
+    });
+  }
+}
+
 function spawnVanishParticles(ex: number, ey: number, ew: number, eh: number) {
   const cx = ex + ew / 2;
   const cy = ey + eh / 2;
@@ -665,6 +682,8 @@ export function renderGame(
           checkpoints, collectedCoins, totalCoins, levelId, completed, completionTimer,
           hitFlash, checkpointFlash, lavaVents, fireballs, iceBalls, projectiles, glitchTimer,
           voiceLineTimer } = state;
+  const voidVoiceTimer = state.voidVoiceTimer ?? 0;
+  const godVoiceTimer  = state.godVoiceTimer  ?? 0;
   const glitchPhase = state.glitchPhase ?? 0;
   const crackProgress = state.crackProgress ?? 0;
   const theme: LevelTheme = THEMES[levelId] ?? THEMES[1];
@@ -1035,6 +1054,41 @@ export function renderGame(
     drawPlayer(ctx, { ...player, x: t.x, y: t.y, facingRight: t.facing }, time, 1, t.alpha, skin);
   }
 
+  // God mode aura (drawn before player so it sits behind)
+  if (player.godModeDuration > 0) {
+    const px = player.x + player.width / 2 - cameraX;
+    const py = player.y + player.height / 2 - (state.cameraY ?? 0);
+    const pulse = 0.5 + 0.5 * Math.sin(time * 8);
+    const outerR = player.width * 0.95 + pulse * 6;
+    ctx.save();
+    ctx.shadowColor = "#fbbf24";
+    ctx.shadowBlur = 22 + pulse * 14;
+    // Outer ring
+    ctx.beginPath();
+    ctx.arc(px, py, outerR, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(251,191,36,${0.55 + pulse * 0.35})`;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // Inner glow fill
+    const auraGrad = ctx.createRadialGradient(px, py, 0, px, py, outerR);
+    auraGrad.addColorStop(0, `rgba(254,249,195,${0.10 + pulse * 0.06})`);
+    auraGrad.addColorStop(1, "rgba(251,191,36,0)");
+    ctx.fillStyle = auraGrad;
+    ctx.beginPath();
+    ctx.arc(px, py, outerR, 0, Math.PI * 2);
+    ctx.fill();
+    // Cooldown ring (pie-arc draining clockwise)
+    const godFrac = player.godModeDuration / 10.0;
+    if (godFrac > 0) {
+      ctx.beginPath();
+      ctx.arc(px, py, outerR + 5, -Math.PI / 2, -Math.PI / 2 + godFrac * Math.PI * 2);
+      ctx.strokeStyle = `rgba(254,240,138,${0.5 + pulse * 0.25})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // Player
   if (!completed) {
     drawPlayer(ctx, player, time, 1, 1, skin);
@@ -1056,6 +1110,15 @@ export function renderGame(
   // White-hole vanish: crumble each vanished enemy to dust
   for (const ve of state.vanishedEnemies ?? []) {
     spawnVanishParticles(ve.x, ve.y, ve.width, ve.height);
+  }
+
+  // Void blink: burst at origin (world space, converted to screen)
+  if (state.blinkOrigin) {
+    const bsx = state.blinkOrigin.x - cameraX;
+    const bsy = state.blinkOrigin.y - (state.cameraY ?? 0);
+    spawnBlinkParticles(bsx, bsy);
+    // Also burst at new player position
+    spawnBlinkParticles(player.x + player.width / 2 - cameraX, player.y + player.height / 2 - (state.cameraY ?? 0));
   }
 
   // Shockwaves — expanding rings
@@ -1225,6 +1288,56 @@ export function renderGame(
   if (hitFlash > 0) {
     ctx.fillStyle = `rgba(220,38,38,${Math.min(hitFlash, 0.4)})`;
     ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+  }
+
+  // Void blink voice line overlay
+  if (voidVoiceTimer > 0) {
+    const fadeIn  = voidVoiceTimer > 2.0 ? (2.5 - voidVoiceTimer) / 0.5 : 1;
+    const fadeOut = voidVoiceTimer < 0.6 ? voidVoiceTimer / 0.6 : 1;
+    const alpha   = Math.min(fadeIn, fadeOut);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const lineH = 52;
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.beginPath();
+    ctx.roundRect(canvasWidth / 2 - 200, canvasHeight / 2 - lineH / 2 - 6, 400, lineH + 12, 10);
+    ctx.fill();
+    ctx.shadowColor = "#cc00ff";
+    ctx.shadowBlur = 22;
+    ctx.font = "italic bold 18px sans-serif";
+    ctx.fillStyle = "#e9d5ff";
+    ctx.fillText("\"Space folds.\"", canvasWidth / 2, canvasHeight / 2);
+    ctx.shadowBlur = 0;
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "left";
+    ctx.restore();
+  }
+
+  // Champion god mode voice line overlay
+  if (godVoiceTimer > 0) {
+    const fadeIn  = godVoiceTimer > 2.5 ? (3.0 - godVoiceTimer) / 0.5 : 1;
+    const fadeOut = godVoiceTimer < 0.8 ? godVoiceTimer / 0.8 : 1;
+    const alpha   = Math.min(fadeIn, fadeOut);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const lineH = 52;
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.beginPath();
+    ctx.roundRect(canvasWidth / 2 - 220, canvasHeight / 2 - lineH / 2 - 6, 440, lineH + 12, 10);
+    ctx.fill();
+    ctx.shadowColor = "#fbbf24";
+    ctx.shadowBlur = 22;
+    ctx.font = "italic bold 18px sans-serif";
+    ctx.fillStyle = "#fef9c3";
+    ctx.fillText("\"None shall fall.\"", canvasWidth / 2, canvasHeight / 2);
+    ctx.shadowBlur = 0;
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "left";
+    ctx.restore();
   }
 
   // White-hole voice line overlay
