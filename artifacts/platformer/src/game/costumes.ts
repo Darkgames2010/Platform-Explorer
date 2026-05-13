@@ -932,42 +932,81 @@ function drawSpeedrun(
   ctx.beginPath(); ctx.arc(eyeX - 1.5, eyeY - 1.5, 1.8, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(255,255,255,0.8)"; ctx.fill();
 
-  // Headband — red band across the upper brow
-  const hbY  = y + bh * 0.08;
-  const hbX  = x + bw * 0.10;
-  const hbW  = bw * 0.80;
-  const hbH  = bh * 0.14;
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(hbX, hbY, hbW, hbH, 3);
-  ctx.clip();
-
-  // White base
-  ctx.fillStyle = "#f8fafc";
-  ctx.fillRect(hbX, hbY, hbW, hbH);
-
-  // Three horizontal stripes: blue top, white middle, red bottom
+  // Headband — wraps fully around the head
+  const hbY   = y + bh * 0.09;
+  const hbH   = bh * 0.15;
   const stripeH = hbH / 3;
-  ctx.fillStyle = "#2563eb";
-  ctx.fillRect(hbX, hbY, hbW, stripeH);
-  // white middle — already white from base, skip
-  ctx.fillStyle = "#dc2626";
-  ctx.fillRect(hbX, hbY + stripeH * 2, hbW, stripeH);
 
-  // Subtle gloss highlight on the top edge
-  ctx.fillStyle = "rgba(255,255,255,0.35)";
-  ctx.fillRect(hbX, hbY, hbW, stripeH * 0.35);
+  // Helper: fill a stripes-clipped rect
+  function drawBandStripes(rx: number, ry: number, rw: number, rh: number, radius: number) {
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(rx, ry, rw, rh, radius); ctx.clip();
+    ctx.fillStyle = "#f8fafc"; ctx.fillRect(rx, ry, rw, rh);
+    ctx.fillStyle = "#2563eb"; ctx.fillRect(rx, ry, rw, rh / 3);
+    ctx.fillStyle = "#dc2626"; ctx.fillRect(rx, ry + (rh / 3) * 2, rw, rh / 3);
+    ctx.fillStyle = "rgba(255,255,255,0.28)"; ctx.fillRect(rx, ry, rw, rh * 0.2);
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(rx, ry, rw, rh, radius);
+    ctx.strokeStyle = "rgba(0,0,0,0.15)"; ctx.lineWidth = 0.8; ctx.stroke();
+    ctx.restore();
+  }
 
-  ctx.restore();
+  // Front band — full width across the head
+  drawBandStripes(x, hbY, bw, hbH, 2);
 
-  // Thin outline to separate it from the body
+  // Left side flap: curls down the left edge of the head
+  const flapW = bw * 0.14;
+  const flapH = bh * 0.30;
+  drawBandStripes(x, hbY, flapW, flapH, 2);
+
+  // Right side flap: curls down the right edge
+  drawBandStripes(x + bw - flapW, hbY, flapW, flapH, 2);
+
+  // Knot + tails on the back side (opposite to facing direction)
+  const knotSide = facingRight ? x : x + bw - flapW;
+  const knotX  = facingRight ? x + 1 : x + bw - flapW - 1;
+  const knotY  = hbY + hbH * 0.1;
+  const knotW  = flapW - 2;
+  const knotH  = hbH * 0.85;
+
+  // Two ribbon tails hanging below the knot
   ctx.save();
+  ctx.fillStyle = "#f8fafc";
+  // Left tail
   ctx.beginPath();
-  ctx.roundRect(hbX, hbY, hbW, hbH, 3);
-  ctx.strokeStyle = "rgba(0,0,0,0.18)";
-  ctx.lineWidth = 0.8;
-  ctx.stroke();
+  ctx.moveTo(knotX + knotW * 0.1, knotY + knotH);
+  ctx.lineTo(knotX + knotW * 0.45, knotY + knotH + bh * 0.22);
+  ctx.lineTo(knotX + knotW * 0.05, knotY + knotH + bh * 0.22);
+  ctx.closePath(); ctx.fill();
+  // Right tail
+  ctx.beginPath();
+  ctx.moveTo(knotX + knotW * 0.9, knotY + knotH);
+  ctx.lineTo(knotX + knotW * 0.55, knotY + knotH + bh * 0.22);
+  ctx.lineTo(knotX + knotW * 0.95, knotY + knotH + bh * 0.22);
+  ctx.closePath(); ctx.fill();
+  // Blue stripe on tails
+  ctx.fillStyle = "#2563eb";
+  ctx.fillRect(knotX + knotW * 0.1, knotY + knotH, knotW * 0.35, stripeH * 0.7);
+  ctx.fillRect(knotX + knotW * 0.55, knotY + knotH, knotW * 0.35, stripeH * 0.7);
+  ctx.fillStyle = "#dc2626";
+  ctx.fillRect(knotX + knotW * 0.1, knotY + knotH + stripeH * 1.4, knotW * 0.35, stripeH * 0.7);
+  ctx.fillRect(knotX + knotW * 0.55, knotY + knotH + stripeH * 1.4, knotW * 0.35, stripeH * 0.7);
   ctx.restore();
+
+  // Knot nub — small rounded square at the tie point
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.25)"; ctx.shadowBlur = 3;
+  ctx.beginPath(); ctx.roundRect(knotX, knotY, knotW, knotH, 2);
+  ctx.fillStyle = "#f8fafc"; ctx.fill();
+  // knot stripes
+  ctx.fillStyle = "#2563eb"; ctx.fillRect(knotX, knotY, knotW, knotH / 3);
+  ctx.fillStyle = "#dc2626"; ctx.fillRect(knotX, knotY + (knotH / 3) * 2, knotW, knotH / 3);
+  ctx.beginPath(); ctx.roundRect(knotX, knotY, knotW, knotH, 2);
+  ctx.strokeStyle = "rgba(0,0,0,0.2)"; ctx.lineWidth = 0.8; ctx.stroke();
+  ctx.restore();
+
+  void knotSide;
 
   ctx.restore();
 }
