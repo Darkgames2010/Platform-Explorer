@@ -515,12 +515,45 @@ export default function MainMenu({
 
       {/* level cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 px-6 w-full max-w-3xl">
-        {mainLevels.map((level) => {
+        {mainLevels.map((level, idx) => {
           const theme = THEMES[level.id];
           const done = completedLevels.has(level.id);
           const coinInfo = coinsByLevel[level.id];
           const bestTime = bestTimesByLevel[level.id];
           const diffColor = DIFFICULTY_COLORS[level.difficulty];
+
+          // Level 1 requires tutorial; each subsequent level requires the previous
+          const prerequisiteId = idx === 0 ? TUTORIAL_LEVEL_ID : mainLevels[idx - 1].id;
+          const locked = !completedLevels.has(prerequisiteId);
+          const prereqName = idx === 0 ? "Tutorial Zone" : `Level ${prerequisiteId}`;
+
+          if (locked) {
+            return (
+              <div
+                key={level.id}
+                className="relative rounded-2xl p-5 select-none"
+                style={{
+                  background: "rgba(0,0,0,0.35)",
+                  border: "2px dashed rgba(255,255,255,0.07)",
+                }}
+              >
+                <div className="flex items-start justify-between mb-3">
+                  <span className="text-3xl font-black opacity-20" style={{ color: theme.cardAccent }}>
+                    {level.id}
+                  </span>
+                  <span className="text-2xl opacity-30">🔒</span>
+                </div>
+                <h2 className="text-slate-600 font-bold text-lg leading-tight">{level.name}</h2>
+                <p className="text-slate-700 text-xs mt-1 italic">Complete {prereqName} first</p>
+                <div className="mt-4">
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full"
+                    style={{ background: "rgba(255,255,255,0.04)", color: "#334155", border: "1px solid rgba(255,255,255,0.06)" }}>
+                    {DIFFICULTY_LABELS[level.difficulty]}
+                  </span>
+                </div>
+              </div>
+            );
+          }
 
           return (
             <button
@@ -645,49 +678,62 @@ export default function MainMenu({
 
       {/* abyss level */}
       <div className="mt-4 px-6 w-full max-w-3xl">
-        <button
-          onClick={() => onSelectLevel(ABYSS_LEVEL_ID)}
-          className="relative w-full rounded-2xl p-5 text-left transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] focus:outline-none overflow-hidden"
-          style={{
-            background: "linear-gradient(135deg, #000000 0%, #05000f 60%, #0a0015 100%)",
-            border: "2px solid #5b21b666",
-            boxShadow: "0 0 40px #7c3aed44, 0 4px 32px rgba(0,0,0,0.9)",
-          }}
-        >
-          <div className="relative z-10 flex items-center gap-5">
-            <div className="text-4xl select-none" style={{ filter: "drop-shadow(0 0 14px #7c3aed)" }}>🕳️</div>
-            <div className="flex-1">
-              <div className="flex items-center gap-3 mb-1">
-                <h2 className="text-white font-black text-xl" style={{ textShadow: "0 0 16px #7c3aed, 0 0 32px #5b21b6" }}>
-                  {abyssLevel.name}
-                </h2>
-                <span className="text-xs font-bold px-2 py-0.5 rounded-full"
-                  style={{ background: "#7c3aed22", color: "#a78bfa", border: "1px solid #7c3aed44" }}>
-                  ABYSS
-                </span>
-                {completedLevels.has(ABYSS_LEVEL_ID) && (
-                  <span className="text-xl" style={{ filter: "drop-shadow(0 0 8px #a78bfa)" }}>⭐</span>
+        {completedLevels.has(SECRET_LEVEL_ID) ? (
+          <button
+            onClick={() => onSelectLevel(ABYSS_LEVEL_ID)}
+            className="relative w-full rounded-2xl p-5 text-left transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] focus:outline-none overflow-hidden"
+            style={{
+              background: "linear-gradient(135deg, #000000 0%, #05000f 60%, #0a0015 100%)",
+              border: "2px solid #5b21b666",
+              boxShadow: "0 0 40px #7c3aed44, 0 4px 32px rgba(0,0,0,0.9)",
+            }}
+          >
+            <div className="relative z-10 flex items-center gap-5">
+              <div className="text-4xl select-none" style={{ filter: "drop-shadow(0 0 14px #7c3aed)" }}>🕳️</div>
+              <div className="flex-1">
+                <div className="flex items-center gap-3 mb-1">
+                  <h2 className="text-white font-black text-xl" style={{ textShadow: "0 0 16px #7c3aed, 0 0 32px #5b21b6" }}>
+                    {abyssLevel.name}
+                  </h2>
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full"
+                    style={{ background: "#7c3aed22", color: "#a78bfa", border: "1px solid #7c3aed44" }}>
+                    ABYSS
+                  </span>
+                  {completedLevels.has(ABYSS_LEVEL_ID) && (
+                    <span className="text-xl" style={{ filter: "drop-shadow(0 0 8px #a78bfa)" }}>⭐</span>
+                  )}
+                </div>
+                <p className="text-slate-500 text-sm">{abyssLevel.subtitle}</p>
+                {bestTimesByLevel[ABYSS_LEVEL_ID] !== undefined && (
+                  <p className="text-xs font-mono mt-1" style={{ color: "#a78bfa" }}>
+                    ⏱ {formatTime(bestTimesByLevel[ABYSS_LEVEL_ID])} best
+                  </p>
                 )}
               </div>
-              <p className="text-slate-500 text-sm">{abyssLevel.subtitle}</p>
-              {bestTimesByLevel[ABYSS_LEVEL_ID] !== undefined && (
-                <p className="text-xs font-mono mt-1" style={{ color: "#a78bfa" }}>
-                  ⏱ {formatTime(bestTimesByLevel[ABYSS_LEVEL_ID])} best
-                </p>
+              {coinsByLevel[ABYSS_LEVEL_ID] && (
+                <span className="text-sm text-amber-400 font-mono shrink-0">
+                  🪙 {coinsByLevel[ABYSS_LEVEL_ID].collected}/{coinsByLevel[ABYSS_LEVEL_ID].total}
+                </span>
               )}
+              <div className="shrink-0 flex flex-col items-end gap-1">
+                {"★★★★★".split("").map((s, i) => (
+                  <span key={i} className="text-xs leading-none" style={{ color: "#7c3aed", opacity: i < 5 ? 1 : 0.2 }}>{s}</span>
+                )).reverse()}
+              </div>
             </div>
-            {coinsByLevel[ABYSS_LEVEL_ID] && (
-              <span className="text-sm text-amber-400 font-mono shrink-0">
-                🪙 {coinsByLevel[ABYSS_LEVEL_ID].collected}/{coinsByLevel[ABYSS_LEVEL_ID].total}
-              </span>
-            )}
-            <div className="shrink-0 flex flex-col items-end gap-1">
-              {"★★★★★".split("").map((s, i) => (
-                <span key={i} className="text-xs leading-none" style={{ color: "#7c3aed", opacity: i < 5 ? 1 : 0.2 }}>{s}</span>
-              )).reverse()}
+          </button>
+        ) : (
+          <div className="w-full rounded-2xl p-5 select-none"
+            style={{ background: "rgba(0,0,0,0.4)", border: "2px dashed rgba(255,255,255,0.08)" }}>
+            <div className="flex items-center gap-4">
+              <div className="text-4xl opacity-30">🔒</div>
+              <div>
+                <h2 className="text-slate-500 font-black text-xl">The Abyss</h2>
+                <p className="text-slate-600 text-sm mt-0.5">Complete the Secret Level to unlock</p>
+              </div>
             </div>
           </div>
-        </button>
+        )}
       </div>
 
       {/* leaderboard */}

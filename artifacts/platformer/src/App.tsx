@@ -197,7 +197,11 @@ export default function App() {
     if (v.bestTime !== undefined) bestTimesByLevel[Number(k)] = v.bestTime;
   }
 
-  const secretUnlocked = true; // TODO: restore unlock condition
+  // Secret level unlocks when every coin in all 5 main levels is collected
+  const secretUnlocked = MAIN_LEVEL_IDS.every((id) => {
+    const p = progress[id];
+    return p && p.total > 0 && p.collected >= p.total;
+  });
 
   const achCtx = useMemo(() => ({ progress, secretUnlocked }), [progress, secretUnlocked]);
 
