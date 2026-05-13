@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import MainMenu from "@/pages/MainMenu";
+import WhiteHoleTutorial from "@/pages/WhiteHoleTutorial";
 import Game from "@/pages/Game";
 import Store from "@/pages/Store";
 import Credits from "@/pages/Credits";
@@ -48,6 +49,9 @@ export default function App() {
   const [activeAbility, setActiveAbility] = useState<AbilityId>(loadAbility);
   const [achievementSave, setAchievementSave] = useState(loadAchievementSave);
   const [playerName, setPlayerName] = useState<string>(loadPlayerName);
+  const [showWhiteHoleReveal, setShowWhiteHoleReveal] = useState(false);
+  // Track whether white_hole was already owned on mount so we don't re-show the tutorial
+  const prevWhiteHoleOwned = useRef(loadSkinData().owned.includes("white_hole"));
 
   const totalCoinsCollected = Object.values(progress).reduce((sum, p) => sum + p.collected, 0);
   const achievementCoins = computeAchievementCoins(achievementSave.claimed);
@@ -179,7 +183,14 @@ export default function App() {
     const newAchSave = { claimed: ACHIEVEMENTS.map((a) => a.id) };
     setAchievementSave(newAchSave);
     saveAchievementSave(newAchSave);
-    // Skin auto-unlocks (void / crown / white_hole) fire via existing useEffect hooks
+
+    // Grant every skin (including white_hole) — triggers the reveal popup via the detection useEffect
+    const allSkinIds = SKINS.filter((s) => s.id !== CUSTOM_SKIN_ID).map((s) => s.id);
+    setSkinSave((prev) => {
+      const next = { ...prev, owned: allSkinIds };
+      saveSkinData(next);
+      return next;
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -219,6 +230,11 @@ export default function App() {
   const allAchievementsClaimed = ACHIEVEMENTS.every((a) => achievementSave.claimed.includes(a.id));
   const allLevelsCompleted     = MAIN_LEVEL_IDS.every((id) => progress[id]?.completed === true);
 
+  // White Hole unlocks when every other non-custom skin is owned
+  const allOtherSkinsOwned = SKINS
+    .filter((s) => s.id !== "white_hole" && s.id !== CUSTOM_SKIN_ID)
+    .every((s) => skinSave.owned.includes(s.id));
+
   // Auto-unlock crown skin when every achievement is claimed
   useEffect(() => {
     if (!allAchievementsClaimed) return;
@@ -230,16 +246,25 @@ export default function App() {
     });
   }, [allAchievementsClaimed]);
 
-  // Auto-unlock white_hole skin when all levels done + all achievements claimed + 100% coins
+  // Auto-unlock white_hole when every other skin is owned
   useEffect(() => {
-    if (!allAchievementsClaimed || !secretUnlocked || !allLevelsCompleted) return;
+    if (!allOtherSkinsOwned) return;
     setSkinSave((prev) => {
       if (prev.owned.includes("white_hole")) return prev;
       const next = { ...prev, owned: [...prev.owned, "white_hole"] };
       saveSkinData(next);
       return next;
     });
-  }, [allAchievementsClaimed, secretUnlocked, allLevelsCompleted]);
+  }, [allOtherSkinsOwned]);
+
+  // Show the unlock tutorial the first time white_hole appears in owned list
+  useEffect(() => {
+    const nowOwned = skinSave.owned.includes("white_hole");
+    if (!prevWhiteHoleOwned.current && nowOwned) {
+      setShowWhiteHoleReveal(true);
+    }
+    prevWhiteHoleOwned.current = nowOwned;
+  }, [skinSave.owned]);
 
   // Auto-unlock void skin when all main levels are 100% coins
   useEffect(() => {
@@ -304,18 +329,23 @@ export default function App() {
 
   if (screen === "store") {
     return (
-      <Store
-        onBack={() => setScreen("menu")}
-        wallet={wallet}
-        ownedSkins={skinSave.owned}
-        activeSkin={skinSave.active}
-        onBuy={handleBuy}
-        onEquip={handleEquip}
-      />
+      <>
+        {showWhiteHoleReveal && <WhiteHoleTutorial onDismiss={() => setShowWhiteHoleReveal(false)} />}
+        <Store
+          onBack={() => setScreen("menu")}
+          wallet={wallet}
+          ownedSkins={skinSave.owned}
+          activeSkin={skinSave.active}
+          onBuy={handleBuy}
+          onEquip={handleEquip}
+        />
+      </>
     );
   }
 
   return (
+    <>
+    {showWhiteHoleReveal && <WhiteHoleTutorial onDismiss={() => setShowWhiteHoleReveal(false)} />}
     <MainMenu
       onSelectLevel={handleSelectLevel}
       onOpenStore={() => setScreen("store")}
@@ -337,5 +367,6 @@ export default function App() {
       playerName={playerName}
       onUnlockAll={handleUnlockAll}
     />
+    </>
   );
 }

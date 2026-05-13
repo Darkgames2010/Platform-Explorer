@@ -32,7 +32,7 @@ export const SKINS: Skin[] = [
   {
     id: "white_hole", name: "White Hole", description: "The weight of nothing",
     price: 0, bodyColor: "#e0f9ff", eyeColor: "#ffffff", pupilColor: "#000000",
-    unlockHint: "100% complete: all levels, coins & achievements",
+    unlockHint: "Own every other skin in the game",
   },
 ];
 
@@ -74,7 +74,7 @@ export function loadSkinData(): SkinSave {
       };
     }
   } catch {}
-  return { owned: ["default", "white_hole"], active: "default", totalSpent: 0, customColors: { ...DEFAULT_CUSTOM_COLORS } };
+  return { owned: ["default"], active: "default", totalSpent: 0, customColors: { ...DEFAULT_CUSTOM_COLORS } };
 }
 
 export function saveSkinData(save: SkinSave) {
