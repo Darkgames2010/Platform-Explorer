@@ -938,24 +938,35 @@ function drawSpeedrun(
   const hbW  = bw * 0.80;
   const hbH  = bh * 0.14;
   ctx.save();
-  ctx.shadowColor = "#dc2626"; ctx.shadowBlur = 6 + Math.sin(time * 3) * 2;
-  // Main band
   ctx.beginPath();
   ctx.roundRect(hbX, hbY, hbW, hbH, 3);
-  const hbGrad = ctx.createLinearGradient(hbX, hbY, hbX, hbY + hbH);
-  hbGrad.addColorStop(0, "#ef4444");
-  hbGrad.addColorStop(0.5, "#dc2626");
-  hbGrad.addColorStop(1, "#b91c1c");
-  ctx.fillStyle = hbGrad; ctx.fill();
-  // White highlight stripe near the top of band
+  ctx.clip();
+
+  // White base
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(hbX, hbY, hbW, hbH);
+
+  // Three horizontal stripes: blue top, white middle, red bottom
+  const stripeH = hbH / 3;
+  ctx.fillStyle = "#2563eb";
+  ctx.fillRect(hbX, hbY, hbW, stripeH);
+  // white middle — already white from base, skip
+  ctx.fillStyle = "#dc2626";
+  ctx.fillRect(hbX, hbY + stripeH * 2, hbW, stripeH);
+
+  // Subtle gloss highlight on the top edge
+  ctx.fillStyle = "rgba(255,255,255,0.35)";
+  ctx.fillRect(hbX, hbY, hbW, stripeH * 0.35);
+
+  ctx.restore();
+
+  // Thin outline to separate it from the body
+  ctx.save();
   ctx.beginPath();
-  ctx.roundRect(hbX + 2, hbY + 1.5, hbW - 4, hbH * 0.28, 2);
-  ctx.fillStyle = "rgba(255,255,255,0.28)"; ctx.fill();
-  // Small white knot/accent on the side opposite the face (back-of-head look)
-  const knotX = facingRight ? hbX + hbW * 0.78 : hbX + hbW * 0.10;
-  ctx.beginPath();
-  ctx.roundRect(knotX, hbY - 1, hbW * 0.18, hbH + 2, 3);
-  ctx.fillStyle = "#fca5a5"; ctx.fill();
+  ctx.roundRect(hbX, hbY, hbW, hbH, 3);
+  ctx.strokeStyle = "rgba(0,0,0,0.18)";
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
   ctx.restore();
 
   ctx.restore();
