@@ -208,6 +208,7 @@ export const CAM_LERP = 7;             // camera smoothing factor (higher = snap
 
 // Wall jump config per level
 const WALL_JUMP_CFG: Record<number, { forceX: number; forceY: number; maxSlideSpeed: number }> = {
+  [-1]: { forceX: 350, forceY: -850, maxSlideSpeed: 80 },
   0: { forceX: 340, forceY: -820, maxSlideSpeed: 110 },
   1: { forceX: 340, forceY: -820, maxSlideSpeed: 110 },
   2: { forceX: 310, forceY: -820, maxSlideSpeed: 160 },
@@ -496,6 +497,12 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     }
   }
 
+  // World-edge wall slides: the world boundary acts as a wall the player can slide on
+  if (!p.onGround && wallDir === 0) {
+    if (p.x <= 0)                                wallDir = -1;  // left world edge
+    else if (p.x >= state.worldWidth - p.width)  wallDir =  1;  // right world edge
+  }
+
   // Spike kill (uses hitFlash invincibility window)
   if (hitSpike && hitFlash <= 0) {
     if (p.godModeDuration > 0) {
@@ -580,9 +587,17 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     }
 
     let { x, velX, facingRight } = e;
-    x += velX * dt;
-    if (x <= e.minX)            { x = e.minX; velX =  e.speed; facingRight = true; }
-    if (x + e.width >= e.maxX) { x = e.maxX - e.width; velX = -e.speed; facingRight = false; }
+    if (e.chasing) {
+      // Track player X — still bounded by minX/maxX patrol range
+      const targetX = p.x + p.width / 2 - e.width / 2;
+      velX = targetX > x ? e.speed : -e.speed;
+      facingRight = velX > 0;
+      x = Math.max(e.minX, Math.min(e.maxX - e.width, x + velX * dt));
+    } else {
+      x += velX * dt;
+      if (x <= e.minX)            { x = e.minX; velX =  e.speed; facingRight = true; }
+      if (x + e.width >= e.maxX) { x = e.maxX - e.width; velX = -e.speed; facingRight = false; }
+    }
 
     if (e.flying && e.shootInterval != null) {
       const shootTimer = (e.shootTimer ?? 0) - dt;
@@ -595,13 +610,19 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
         if (onScreen) {
           const ex = x + e.width / 2, ey = e.y + e.height / 2;
           const tx = p.x + p.width / 2,  ty = p.y + p.height / 2;
-          const dx = tx - ex, dy = ty - ey;
-          const len = Math.sqrt(dx * dx + dy * dy) || 1;
           const spd = 310;
           const projColor = THEMES[state.levelId]?.platColor;
-          newProjectiles.push({ id: nextProjectileId++, x: ex, y: ey,
-            velX: dx / len * spd, velY: dy / len * spd, radius: 8,
-            color: projColor });
+          if (e.bombing) {
+            // Drop projectile straight down
+            newProjectiles.push({ id: nextProjectileId++, x: ex, y: ey,
+              velX: 0, velY: spd, radius: 10, color: projColor });
+          } else {
+            const dx = tx - ex, dy = ty - ey;
+            const len = Math.sqrt(dx * dx + dy * dy) || 1;
+            newProjectiles.push({ id: nextProjectileId++, x: ex, y: ey,
+              velX: dx / len * spd, velY: dy / len * spd, radius: 8,
+              color: projColor });
+          }
         }
         // Always reset the timer whether or not a shot was fired
         return { ...e, x, velX, facingRight, shootTimer: e.shootInterval + shootTimer };

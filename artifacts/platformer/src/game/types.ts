@@ -50,6 +50,10 @@ export interface Enemy {
   respawnTimer?: number;
   /** If true the enemy never respawns (white-hole vanish) */
   permanent?: boolean;
+  /** Actively tracks the player's X position instead of bouncing between minX/maxX */
+  chasing?: boolean;
+  /** Drops projectiles straight down instead of aiming at the player */
+  bombing?: boolean;
 }
 
 export interface Projectile {

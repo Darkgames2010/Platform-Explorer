@@ -116,6 +116,22 @@ function flyingEnemy(
   };
 }
 
+/** Chasing enemy: like flyingEnemy but actively tracks the player horizontally */
+function chasingEnemy(
+  id: number, x: number, y: number, minX: number, maxX: number,
+  speed: number, shootInterval: number, shootOffset: number
+): Enemy {
+  return { ...flyingEnemy(id, x, y, minX, maxX, speed, shootInterval, shootOffset), chasing: true };
+}
+
+/** Bombing enemy: like flyingEnemy but drops projectiles straight down */
+function bomberEnemy(
+  id: number, x: number, y: number, minX: number, maxX: number,
+  speed: number, shootInterval: number, shootOffset: number
+): Enemy {
+  return { ...flyingEnemy(id, x, y, minX, maxX, speed, shootInterval, shootOffset), bombing: true };
+}
+
 export const LEVELS: LevelDef[] = [
   // ── ABYSS (level -1) — vertical bottom-to-top climb ─────────────────────────
   // worldHeight 5400 — all y-values are world-space (0 = top, 5400 = bottom).
@@ -133,102 +149,108 @@ export const LEVELS: LevelDef[] = [
     buildPlatforms: (_ch) => [
       // ── Starting floor ────────────────────────────────────────────────────────
       { id: 0,  x: 0,   y: 5340, width: 800, height: 60 },   // bottom floor
-      // ── Zone 1 (Easy, y 5000–5340) ───────────────────────────────────────────
-      { id: 1,  x: 500, y: 5170, width: 230, height: 20 },   // R
-      { id: 2,  x: 70,  y: 5000, width: 230, height: 20 },   // L
-      // ── Zone 2 (Easy–Medium, y 4550–5000) ────────────────────────────────────
-      { id: 3,  x: 490, y: 4850, width: 210, height: 20 },   // R
-      { id: 4,  x: 80,  y: 4700, width: 200, height: 20 },   // L
-      { id: 5,  x: 490, y: 4550, width: 190, height: 20 },   // R [checkpoint 1]
-      // ── Zone 3 (Medium, y 3940–4550) ─────────────────────────────────────────
-      { id: 6,  x: 70,  y: 4400, width: 180, height: 20 },   // L
-      { id: 7,  x: 520, y: 4250, width: 170, height: 20 },   // R
-      { id: 8,  x: 80,  y: 4100, width: 160, height: 20 },   // L
-      { id: 9,  x: 520, y: 3940, width: 160, height: 20 },   // R [checkpoint 2]
-      // ── Zone 4 (Hard, y 3190–3940) ───────────────────────────────────────────
-      { id: 10, x: 80,  y: 3790, width: 150, height: 20 },   // L
-      { id: 11, x: 530, y: 3640, width: 140, height: 20 },   // R
-      { id: 12, x: 90,  y: 3490, width: 130, height: 20 },   // L
-      { id: 13, x: 545, y: 3340, width: 130, height: 20 },   // R
-      { id: 14, x: 90,  y: 3190, width: 120, height: 20 },   // L
-      // ── Zone 5 (Very Hard, y 2020–3190) ──────────────────────────────────────
-      { id: 15, x: 555, y: 3040, width: 110, height: 20 },   // R
-      { id: 16, x: 100, y: 2890, width: 110, height: 20 },   // L
-      { id: 17, x: 560, y: 2740, width: 100, height: 20 },   // R
-      { id: 18, x: 110, y: 2590, width: 100, height: 20 },   // L
-      { id: 19, x: 555, y: 2440, width: 100, height: 20 },   // R
-      { id: 20, x: 120, y: 2290, width: 100, height: 20 },   // L
-      { id: 21, x: 545, y: 2140, width: 100, height: 20 },   // R
-      { id: 22, x: 130, y: 2020, width: 110, height: 20 },   // L [checkpoint 3]
-      // ── Zone 6 (Extreme, y 270–2020) ─────────────────────────────────────────
-      { id: 24, x: 560, y: 1880, width: 90,  height: 20 },   // R
-      { id: 25, x: 145, y: 1740, width: 85,  height: 20 },   // L
-      { id: 26, x: 565, y: 1600, width: 80,  height: 20 },   // R
-      { id: 27, x: 150, y: 1470, width: 80,  height: 20 },   // L
-      { id: 28, x: 565, y: 1340, width: 80,  height: 20 },   // R
-      { id: 29, x: 150, y: 1210, width: 75,  height: 20 },   // L
-      { id: 30, x: 575, y: 1080, width: 75,  height: 20 },   // R
-      { id: 31, x: 155, y: 960,  width: 75,  height: 20 },   // L
-      { id: 32, x: 570, y: 840,  width: 70,  height: 20 },   // R
-      { id: 33, x: 160, y: 720,  width: 70,  height: 20 },   // L
-      { id: 34, x: 565, y: 600,  width: 70,  height: 20 },   // R
-      { id: 35, x: 165, y: 490,  width: 65,  height: 20 },   // L
-      { id: 36, x: 560, y: 380,  width: 65,  height: 20 },   // R
-      { id: 37, x: 170, y: 270,  width: 65,  height: 20 },   // L
+      // ── Zone 1 (Easy, y 5000–5340) — wide platforms, H-gap ≈ 140 px ──────────
+      { id: 1,  x: 470, y: 5170, width: 220, height: 20 },   // R
+      { id: 2,  x: 110, y: 5000, width: 220, height: 20 },   // L
+      // ── Zone 2 (Easy–Medium, y 4550–5000) — H-gap ≈ 115–125 px ───────────────
+      { id: 3,  x: 455, y: 4850, width: 200, height: 20 },   // R
+      { id: 4,  x: 125, y: 4700, width: 200, height: 20 },   // L
+      { id: 5,  x: 440, y: 4550, width: 190, height: 20 },   // R [checkpoint 1]
+      // ── Zone 3 (Medium, y 3940–4550) — H-gap ≈ 125–130 px ───────────────────
+      { id: 6,  x: 140, y: 4400, width: 180, height: 20 },   // L
+      { id: 7,  x: 445, y: 4250, width: 170, height: 20 },   // R
+      { id: 8,  x: 155, y: 4100, width: 160, height: 20 },   // L
+      { id: 9,  x: 445, y: 3940, width: 160, height: 20 },   // R [checkpoint 2]
+      // ── Zone 4 (Hard, y 3190–3940) — H-gap ≈ 130–140 px ─────────────────────
+      { id: 10, x: 160, y: 3790, width: 150, height: 20 },   // L
+      { id: 11, x: 440, y: 3640, width: 140, height: 20 },   // R
+      { id: 12, x: 175, y: 3490, width: 130, height: 20 },   // L
+      { id: 13, x: 440, y: 3340, width: 130, height: 20 },   // R
+      { id: 14, x: 180, y: 3190, width: 120, height: 20 },   // L
+      // ── Zone 5 (Very Hard, y 2020–3190) — H-gap ≈ 95–130 px ─────────────────
+      { id: 15, x: 430, y: 3040, width: 110, height: 20 },   // R
+      { id: 16, x: 190, y: 2890, width: 110, height: 20 },   // L
+      { id: 17, x: 425, y: 2740, width: 100, height: 20 },   // R
+      { id: 18, x: 195, y: 2590, width: 100, height: 20 },   // L
+      { id: 19, x: 415, y: 2440, width: 100, height: 20 },   // R
+      { id: 20, x: 200, y: 2290, width: 100, height: 20 },   // L
+      { id: 21, x: 410, y: 2140, width: 100, height: 20 },   // R
+      { id: 22, x: 205, y: 2020, width: 110, height: 20 },   // L [checkpoint 3]
+      // ── Zone 6 (Extreme, y 270–2020) — H-gap ≈ 75–100 px ────────────────────
+      { id: 24, x: 400, y: 1880, width: 90,  height: 20 },   // R
+      { id: 25, x: 215, y: 1740, width: 85,  height: 20 },   // L
+      { id: 26, x: 395, y: 1600, width: 80,  height: 20 },   // R
+      { id: 27, x: 220, y: 1470, width: 80,  height: 20 },   // L
+      { id: 28, x: 390, y: 1340, width: 80,  height: 20 },   // R
+      { id: 29, x: 225, y: 1210, width: 75,  height: 20 },   // L
+      { id: 30, x: 390, y: 1080, width: 75,  height: 20 },   // R
+      { id: 31, x: 228, y: 960,  width: 75,  height: 20 },   // L
+      { id: 32, x: 385, y: 840,  width: 70,  height: 20 },   // R
+      { id: 33, x: 235, y: 720,  width: 70,  height: 20 },   // L
+      { id: 34, x: 380, y: 600,  width: 70,  height: 20 },   // R
+      { id: 35, x: 238, y: 490,  width: 65,  height: 20 },   // L
+      { id: 36, x: 380, y: 380,  width: 65,  height: 20 },   // R
+      { id: 37, x: 242, y: 270,  width: 65,  height: 20 },   // L
       // ── Goal floor (top) ──────────────────────────────────────────────────────
       { id: 38, x: 0,   y: 80,   width: 800, height: 20 },   // top floor / goal
     ],
     buildCoins: (_ch) => [
-      // One coin on every stepping platform (y = platformY - 25, centred)
+      // One coin per stepping platform, centred at platformCentreX and platformY−25
       // Zone 1
-      coin(0,  615, 5145), coin(1,  185, 4975),
+      coin(0,  580, 5145), coin(1,  220, 4975),
       // Zone 2
-      coin(2,  595, 4825), coin(3,  180, 4675), coin(4,  585, 4525),
+      coin(2,  555, 4825), coin(3,  225, 4675), coin(4,  535, 4525),
       // Zone 3
-      coin(5,  160, 4375), coin(6,  605, 4225), coin(7,  160, 4075), coin(8,  600, 3915),
+      coin(5,  230, 4375), coin(6,  530, 4225), coin(7,  235, 4075), coin(8,  525, 3915),
       // Zone 4
-      coin(9,  155, 3765), coin(10, 600, 3615), coin(11, 155, 3465),
-      coin(12, 610, 3315), coin(13, 150, 3165),
+      coin(9,  235, 3765), coin(10, 510, 3615), coin(11, 240, 3465),
+      coin(12, 505, 3315), coin(13, 240, 3165),
       // Zone 5
-      coin(14, 610, 3015), coin(15, 155, 2865), coin(16, 610, 2715),
-      coin(17, 160, 2565), coin(18, 605, 2415), coin(19, 170, 2265),
-      coin(20, 595, 2115), coin(21, 185, 1995),
+      coin(14, 485, 3015), coin(15, 245, 2865), coin(16, 475, 2715),
+      coin(17, 245, 2565), coin(18, 465, 2415), coin(19, 250, 2265),
+      coin(20, 460, 2115), coin(21, 260, 1995),
       // Zone 6
-      coin(22, 605, 1855), coin(23, 187, 1715), coin(24, 605, 1575),
-      coin(25, 190, 1445), coin(26, 605, 1315), coin(27, 187, 1185),
-      coin(28, 612, 1055), coin(29, 192, 935),  coin(30, 605, 815),
-      coin(31, 195, 695),  coin(32, 600, 575),  coin(33, 197, 465),
-      coin(34, 592, 355),  coin(35, 202, 245),
+      coin(22, 445, 1855), coin(23, 257, 1715), coin(24, 435, 1575),
+      coin(25, 260, 1445), coin(26, 430, 1315), coin(27, 262, 1185),
+      coin(28, 427, 1055), coin(29, 265, 935),  coin(30, 420, 815),
+      coin(31, 270, 695),  coin(32, 415, 575),  coin(33, 270, 465),
+      coin(34, 412, 355),  coin(35, 274, 245),
     ],
     buildEnemies: (_ch) => [
-      // ── Flying enemies (patrol full width, shoot on sight) ────────────────────
-      flyingEnemy(0, 400, 4900, 50, 750, 70, 3.0, 0.0),   // Zone 1
-      flyingEnemy(1, 200, 4480, 50, 750, 75, 2.8, 0.8),   // Zone 2
-      flyingEnemy(2, 600, 4020, 50, 750, 80, 2.6, 1.4),   // Zone 3
-      flyingEnemy(3, 300, 3560, 50, 750, 85, 2.5, 0.4),   // Zone 4
-      flyingEnemy(4, 550, 2860, 50, 750, 88, 2.4, 1.2),   // Zone 5
-      flyingEnemy(5, 200, 2350, 50, 750, 92, 2.2, 0.6),   // Zone 5 top
-      flyingEnemy(6, 350, 1700, 50, 750, 96, 2.0, 0.3),   // Zone 6 lower
-      flyingEnemy(7, 600, 1000, 50, 750,100, 1.8, 0.8),   // Zone 6 mid
-      flyingEnemy(8, 200, 400,  50, 750,104, 1.6, 0.3),   // Zone 6 top
+      // ── Standard flying enemies (patrol full width, shoot at player) ───────────
+      flyingEnemy(0, 400, 4900, 80, 700, 70, 3.0, 0.0),   // Zone 1
+      flyingEnemy(1, 200, 4480, 80, 700, 75, 2.8, 0.8),   // Zone 2
+      flyingEnemy(2, 600, 4020, 80, 700, 80, 2.6, 1.4),   // Zone 3
+      flyingEnemy(3, 300, 3560, 80, 700, 85, 2.5, 0.4),   // Zone 4
+      flyingEnemy(4, 550, 2860, 80, 700, 88, 2.4, 1.2),   // Zone 5
+      flyingEnemy(5, 200, 2350, 80, 700, 92, 2.2, 0.6),   // Zone 5 top
+      flyingEnemy(6, 350, 1700, 80, 700, 96, 2.0, 0.3),   // Zone 6 lower
+      flyingEnemy(7, 600, 1000, 80, 700,100, 1.8, 0.8),   // Zone 6 mid
+      flyingEnemy(8, 200,  400, 80, 700,104, 1.6, 0.3),   // Zone 6 top
+      // ── Chasing enemies (track player X, still shoot) ─────────────────────────
+      chasingEnemy(21, 370, 3860, 150, 620, 110, 2.5, 0.5),  // Zone 3/4 border
+      chasingEnemy(22, 340, 2380, 150, 620, 118, 2.2, 1.2),  // Zone 5
+      // ── Bomber enemies (hover and drop projectiles downward) ──────────────────
+      bomberEnemy(23, 290, 1490, 150, 560,  90, 2.8, 0.4),   // Zone 6 lower
+      bomberEnemy(24, 400,  740, 150, 560,  96, 2.5, 1.1),   // Zone 6 upper
       // ── Ground enemies (patrol on their platform) ─────────────────────────────
-      enemy(9,  510, 500, 720,  44, 5138),  // Zone 1 R — platform 1
-      enemy(10,  80,  70, 290,  40, 4968),  // Zone 1 L — platform 2
-      enemy(11, 500, 490, 690,  48, 4818),  // Zone 2 R — platform 3
-      enemy(12,  90,  80, 270,  42, 4668),  // Zone 2 L — platform 4
-      enemy(13, 530, 520, 680,  50, 4218),  // Zone 3 R — platform 7
-      enemy(14,  90,  80, 230,  46, 4068),  // Zone 3 L — platform 8
-      enemy(15, 540, 530, 660,  52, 3608),  // Zone 4 R — platform 11
-      enemy(16, 550, 545, 665,  48, 3308),  // Zone 4 R — platform 13
-      enemy(17, 560, 560, 640,  55, 1848),  // Zone 6 — platform 24
-      enemy(18, 150, 145, 225,  52, 1708),  // Zone 6 — platform 25
-      enemy(19, 565, 565, 635,  58, 1568),  // Zone 6 — platform 26
-      enemy(20, 155, 150, 220,  55, 1438),  // Zone 6 — platform 27
+      enemy(9,  540, 470, 690,  44, 5138),  // Zone 1 R — p1
+      enemy(10, 120, 110, 330,  40, 4968),  // Zone 1 L — p2
+      enemy(11, 510, 455, 655,  48, 4818),  // Zone 2 R — p3
+      enemy(12, 135, 125, 325,  42, 4668),  // Zone 2 L — p4
+      enemy(13, 500, 445, 615,  50, 4218),  // Zone 3 R — p7
+      enemy(14, 170, 155, 315,  46, 4068),  // Zone 3 L — p8
+      enemy(15, 500, 440, 580,  52, 3608),  // Zone 4 R — p11
+      enemy(16, 500, 440, 570,  48, 3308),  // Zone 4 R — p13
+      enemy(17, 410, 400, 490,  55, 1848),  // Zone 6 — p24
+      enemy(18, 225, 215, 300,  52, 1708),  // Zone 6 — p25
+      enemy(19, 405, 395, 475,  58, 1568),  // Zone 6 — p26
+      enemy(20, 230, 220, 300,  55, 1438),  // Zone 6 — p27
     ],
     buildCheckpoints: (_ch) => [
-      { id: 0, x: 490, y: 4550, activated: false },        // on R platform zone 2
-      { id: 1, x: 520, y: 3940, activated: false },        // on R platform zone 3
-      { id: 2, x: 130, y: 2020, activated: false },        // on L platform zone 5/6 boundary
+      { id: 0, x: 440, y: 4550, activated: false },   // p5 zone 2 R
+      { id: 1, x: 445, y: 3940, activated: false },   // p9 zone 3 R
+      { id: 2, x: 205, y: 2020, activated: false },   // p22 zone 5/6 boundary L
     ],
   },
 
