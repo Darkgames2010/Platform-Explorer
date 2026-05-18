@@ -216,19 +216,20 @@ export default function App() {
     }
   }, [handleUnlockAll]);
 
-  // Migration: if skins are already owned when this code first runs, silently mark
-  // their tutorials as seen so the reveal never fires for existing saves.
-  useEffect(() => {
+  // Migration (synchronous — runs before any effects so tutorial flags are set
+  // before the detection effects fire on the very first load with this code).
+  useState(() => {
     const MIG = "platformer_tutorial_migration_v1";
-    if (localStorage.getItem(MIG)) return;
-    const owned = loadSkinData().owned;
-    if (owned.includes("white_hole")) markTutorialSeen("white_hole");
-    if (owned.includes("void"))       markTutorialSeen("void");
-    if (owned.includes("crown"))      markTutorialSeen("crown");
-    if (owned.includes("speedrun"))   markTutorialSeen("speedrun");
-    localStorage.setItem(MIG, "1");
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!localStorage.getItem(MIG)) {
+      const owned = loadSkinData().owned;
+      if (owned.includes("white_hole")) markTutorialSeen("white_hole");
+      if (owned.includes("void"))       markTutorialSeen("void");
+      if (owned.includes("crown"))      markTutorialSeen("crown");
+      if (owned.includes("speedrun"))   markTutorialSeen("speedrun");
+      localStorage.setItem(MIG, "1");
+    }
+    return 0;
+  });
 
   // expose active slot for the picker badge
   const [, forceSlotRedraw] = useState(getActiveSlot);
