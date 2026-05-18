@@ -56,11 +56,15 @@ export default function App() {
   const [showVoidReveal, setShowVoidReveal] = useState(false);
   const [showChampionReveal, setShowChampionReveal] = useState(false);
   const [showSpeedrunReveal, setShowSpeedrunReveal] = useState(false);
-  // Track whether these skins were already owned on mount so we don't re-show the tutorial
-  const prevWhiteHoleOwned = useRef(loadSkinData().owned.includes("white_hole"));
-  const prevVoidOwned = useRef(loadSkinData().owned.includes("void"));
-  const prevCrownOwned = useRef(loadSkinData().owned.includes("crown"));
-  const prevSpeedrunOwned = useRef(loadSkinData().owned.includes("speedrun"));
+  // Persistent flags — once a tutorial has been shown it is never shown again
+  const tutorialSeen = {
+    white_hole: () => !!localStorage.getItem("platformer_tutorial_white_hole_seen"),
+    void:       () => !!localStorage.getItem("platformer_tutorial_void_seen"),
+    crown:      () => !!localStorage.getItem("platformer_tutorial_crown_seen"),
+    speedrun:   () => !!localStorage.getItem("platformer_tutorial_speedrun_seen"),
+  };
+  const markTutorialSeen = (key: keyof typeof tutorialSeen) =>
+    localStorage.setItem(`platformer_tutorial_${key}_seen`, "1");
 
   const totalCoinsCollected = Object.values(progress).reduce((sum, p) => sum + p.collected, 0);
   const achievementCoins = computeAchievementCoins(achievementSave.claimed);
@@ -212,6 +216,20 @@ export default function App() {
     }
   }, [handleUnlockAll]);
 
+  // Migration: if skins are already owned when this code first runs, silently mark
+  // their tutorials as seen so the reveal never fires for existing saves.
+  useEffect(() => {
+    const MIG = "platformer_tutorial_migration_v1";
+    if (localStorage.getItem(MIG)) return;
+    const owned = loadSkinData().owned;
+    if (owned.includes("white_hole")) markTutorialSeen("white_hole");
+    if (owned.includes("void"))       markTutorialSeen("void");
+    if (owned.includes("crown"))      markTutorialSeen("crown");
+    if (owned.includes("speedrun"))   markTutorialSeen("speedrun");
+    localStorage.setItem(MIG, "1");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // expose active slot for the picker badge
   const [, forceSlotRedraw] = useState(getActiveSlot);
 
@@ -283,29 +301,29 @@ export default function App() {
 
   // Show the unlock tutorial the first time white_hole appears in owned list
   useEffect(() => {
-    const nowOwned = skinSave.owned.includes("white_hole");
-    if (!prevWhiteHoleOwned.current && nowOwned) {
+    if (skinSave.owned.includes("white_hole") && !tutorialSeen.white_hole()) {
+      markTutorialSeen("white_hole");
       setShowWhiteHoleReveal(true);
     }
-    prevWhiteHoleOwned.current = nowOwned;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skinSave.owned]);
 
   // Show void tutorial the first time void skin is unlocked
   useEffect(() => {
-    const nowOwned = skinSave.owned.includes("void");
-    if (!prevVoidOwned.current && nowOwned) {
+    if (skinSave.owned.includes("void") && !tutorialSeen.void()) {
+      markTutorialSeen("void");
       setShowVoidReveal(true);
     }
-    prevVoidOwned.current = nowOwned;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skinSave.owned]);
 
   // Show champion tutorial the first time crown skin is unlocked
   useEffect(() => {
-    const nowOwned = skinSave.owned.includes("crown");
-    if (!prevCrownOwned.current && nowOwned) {
+    if (skinSave.owned.includes("crown") && !tutorialSeen.crown()) {
+      markTutorialSeen("crown");
       setShowChampionReveal(true);
     }
-    prevCrownOwned.current = nowOwned;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skinSave.owned]);
 
   // Auto-unlock speedrun skin when every main level is beaten in under 60 s
@@ -321,11 +339,11 @@ export default function App() {
 
   // Show speedrun tutorial the first time speedrun skin is unlocked
   useEffect(() => {
-    const nowOwned = skinSave.owned.includes("speedrun");
-    if (!prevSpeedrunOwned.current && nowOwned) {
+    if (skinSave.owned.includes("speedrun") && !tutorialSeen.speedrun()) {
+      markTutorialSeen("speedrun");
       setShowSpeedrunReveal(true);
     }
-    prevSpeedrunOwned.current = nowOwned;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skinSave.owned]);
 
   // Auto-unlock void skin when all main levels are 100% coins
