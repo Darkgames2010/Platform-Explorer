@@ -607,7 +607,7 @@ export const LEVELS: LevelDef[] = [
       coin(20,3115, ch-100), coin(21,3155, ch-100),
       coin(22,3355, ch-220), coin(23,3515, ch-360),
       coin(24,3675, ch-230), coin(25,3835, ch-390),
-      coin(26,3990, ch-100), coin(27,4040, ch-100), coin(28,4080, ch-100),
+      coin(26,3990, ch-100), coin(27,4040, ch-100), coin(28,4080, ch-100), coin(29,4120, ch-100),
       coin(50, 395,  ch-200), coin(51, 555,  ch-310),
       coin(52, 715,  ch-230), coin(53, 875,  ch-350),
       coin(54, 1670, ch-340), coin(55, 2915, ch-450),
@@ -719,7 +719,7 @@ export const LEVELS: LevelDef[] = [
       // Adjusted to match id22 (now x=3880-3960)
       coin(23,3915, ch-400),
       coin(24,4015, ch-240), coin(25,4175, ch-440),
-      coin(26,4290, ch-100), coin(27,4340, ch-100), coin(28,4380, ch-100),
+      coin(26,4290, ch-100), coin(27,4340, ch-100), coin(28,4380, ch-100), coin(29,4420, ch-100),
       coin(50, 400,  ch-240), coin(51, 560,  ch-360),
       coin(52, 720,  ch-260), coin(53, 1255, ch-460),
       coin(54, 1670, ch-460), coin(55, 2535, ch-450),
