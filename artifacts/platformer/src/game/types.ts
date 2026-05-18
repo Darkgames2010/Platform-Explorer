@@ -95,6 +95,8 @@ export interface Player {
   blinkCooldown: number;   // void skin: seconds until blink teleport is available again
   godModeDuration: number; // crown skin: seconds of invincibility remaining
   godModeCooldown: number; // crown skin: seconds until god mode can be activated again
+  /** Must land on a platform before using the world-boundary wall slide again (no infinite edge climbing) */
+  needsGroundAfterWallJump: boolean;
 }
 
 export interface LavaVent {

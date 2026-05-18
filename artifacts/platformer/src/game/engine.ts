@@ -233,6 +233,7 @@ function freshPlayer(x: number, y: number): Player {
     coyoteTimer: 0, jumpBuffer: 0,
     shieldActive: true, shieldCooldown: 0, slamming: false, slamCooldown: 0, vanishCooldown: 0,
     blinkCooldown: 0, godModeDuration: 0, godModeCooldown: 0,
+    needsGroundAfterWallJump: false,
   };
 }
 
@@ -485,6 +486,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
 
     if (m === oT && p.velY >= 0) {
       p.y = plat.y - p.height; p.velY = 0; p.onGround = true; p.jumpCount = 0;
+      p.needsGroundAfterWallJump = false;   // landed — boundary wall slide available again
       ridingVelX = plat.moveVelX ?? 0;
     } else if (m === oB && p.velY < 0) {
       p.y = plat.y + plat.height; p.velY = 0;
@@ -497,8 +499,8 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     }
   }
 
-  // World-edge wall slides: the world boundary acts as a wall the player can slide on
-  if (!p.onGround && wallDir === 0) {
+  // World-edge wall slides: Abyss only, and only once per ground contact (no infinite edge climbing)
+  if (state.levelId === -1 && !p.onGround && wallDir === 0 && !p.needsGroundAfterWallJump) {
     if (p.x <= 0)                                wallDir = -1;  // left world edge
     else if (p.x >= state.worldWidth - p.width)  wallDir =  1;  // right world edge
   }
@@ -974,6 +976,7 @@ export function handleJump(state: GameState, ability: AbilityId = "dash", skinId
     p.wallDir = 0;
     p.coyoteTimer = 0;
     p.jumpBuffer = 0;
+    p.needsGroundAfterWallJump = true;  // must land before using boundary wall slide again
     return { ...state, player: p };
   }
 
