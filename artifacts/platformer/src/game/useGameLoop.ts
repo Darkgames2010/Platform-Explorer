@@ -15,7 +15,8 @@ export function useGameLoop(
   jumpPressed: React.MutableRefObject<boolean>,
   abilityPressed: React.MutableRefObject<boolean>,
   ability: AbilityId,
-  skinId = "default"
+  skinId = "default",
+  speedMultiplier = 1
 ) {
   const rafRef      = useRef<number>(0);
   const lastTimeRef = useRef<number | null>(null);
@@ -23,12 +24,14 @@ export function useGameLoop(
   abilityRef.current = ability;
   const skinIdRef   = useRef(skinId);
   skinIdRef.current = skinId;
+  const speedRef    = useRef(speedMultiplier);
+  speedRef.current  = speedMultiplier;
 
   const loop = useCallback(
     (timestamp: number) => {
       if (lastTimeRef.current === null) lastTimeRef.current = timestamp;
       const rawDt = (timestamp - lastTimeRef.current) / 1000;
-      const dt = Math.min(rawDt, 0.05);
+      const dt = Math.min(rawDt * speedRef.current, 0.05);
       lastTimeRef.current = timestamp;
 
       // ── Compute state synchronously from the mutable ref ─────────────────

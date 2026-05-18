@@ -9,6 +9,7 @@ import SaveSlotPicker from "@/pages/SaveSlotPicker";
 import { NUM_SLOTS } from "@/game/saveSlots";
 import { setMusicVolume } from "@/game/music";
 import { setSfxVolume } from "@/game/sfx";
+import type { Difficulty } from "@/game/difficulty";
 
 const _CUSTOM_SKIN_ID = CUSTOM_SKIN_ID;
 
@@ -32,6 +33,8 @@ interface Props {
   onResetSlot: (slot: number) => void;
   playerName: string;
   onUnlockAll: () => void;
+  difficulty: Difficulty;
+  onChangeDifficulty: (d: Difficulty) => void;
 }
 
 function AbilityModal({
@@ -315,10 +318,17 @@ function ColorModal({
 
 const SLOT_ICONS = ["🟠", "🔵", "🟢"];
 
+const DIFF_OPTIONS: { id: Difficulty; icon: string; label: string; color: string }[] = [
+  { id: "normal",   icon: "🟢", label: "Normal",      color: "#4ade80" },
+  { id: "hardcore", icon: "💀", label: "Hardcore",    color: "#f87171" },
+  { id: "slow",     icon: "🐢", label: "Slow Motion", color: "#38bdf8" },
+];
+
 export default function MainMenu({
   onSelectLevel, onOpenStore, onOpenAchievements, completedLevels, coinsByLevel, bestTimesByLevel,
   secretUnlocked, wallet, activeSkinId, customColors, onChangeColors, activeSkin,
   activeAbility, onChangeAbility, activeSlot, onSwitchSlot, onResetSlot, playerName, onUnlockAll,
+  difficulty, onChangeDifficulty,
 }: Props) {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showColorModal, setShowColorModal] = useState(false);
@@ -462,6 +472,32 @@ export default function MainMenu({
                   }}
                 />
                 <span className="text-base">🔊</span>
+              </div>
+            </div>
+
+            {/* Difficulty picker */}
+            <div className="rounded-xl p-4 mb-4" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}>
+              <p className="text-slate-400 text-xs font-bold uppercase tracking-widest mb-3">Difficulty</p>
+              <div className="flex gap-2">
+                {DIFF_OPTIONS.map((opt) => {
+                  const active = difficulty === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      onClick={() => onChangeDifficulty(opt.id)}
+                      className="flex-1 py-2 rounded-lg text-xs font-bold transition-all hover:scale-105 active:scale-95"
+                      style={{
+                        background: active ? `${opt.color}18` : "rgba(255,255,255,0.04)",
+                        border: `1.5px solid ${active ? opt.color : "rgba(255,255,255,0.1)"}`,
+                        color: active ? opt.color : "#64748b",
+                        boxShadow: active ? `0 0 10px ${opt.color}22` : "none",
+                      }}
+                    >
+                      <span className="block text-base mb-0.5">{opt.icon}</span>
+                      {opt.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

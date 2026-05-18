@@ -8,6 +8,7 @@ import Game from "@/pages/Game";
 import Store from "@/pages/Store";
 import Credits from "@/pages/Credits";
 import Achievements from "@/pages/Achievements";
+import DifficultySelect from "@/pages/DifficultySelect";
 import { MAIN_LEVEL_IDS, TUTORIAL_LEVEL_ID } from "@/game/levels";
 import { SKINS, loadSkinData, saveSkinData, SkinSave, resolveActiveSkin, CUSTOM_SKIN_ID } from "@/game/skins";
 import type { CustomColors } from "@/game/skins";
@@ -20,8 +21,10 @@ import {
 import { getActiveSlot, setActiveSlot, clearSlot, slotKey, loadPlayerName, savePlayerName } from "@/game/saveSlots";
 import { startMenuMusic, stopMusic } from "@/game/music";
 import NameEntry from "@/pages/NameEntry";
+import { loadDifficulty, saveDifficulty } from "@/game/difficulty";
+import type { Difficulty } from "@/game/difficulty";
 
-type Screen = "menu" | "game" | "store" | "credits" | "achievements" | "name_entry";
+type Screen = "menu" | "game" | "store" | "credits" | "achievements" | "name_entry" | "difficulty";
 
 interface LevelProgress {
   collected: number;
@@ -52,6 +55,7 @@ export default function App() {
   const [activeAbility, setActiveAbility] = useState<AbilityId>(loadAbility);
   const [achievementSave, setAchievementSave] = useState(loadAchievementSave);
   const [playerName, setPlayerName] = useState<string>(loadPlayerName);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() => loadDifficulty() ?? "normal");
   const [showWhiteHoleReveal, setShowWhiteHoleReveal] = useState(false);
   const [showVoidReveal, setShowVoidReveal] = useState(false);
   const [showChampionReveal, setShowChampionReveal] = useState(false);
@@ -97,9 +101,15 @@ export default function App() {
       saveProgress(updated);
       return updated;
     });
-    // After tutorial, ask for a name if they haven't set one yet
+    // After tutorial: name entry first, then difficulty if not yet chosen
     if (levelId === TUTORIAL_LEVEL_ID) {
-      setScreen(playerName === "" ? "name_entry" : "menu");
+      if (playerName === "") {
+        setScreen("name_entry");
+      } else if (loadDifficulty() === null) {
+        setScreen("difficulty");
+      } else {
+        setScreen("menu");
+      }
     } else if (levelId === 6) {
       // Secret level complete → drop into the Abyss
       setCurrentLevel(-1);
@@ -175,6 +185,17 @@ export default function App() {
   const handleSaveName = useCallback((name: string) => {
     savePlayerName(name);
     setPlayerName(name);
+    setScreen(loadDifficulty() === null ? "difficulty" : "menu");
+  }, []);
+
+  const handleChangeDifficulty = useCallback((d: Difficulty) => {
+    saveDifficulty(d);
+    setDifficulty(d);
+  }, []);
+
+  const handleDifficultyChosen = useCallback((d: Difficulty) => {
+    saveDifficulty(d);
+    setDifficulty(d);
     setScreen("menu");
   }, []);
 
@@ -371,7 +392,7 @@ export default function App() {
   }, [screen, handleUnlockAll]);
 
   useEffect(() => {
-    const isMenuScreen = screen === "menu" || screen === "store" || screen === "achievements" || screen === "credits";
+    const isMenuScreen = screen === "menu" || screen === "store" || screen === "achievements" || screen === "credits" || screen === "difficulty" || screen === "name_entry";
     if (isMenuScreen) {
       if (!musicActiveRef.current) {
         musicActiveRef.current = true;
@@ -387,6 +408,10 @@ export default function App() {
 
   if (screen === "name_entry") {
     return <NameEntry onSave={handleSaveName} />;
+  }
+
+  if (screen === "difficulty") {
+    return <DifficultySelect current={difficulty} onChoose={handleDifficultyChosen} />;
   }
 
   if (screen === "credits") {
@@ -411,6 +436,7 @@ export default function App() {
         bestTime={progress[currentLevel]?.bestTime}
         activeSkin={activeSkin}
         activeAbility={activeAbility}
+        difficulty={difficulty}
         onBack={handleBack}
         onComplete={handleComplete}
         onCredits={() => setScreen("credits")}
@@ -463,6 +489,8 @@ export default function App() {
       onResetSlot={(slot) => { handleResetSlot(slot); forceSlotRedraw(getActiveSlot()); }}
       playerName={playerName}
       onUnlockAll={handleUnlockAll}
+      difficulty={difficulty}
+      onChangeDifficulty={handleChangeDifficulty}
     />
     </>
   );

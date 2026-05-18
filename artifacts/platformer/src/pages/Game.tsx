@@ -8,6 +8,7 @@ import { ABILITIES } from "@/game/abilities";
 import type { AbilityId } from "@/game/abilities";
 import { startLevelMusic, switchToIntenseMusic } from "@/game/music";
 import AbilityCutscene from "@/pages/AbilityCutscene";
+import type { Difficulty } from "@/game/difficulty";
 
 const CANVAS_HEIGHT = 520;
 const SHIELD_RECHARGE = 5.0;
@@ -17,6 +18,7 @@ interface Props {
   bestTime?: number;
   activeSkin: Skin;
   activeAbility: AbilityId;
+  difficulty?: Difficulty;
   onBack: () => void;
   onComplete: (levelId: number, collected: number, total: number, time: number) => void;
   onCredits?: () => void;
@@ -101,7 +103,7 @@ function AbilityHUD({ state, ability }: { state: GameState; ability: AbilityId }
   );
 }
 
-export default function Game({ levelId, bestTime, activeSkin, activeAbility, onBack, onComplete, onCredits }: Props) {
+export default function Game({ levelId, bestTime, activeSkin, activeAbility, difficulty = "normal", onBack, onComplete, onCredits }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const jumpPressedRef = useRef(false);
@@ -110,6 +112,8 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, onB
   const [gameState, setGameStateRaw] = useState<GameState | null>(null);
   const completedCalledRef = useRef(false);
   const [endingPhase, setEndingPhase] = useState<"none" | "light" | "fade">("none");
+  const [hardcoreGameOver, setHardcoreGameOver] = useState(false);
+  const prevHitFlashRef = useRef(0);
   const canvasWidthRef = useRef(800);
   const lastRenderTimeRef = useRef<number>(performance.now());
   const startTimeRef = useRef<number>(Date.now());
@@ -196,7 +200,32 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, onB
     };
   }, [onBack]);
 
-  useGameLoop(() => stateRef.current!, setGameState, keysRef, jumpPressedRef, abilityPressedRef, activeAbility, activeSkin.id);
+  const speedMultiplier = difficulty === "slow" ? 0.25 : 1;
+  useGameLoop(() => stateRef.current!, setGameState, keysRef, jumpPressedRef, abilityPressedRef, activeAbility, activeSkin.id, speedMultiplier);
+
+  // Reset hardcore state when level changes
+  useEffect(() => {
+    setHardcoreGameOver(false);
+    prevHitFlashRef.current = 0;
+  }, [levelId]);
+
+  // Hardcore: death detected when hitFlash spikes to ≥ 0.5
+  // Shield absorb only sets it to 0.35 — never triggers this
+  useEffect(() => {
+    if (!gameState || difficulty !== "hardcore" || hardcoreGameOver) return;
+    const curr = gameState.hitFlash;
+    if (prevHitFlashRef.current < 0.5 && curr >= 0.5) {
+      setHardcoreGameOver(true);
+    }
+    prevHitFlashRef.current = curr;
+  }, [gameState?.hitFlash, difficulty, hardcoreGameOver]);
+
+  // Navigate back after showing game-over screen for 2.5 s
+  useEffect(() => {
+    if (!hardcoreGameOver) return;
+    const t = setTimeout(() => onBack(), 2500);
+    return () => clearTimeout(t);
+  }, [hardcoreGameOver, onBack]);
 
   // Level 6: switch to intense music the moment the portal glitch triggers
   useEffect(() => {
@@ -305,6 +334,63 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, onB
             godTimer={gameState.godVoiceTimer ?? 0}
             whiteTimer={gameState.voiceLineTimer ?? 0}
           />
+        )}
+
+        {/* Hardcore game-over overlay */}
+        {hardcoreGameOver && (
+          <div
+            style={{
+              position: "absolute", inset: 0, borderRadius: 12,
+              background: "rgba(0,0,0,0.88)",
+              display: "flex", flexDirection: "column",
+              alignItems: "center", justifyContent: "center",
+              zIndex: 45,
+              animation: "fadeInDown 0.3s ease",
+            }}
+          >
+            <style>{`@keyframes hcPulse { 0%,100%{opacity:0.8} 50%{opacity:1} }`}</style>
+            <div style={{ fontSize: 52, marginBottom: 14, animation: "hcPulse 1s ease-in-out infinite" }}>💀</div>
+            <div style={{
+              fontSize: 28, fontWeight: 900, color: "#f87171",
+              letterSpacing: "0.06em", textShadow: "0 0 30px #f8717188",
+              marginBottom: 8,
+            }}>GAME OVER</div>
+            <div style={{ color: "#94a3b8", fontSize: 13, letterSpacing: "0.15em" }}>
+              HARDCORE · ONE LIFE
+            </div>
+          </div>
+        )}
+
+        {/* Slow-motion indicator */}
+        {difficulty === "slow" && (
+          <div
+            style={{
+              position: "absolute", top: 8, left: 8,
+              background: "rgba(56,189,248,0.15)",
+              border: "1px solid rgba(56,189,248,0.35)",
+              borderRadius: 8, padding: "3px 8px",
+              fontSize: 11, fontWeight: 700, color: "#38bdf8",
+              letterSpacing: "0.1em", pointerEvents: "none",
+            }}
+          >
+            🐢 0.25×
+          </div>
+        )}
+
+        {/* Hardcore life indicator */}
+        {difficulty === "hardcore" && !hardcoreGameOver && (
+          <div
+            style={{
+              position: "absolute", top: 8, left: 8,
+              background: "rgba(248,113,113,0.12)",
+              border: "1px solid rgba(248,113,113,0.32)",
+              borderRadius: 8, padding: "3px 8px",
+              fontSize: 11, fontWeight: 700, color: "#f87171",
+              letterSpacing: "0.1em", pointerEvents: "none",
+            }}
+          >
+            💀 1 LIFE
+          </div>
         )}
 
         {/* Secret ending animation overlay */}
