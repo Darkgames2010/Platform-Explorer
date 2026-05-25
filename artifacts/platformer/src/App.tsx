@@ -9,7 +9,8 @@ import Store from "@/pages/Store";
 import Credits from "@/pages/Credits";
 import Achievements from "@/pages/Achievements";
 import DifficultySelect from "@/pages/DifficultySelect";
-import { MAIN_LEVEL_IDS, TUTORIAL_LEVEL_ID } from "@/game/levels";
+import AbyssCutscene from "@/pages/AbyssCutscene";
+import { MAIN_LEVEL_IDS, TUTORIAL_LEVEL_ID, ABYSS_LEVEL_ID, VOID_BOSS_LEVEL_ID } from "@/game/levels";
 import { SKINS, loadSkinData, saveSkinData, SkinSave, resolveActiveSkin, CUSTOM_SKIN_ID } from "@/game/skins";
 import type { CustomColors } from "@/game/skins";
 import { loadAbility, saveAbility } from "@/game/abilities";
@@ -24,7 +25,7 @@ import NameEntry from "@/pages/NameEntry";
 import { loadDifficulty, saveDifficulty } from "@/game/difficulty";
 import type { Difficulty } from "@/game/difficulty";
 
-type Screen = "menu" | "game" | "store" | "credits" | "achievements" | "name_entry" | "difficulty";
+type Screen = "menu" | "game" | "store" | "credits" | "achievements" | "name_entry" | "difficulty" | "abyss_cutscene";
 
 interface LevelProgress {
   collected: number;
@@ -112,8 +113,12 @@ export default function App() {
       }
     } else if (levelId === 6) {
       // Secret level complete → drop into the Abyss
-      setCurrentLevel(-1);
+      setCurrentLevel(ABYSS_LEVEL_ID);
       setScreen("game");
+    } else if (levelId === ABYSS_LEVEL_ID) {
+      // Abyss complete → cinematic descent into the Void Castle
+      stopMusic();
+      setScreen("abyss_cutscene");
     } else {
       setScreen("menu");
     }
@@ -425,6 +430,17 @@ export default function App() {
         ctx={achCtx}
         claimed={achievementSave.claimed}
         onClaim={handleClaim}
+      />
+    );
+  }
+
+  if (screen === "abyss_cutscene") {
+    return (
+      <AbyssCutscene
+        onFinish={() => {
+          setCurrentLevel(VOID_BOSS_LEVEL_ID);
+          setScreen("game");
+        }}
       />
     );
   }
