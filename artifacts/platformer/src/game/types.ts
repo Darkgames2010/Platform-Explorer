@@ -223,9 +223,16 @@ export interface BossState {
   hitFlash: number;
   /** Set true once HP hits 0 — halts all attack spawning */
   defeated: boolean;
-  /** Which combat phase the Reaper is in: 1 = base, 2 = enraged (post-50%) */
+  /** Which combat phase the Reaper is in: 1 = base, 2 = post-50% (mid-fight
+   *  cutscene → vanished, awaiting next behavior). */
   phase: 1 | 2;
-  /** Counts down during the brief mid-fight phase-change cinematic. While
-   * > 0 the boss is invulnerable, attacks pause, and orbs are cleared. */
-  transitionTimer: number;
+  /** Mid-fight dialogue cursor. -1 = not in mid-fight dialogue. 0..n = which
+   *  MID_FIGHT_DIALOGUE_LINES line is currently displayed. While >= 0 the
+   *  boss is frozen, invulnerable, and attacks/orbs are paused. */
+  midDialogueIndex: number;
+  /** Counts down during the post-dialogue brighten→vanish animation. While
+   *  > 0 the boss is glowing/fading and remains invulnerable. */
+  vanishTimer: number;
+  /** Once true the boss is no longer present — not drawn, not targetable. */
+  vanished: boolean;
 }

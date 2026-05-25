@@ -1,5 +1,5 @@
 import { useEffect, useRef, useCallback, useState } from "react";
-import { createLevelState, GameState, COMPLETION_DURATION, DASH_COOLDOWN, DASH_DURATION, SLAM_COOLDOWN, advanceBossDialogue, startBossFight, BOSS_DIALOGUE_LINES } from "@/game/engine";
+import { createLevelState, GameState, COMPLETION_DURATION, DASH_COOLDOWN, DASH_DURATION, SLAM_COOLDOWN, advanceBossDialogue, startBossFight, BOSS_DIALOGUE_LINES, advanceBossMidDialogue, MID_FIGHT_DIALOGUE_LINES } from "@/game/engine";
 import { renderGame, initStars } from "@/game/renderer";
 import { useGameLoop } from "@/game/useGameLoop";
 import { LEVELS } from "@/game/levels";
@@ -287,6 +287,107 @@ function ReaperEncounterOverlay({
   return null;
 }
 
+/** Mid-fight cutscene dialogue overlay — shown when the boss hits 50% HP.
+ *  Reuses the same typewriter + click-to-advance UX as the intro dialogue. */
+function ReaperMidFightOverlay({
+  lineIndex, onAdvance,
+}: { lineIndex: number; onAdvance: () => void }) {
+  const fullLine = MID_FIGHT_DIALOGUE_LINES[lineIndex] ?? "";
+  const [typed, setTyped] = useState("");
+  const typedRef = useRef("");
+  const advanceRef = useRef(onAdvance);
+  advanceRef.current = onAdvance;
+
+  useEffect(() => {
+    setTyped("");
+    typedRef.current = "";
+    let cancelled = false;
+    const start = performance.now();
+    const tick = () => {
+      if (cancelled) return;
+      const elapsed = (performance.now() - start) / 1000;
+      const chars = Math.min(fullLine.length, Math.floor(elapsed * 38));
+      const next = fullLine.slice(0, chars);
+      if (next !== typedRef.current) { typedRef.current = next; setTyped(next); }
+      if (chars < fullLine.length) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    return () => { cancelled = true; };
+  }, [lineIndex, fullLine]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== " " && e.key !== "Enter") return;
+      e.preventDefault();
+      if (typedRef.current.length < fullLine.length) {
+        typedRef.current = fullLine; setTyped(fullLine);
+      } else { advanceRef.current(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lineIndex, fullLine]);
+
+  const ready = typed.length >= fullLine.length;
+  return (
+    <>
+      <style>{`
+        @keyframes reaperMidBoxIn { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:translateY(0); } }
+        @keyframes reaperMidBlink { 0%,100% { opacity:0.2; } 50% { opacity:1; } }
+      `}</style>
+      <div
+        onClick={() => {
+          if (typedRef.current.length < fullLine.length) {
+            typedRef.current = fullLine; setTyped(fullLine);
+          } else { onAdvance(); }
+        }}
+        style={{
+          position: "absolute", left: 0, right: 0, bottom: 0,
+          padding: "0 18px 18px 18px", zIndex: 50,
+          cursor: "pointer", userSelect: "none",
+        }}
+      >
+        <div style={{
+          margin: "0 auto", maxWidth: 720,
+          background: "linear-gradient(180deg, rgba(8,2,20,0.94) 0%, rgba(20,4,40,0.94) 100%)",
+          border: "2px solid rgba(167,139,250,0.55)",
+          borderRadius: 10,
+          boxShadow: "0 0 40px rgba(124,58,237,0.45), inset 0 0 30px rgba(124,58,237,0.15)",
+          padding: "14px 20px 16px 20px",
+          animation: "reaperMidBoxIn 0.35s ease both",
+        }}>
+          <div style={{
+            fontFamily: "monospace", fontSize: 12, fontWeight: 800,
+            letterSpacing: "0.18em", color: "#c4b5fd",
+            textShadow: "0 0 12px #7c3aed",
+            marginBottom: 8,
+          }}>
+            ⚔ REAPER OF THE ABYSS
+          </div>
+          <div style={{
+            fontFamily: "monospace", fontSize: 16, lineHeight: 1.5,
+            color: "#f5f3ff", minHeight: 48,
+            textShadow: "0 0 8px rgba(167,139,250,0.4)",
+          }}>
+            {typed}
+            <span style={{
+              display: "inline-block", width: 8, marginLeft: 2,
+              color: "#a78bfa",
+              animation: "reaperMidBlink 1s ease-in-out infinite",
+            }}>▌</span>
+          </div>
+          <div style={{
+            marginTop: 10, textAlign: "right",
+            fontFamily: "monospace", fontSize: 10, letterSpacing: "0.15em",
+            color: ready ? "#c4b5fd" : "rgba(196,181,253,0.35)",
+          }}>
+            {ready ? "▶ CLICK / SPACE / ENTER" : "..."}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
 export default function Game({ levelId, bestTime, activeSkin, activeAbility, difficulty = "normal", onBack, onComplete, onCredits }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const keysRef = useRef<Set<string>>(new Set());
@@ -527,6 +628,16 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, dif
             lineIndex={gameState.bossDialogueIndex}
             onAdvanceDialogue={() => setGameState(advanceBossDialogue)}
             onIntroComplete={() => setGameState(startBossFight)}
+          />
+        )}
+
+        {/* Mid-fight cutscene — triggers when boss hits 50% HP */}
+        {gameState && gameState.levelId === -2
+          && gameState.bossPhase === "fight"
+          && gameState.boss.midDialogueIndex >= 0 && (
+          <ReaperMidFightOverlay
+            lineIndex={gameState.boss.midDialogueIndex}
+            onAdvance={() => setGameState(advanceBossMidDialogue)}
           />
         )}
 

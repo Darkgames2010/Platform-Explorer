@@ -1,6 +1,6 @@
 import type { GameState, Enemy, Platform, Checkpoint, Player, Fireball, Projectile } from "./types";
 import type { Skin } from "./skins";
-import { PLAYER_WIDTH, PLAYER_HEIGHT, goalX, COMPLETION_DURATION, DASH_COOLDOWN, DASH_DURATION } from "./engine";
+import { PLAYER_WIDTH, PLAYER_HEIGHT, goalX, COMPLETION_DURATION, DASH_COOLDOWN, DASH_DURATION, VOID_REAPER_VANISH_DURATION } from "./engine";
 import { THEMES, LEVELS, LevelTheme } from "./levels";
 import { drawPlayerSkin } from "./costumes";
 
@@ -1252,24 +1252,15 @@ export function renderGame(
         ? state.boss.x
         : 1100;
 
-    // Phase 2 palette — bloody crimson instead of void purple.
-    const enraged = state.boss.phase === 2;
-    const beamGlowColor = enraged ? "#dc2626" : "#a855f7";
-    const beamGlowShadow = enraged ? "#f87171" : "#c084fc";
-    const beamMidColor = enraged ? "#f43f5e" : "#d946ef";
-    const beamCoreColor = enraged ? "#fff1f2" : "#fdf4ff";
-    const beamCoreShadow = enraged ? "#fda4af" : "#f0abfc";
-
     // Energy beam (telegraph or firing). beamOriginX/beamDir are locked at
     // charge time so the beam doesn't snake around if the boss keeps moving.
     if (state.bossPhase === "fight" && state.boss.beamState !== "off") {
       const beamStartX = state.boss.beamOriginX + state.boss.beamDir * 55;
       const beamEndX = state.boss.beamDir < 0 ? 0 : state.worldWidth;
       const beamY = state.boss.beamY;
-      const chargeDuration = enraged ? 0.8 : 1.2;
       ctx.save();
       if (state.boss.beamState === "charging") {
-        const charge = 1 - state.boss.beamTimer / chargeDuration; // 0 → 1
+        const charge = 1 - state.boss.beamTimer / 1.2; // 0 → 1
         const pulse = 0.5 + 0.5 * Math.sin(time * 0.018);
         ctx.globalAlpha = 0.55 + 0.25 * pulse;
         ctx.strokeStyle = "#ef4444";
@@ -1286,69 +1277,89 @@ export function renderGame(
         const intensity = Math.min(1, life * 3);
         const flicker = 0.85 + 0.15 * Math.sin(time * 0.06);
         ctx.globalAlpha = 0.45 * flicker;
-        ctx.strokeStyle = beamGlowColor;
-        ctx.shadowColor = beamGlowShadow; ctx.shadowBlur = 32;
+        ctx.strokeStyle = "#a855f7";
+        ctx.shadowColor = "#c084fc"; ctx.shadowBlur = 32;
         ctx.lineWidth = 36 * intensity;
         ctx.beginPath(); ctx.moveTo(beamStartX, beamY); ctx.lineTo(beamEndX, beamY); ctx.stroke();
         ctx.globalAlpha = 0.85 * flicker;
-        ctx.strokeStyle = beamMidColor;
+        ctx.strokeStyle = "#d946ef";
         ctx.lineWidth = 18 * intensity;
         ctx.beginPath(); ctx.moveTo(beamStartX, beamY); ctx.lineTo(beamEndX, beamY); ctx.stroke();
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = beamCoreColor;
-        ctx.shadowColor = beamCoreShadow; ctx.shadowBlur = 18;
+        ctx.strokeStyle = "#fdf4ff";
+        ctx.shadowColor = "#f0abfc"; ctx.shadowBlur = 18;
         ctx.lineWidth = 6 * intensity;
         ctx.beginPath(); ctx.moveTo(beamStartX, beamY); ctx.lineTo(beamEndX, beamY); ctx.stroke();
       }
       ctx.restore();
     }
 
-    drawVoidReaper(ctx, time, bossDrawX, reaperGroundY);
+    // Vanish animation: brighten for the first half, fade for the second.
+    // Computed up here so we can use `vanishAlpha` to control boss draw alpha.
+    const vanishing = state.boss.vanishTimer > 0;
+    const vanishProgress = vanishing ? 1 - state.boss.vanishTimer / VOID_REAPER_VANISH_DURATION : 0; // 0 → 1
+    const vanishFadeAlpha = vanishing
+      ? (vanishProgress < 0.5 ? 1 : 1 - (vanishProgress - 0.5) * 2)
+      : 1;
+    const vanishGlowAlpha = vanishing
+      ? (vanishProgress < 0.5 ? vanishProgress * 2 : 1 - (vanishProgress - 0.5) * 2)
+      : 0;
 
-    // Phase 2 enraged aura — pulsing crimson halo around the Reaper.
-    if (state.bossPhase === "fight" && enraged) {
-      const pulse = 0.55 + 0.45 * Math.sin(time * 0.008);
+    // Skip drawing the boss entirely once fully vanished.
+    if (!state.boss.vanished) {
+      if (vanishing && vanishFadeAlpha < 1) {
+        ctx.save();
+        ctx.globalAlpha = vanishFadeAlpha;
+        drawVoidReaper(ctx, time, bossDrawX, reaperGroundY);
+        ctx.restore();
+      } else {
+        drawVoidReaper(ctx, time, bossDrawX, reaperGroundY);
+      }
+    }
+
+    // Mid-fight dialogue aura — calm pulsing purple glow while he's talking.
+    if (state.bossPhase === "fight" && state.boss.midDialogueIndex >= 0) {
+      const pulse = 0.55 + 0.45 * Math.sin(time * 0.005);
       ctx.save();
       ctx.globalCompositeOperation = "screen";
-      ctx.globalAlpha = 0.28 * pulse;
-      const aura = ctx.createRadialGradient(bossDrawX, reaperGroundY - 110, 30, bossDrawX, reaperGroundY - 110, 180);
-      aura.addColorStop(0, "rgba(239,68,68,0.9)");
-      aura.addColorStop(1, "rgba(127,29,29,0)");
+      ctx.globalAlpha = 0.35 * pulse;
+      const aura = ctx.createRadialGradient(bossDrawX, reaperGroundY - 110, 20, bossDrawX, reaperGroundY - 110, 220);
+      aura.addColorStop(0, "rgba(167,139,250,0.95)");
+      aura.addColorStop(1, "rgba(76,29,149,0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.ellipse(bossDrawX, reaperGroundY - 110, 180, 200, 0, 0, Math.PI * 2);
+      ctx.ellipse(bossDrawX, reaperGroundY - 110, 220, 240, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // Boss hit flash — magenta in phase 1, white-hot crimson in phase 2.
-    if (state.bossPhase === "fight" && state.boss.hitFlash > 0) {
+    // Vanish glow — explodes in brightness then collapses with the silhouette.
+    if (vanishing) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = vanishGlowAlpha;
+      const radius = 80 + vanishProgress * 320;
+      const grad = ctx.createRadialGradient(bossDrawX, reaperGroundY - 110, 10, bossDrawX, reaperGroundY - 110, radius);
+      grad.addColorStop(0, "rgba(255,255,255,1)");
+      grad.addColorStop(0.35, "rgba(196,181,253,0.85)");
+      grad.addColorStop(0.75, "rgba(124,58,237,0.4)");
+      grad.addColorStop(1, "rgba(30,10,60,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(bossDrawX, reaperGroundY - 110, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Boss hit flash — bright magenta wash over the silhouette
+    if (state.bossPhase === "fight" && state.boss.hitFlash > 0 && !state.boss.vanished) {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
       ctx.globalAlpha = state.boss.hitFlash;
-      ctx.fillStyle = enraged ? "#fecaca" : "#fda4ff";
-      ctx.shadowColor = enraged ? "#fda4af" : "#f0abfc"; ctx.shadowBlur = 28;
+      ctx.fillStyle = "#fda4ff";
+      ctx.shadowColor = "#f0abfc"; ctx.shadowBlur = 28;
       ctx.beginPath();
       ctx.ellipse(bossDrawX, reaperGroundY - 110, 72, 120, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Phase-change cinematic — bright crimson burst while the boss is in his
-    // invulnerable transition window. Reads as a "you actually hurt me" beat.
-    if (state.bossPhase === "fight" && state.boss.transitionTimer > 0) {
-      const t = state.boss.transitionTimer / 1.6; // 1 → 0
-      const burst = Math.sin(Math.PI * (1 - t)); // ease in-out
-      ctx.save();
-      ctx.globalCompositeOperation = "screen";
-      ctx.globalAlpha = 0.85 * burst;
-      const grad = ctx.createRadialGradient(bossDrawX, reaperGroundY - 110, 20, bossDrawX, reaperGroundY - 110, 380);
-      grad.addColorStop(0, "rgba(255,240,240,1)");
-      grad.addColorStop(0.4, "rgba(239,68,68,0.8)");
-      grad.addColorStop(1, "rgba(127,29,29,0)");
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(bossDrawX, reaperGroundY - 110, 380, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -1356,25 +1367,20 @@ export function renderGame(
     // Homing void orbs. Guard against non-finite coords as a defensive net —
     // createRadialGradient throws on NaN/Infinity inputs.
     if (state.voidOrbs.length > 0) {
-      const orbHaloIn = enraged ? "rgba(248,113,113,0.6)" : "rgba(192,132,252,0.55)";
-      const orbHaloOut = enraged ? "rgba(127,29,29,0)" : "rgba(124,58,237,0)";
-      const orbShadow = enraged ? "#ef4444" : "#a855f7";
-      const orbBody = enraged ? "#991b1b" : "#7e22ce";
-      const orbCore = enraged ? "#fff1f2" : "#fdf4ff";
       ctx.save();
       for (const orb of state.voidOrbs) {
         if (!Number.isFinite(orb.x) || !Number.isFinite(orb.y) || !Number.isFinite(orb.radius)) continue;
         const wobble = 0.85 + 0.15 * Math.sin(time * 0.012 + orb.id);
         const halo = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, orb.radius * 2.8);
-        halo.addColorStop(0, orbHaloIn);
-        halo.addColorStop(1, orbHaloOut);
+        halo.addColorStop(0, "rgba(192,132,252,0.55)");
+        halo.addColorStop(1, "rgba(124,58,237,0)");
         ctx.fillStyle = halo;
         ctx.beginPath(); ctx.arc(orb.x, orb.y, orb.radius * 2.8, 0, Math.PI * 2); ctx.fill();
-        ctx.shadowColor = orbShadow; ctx.shadowBlur = 22;
-        ctx.fillStyle = orbBody;
+        ctx.shadowColor = "#a855f7"; ctx.shadowBlur = 22;
+        ctx.fillStyle = "#7e22ce";
         ctx.beginPath(); ctx.arc(orb.x, orb.y, orb.radius * wobble, 0, Math.PI * 2); ctx.fill();
         ctx.shadowBlur = 0;
-        ctx.fillStyle = orbCore;
+        ctx.fillStyle = "#fdf4ff";
         ctx.globalAlpha = 0.95;
         ctx.beginPath(); ctx.arc(orb.x, orb.y, orb.radius * 0.35 * wobble, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = 1;
