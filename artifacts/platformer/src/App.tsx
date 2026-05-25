@@ -113,10 +113,6 @@ export default function App() {
       } else {
         setScreen("menu");
       }
-    } else if (levelId === 6) {
-      // Secret level complete → drop into the Abyss
-      setCurrentLevel(ABYSS_LEVEL_ID);
-      setScreen("game");
     } else if (levelId === ABYSS_LEVEL_ID) {
       // Abyss complete → cinematic descent into the Void Castle
       stopMusic();

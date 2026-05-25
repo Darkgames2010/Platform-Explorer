@@ -857,12 +857,13 @@ export const LEVELS: LevelDef[] = [
       // Zone 4 — Lava Run
       coin(17, 5090, ch - 240), coin(18, 5380, ch - 220),
       coin(19, 5190, ch - 340), coin(20, 5845, ch - 100),
-      // Zone 5 — Void Eclipse
-      coin(21, 6290, ch - 95),  coin(22, 6570, ch - 95),
-      coin(23, 6845, ch - 95),  coin(24, 7110, ch - 95),
+      // Zone 5 — Void Eclipse  (coins floating in jump-arc height above the spikes)
+      coin(21, 6290, ch - 220), coin(22, 6570, ch - 220),
+      coin(23, 6845, ch - 220), coin(24, 7110, ch - 220),
       coin(25, 7345, ch - 205), coin(26, 7525, ch - 330),
-      coin(27, 7705, ch - 210), coin(28, 7942, ch - 95),
-      coin(29, 8210, ch - 95),  coin(30, 8490, ch - 95),
+      coin(27, 7705, ch - 210), coin(28, 7942, ch - 220),
+      coin(29, 8210, ch - 220),
+      // (coin 30 removed — it sat past the goal portal at x≈8400, unreachable)
     ],
     buildEnemies: (ch) => [
       // Zone 1: ground enemy on second platform
