@@ -1152,8 +1152,10 @@ export function renderGame(
   // Checkpoints
   drawCheckpoints(ctx, checkpoints, theme, time);
 
-  // Goal portal
-  drawGoalPortal(ctx, gx, gy, time, theme, completed, completionTimer, false, 0);
+  // Goal portal (skip in Void Castle boss level — no escape)
+  if (levelId !== -2) {
+    drawGoalPortal(ctx, gx, gy, time, theme, completed, completionTimer, false, 0);
+  }
 
   // Ground crack (phases 2+3) — drawn in world space
   if (levelId === 6 && (glitchPhase === 2 || glitchPhase === 3) && crackProgress > 0) {

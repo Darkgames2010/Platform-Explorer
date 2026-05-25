@@ -944,8 +944,9 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   let completed = false;
   let completionTimer = state.completionTimer;
 
-  // All levels complete normally when the player reaches the portal
-  completed = inPortalZone;
+  // All levels complete normally when the player reaches the portal.
+  // Void Castle boss level (-2) has no portal — no escape.
+  completed = state.levelId === -2 ? false : inPortalZone;
   completionTimer = completed && !state.completed ? 0 : state.completionTimer;
 
   return {
