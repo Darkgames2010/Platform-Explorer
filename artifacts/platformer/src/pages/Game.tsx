@@ -667,9 +667,19 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, dif
                 background: "radial-gradient(ellipse at center, rgba(2,0,8,0.78) 0%, rgba(2,0,8,0.0) 75%)",
               }}
             >
-              You think you're invincible?
-              <br />
-              <span style={{ color: "#fda4ff" }}>We will see about that.</span>
+              {gameState.voidDenyTauntKind === "blink" ? (
+                <>
+                  You think you can outrun me in my own domain,
+                  <br />
+                  <span style={{ color: "#fda4ff" }}>foolish. Go die.</span>
+                </>
+              ) : (
+                <>
+                  You think you're invincible?
+                  <br />
+                  <span style={{ color: "#fda4ff" }}>We will see about that.</span>
+                </>
+              )}
             </div>
           </div>
         )}

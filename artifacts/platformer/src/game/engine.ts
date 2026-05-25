@@ -283,7 +283,8 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
       phase: 1, midDialogueIndex: -1, vanishTimer: 0, vanished: false,
     },
     voidOrbs: [], nextVoidOrbId: 0,
-    voidMistX: 0, voidChaseReachedThrone: false, voidDenyTauntTimer: 0,
+    voidMistX: 0, voidChaseReachedThrone: false,
+    voidDenyTauntTimer: 0, voidDenyTauntKind: null,
   };
 }
 
@@ -366,7 +367,7 @@ function startVoidChase(state: GameState): GameState {
     respawnX: startX, respawnY: startY,
     voidMistX: VOID_CHASE_MIST_START_X,
     voidChaseReachedThrone: false,
-    voidDenyTauntTimer: 0,
+    voidDenyTauntTimer: 0, voidDenyTauntKind: null,
     // Boss bar shows "VOID'S TRUE FORM" with full unchanging HP during chase.
     boss: { ...state.boss, hp: 1, beamState: "off", beamTimer: 0, hitFlash: 0 },
     cameraX: 0,
@@ -864,10 +865,20 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     p.vanishCooldown = VANISH_COOLDOWN;
   }
 
-  // Void Entity Z-blink: short-range teleport forward, always landing on a platform
+  // Void Entity Z-blink: short-range teleport forward, always landing on a platform.
+  // EXCEPT during the void chase — the Void's true form cancels the blink
+  // ("you think you can outrun me in my own domain, foolish. go die.").
   let voidVoiceTimer = Math.max(0, (state.voidVoiceTimer ?? 0) - dt);
   let blinkOrigin: { x: number; y: number } | null = null;
-  if (skinId === "void" && (keys.has("z") || keys.has("Z")) && p.blinkCooldown <= 0) {
+  let voidDenyTauntTimer = Math.max(0, (state.voidDenyTauntTimer ?? 0) - dt);
+  let voidDenyTauntKind = voidDenyTauntTimer > 0 ? state.voidDenyTauntKind : null;
+  if (skinId === "void" && (keys.has("z") || keys.has("Z")) && state.bossPhase === "voidChase") {
+    // Deny activation entirely; play the blink-deny taunt (no spam refresh).
+    if (voidDenyTauntTimer <= 0) {
+      voidDenyTauntTimer = 4.0;
+      voidDenyTauntKind = "blink";
+    }
+  } else if (skinId === "void" && (keys.has("z") || keys.has("Z")) && p.blinkCooldown <= 0) {
     const dir = p.facingRight ? 1 : -1;
     const rawTarget = Math.max(0, Math.min(state.worldWidth - p.width, p.x + dir * BLINK_RANGE));
     const MAX_BLINK_DROP = 500; // px — how far below feet we'll accept a platform
@@ -909,13 +920,15 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   // EXCEPT during the void chase — the Void's true form denies the ability
   // and plays the "you think you're invincible…" taunt instead.
   let godVoiceTimer = Math.max(0, (state.godVoiceTimer ?? 0) - dt);
-  let voidDenyTauntTimer = Math.max(0, (state.voidDenyTauntTimer ?? 0) - dt);
   const wantsChampion = skinId === "crown" && (keys.has("z") || keys.has("Z"));
   if (wantsChampion) {
     if (state.bossPhase === "voidChase") {
       // Deny activation; re-arm the taunt only when it's not already showing
       // so the player can't spam Z to keep refreshing the text.
-      if (voidDenyTauntTimer <= 0) voidDenyTauntTimer = 4.0;
+      if (voidDenyTauntTimer <= 0) {
+        voidDenyTauntTimer = 4.0;
+        voidDenyTauntKind = "champion";
+      }
     } else if (p.godModeCooldown <= 0 && p.godModeDuration <= 0) {
       p.godModeDuration = GOD_MODE_DURATION;
       p.godModeCooldown = GOD_MODE_COOLDOWN;
@@ -1485,7 +1498,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     voidVoiceTimer, godVoiceTimer, blinkOrigin,
     bossPhase, bossDialogueIndex,
     boss, voidOrbs, nextVoidOrbId,
-    voidMistX, voidChaseReachedThrone, voidDenyTauntTimer,
+    voidMistX, voidChaseReachedThrone, voidDenyTauntTimer, voidDenyTauntKind,
   };
 }
 
