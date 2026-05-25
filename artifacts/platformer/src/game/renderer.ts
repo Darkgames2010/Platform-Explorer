@@ -2016,100 +2016,61 @@ function drawVoidReaper(ctx: CanvasRenderingContext2D, time: number, cx: number,
   ctx.beginPath(); ctx.ellipse(shaftTopX, shaftTopY + 8, 5.5, 3.2, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
 
-  // Counter-spike — downward thorn at the back of the blade base
-  ctx.save();
-  ctx.shadowColor = "#bae6fd"; ctx.shadowBlur = 5;
-  ctx.fillStyle = "#d4d4d8";
-  ctx.beginPath();
-  ctx.moveTo(shaftTopX - 2, shaftTopY + 8);
-  ctx.lineTo(shaftTopX - 11, shaftTopY + 18);
-  ctx.lineTo(shaftTopX + 1, shaftTopY + 12);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-
-  // ── Blade — vicious recurved death-blade with a needle-sharp tip ──────────
-  // Aggressive upward sweep from the shaft, a back-pointing barb on the spine,
-  // then a long descending arc that tapers to a needle point on the right.
+  // ── Blade — classic reaper crescent arcing over the top of the shaft ──────
+  // Matches the reference silhouette: a single clean curved blade with a
+  // needle-sharp tip, near-black with a faint violet sheen.
   ctx.save();
   ctx.translate(shaftTopX, shaftTopY);
-  ctx.lineJoin = "miter"; ctx.miterLimit = 12;          // sharp corners — no rounding the tip
-  ctx.shadowColor = "#3b0764"; ctx.shadowBlur = 18;
+  ctx.lineJoin = "miter"; ctx.miterLimit = 14;
+  ctx.shadowColor = "#000000"; ctx.shadowBlur = 14;
 
-  // Blade body — dark steel with a violet sheen
-  const bladeBody = ctx.createLinearGradient(0, 0, 110, -30);
-  bladeBody.addColorStop(0,   "#0c0414");
-  bladeBody.addColorStop(0.5, "#241338");
-  bladeBody.addColorStop(1,   "#4a2566");
+  // Blade body — near-black with subtle violet sheen on the spine
+  const bladeBody = ctx.createLinearGradient(-100, -40, 0, 6);
+  bladeBody.addColorStop(0,   "#080210");
+  bladeBody.addColorStop(0.55,"#120822");
+  bladeBody.addColorStop(1,   "#1f1030");
   ctx.fillStyle = bladeBody;
   ctx.beginPath();
-  ctx.moveTo(0, 0);                                     // blunt spine root at shaft
-  ctx.quadraticCurveTo(26, -38, 62, -44);               // aggressive upward sweep
-  ctx.lineTo(70, -44);
-  ctx.lineTo(80, -58);                                  // BACK BARB — vicious spike up
-  ctx.lineTo(90, -44);
-  ctx.quadraticCurveTo(120, -34, 132, -10);             // long arc descending toward tip
-  ctx.lineTo(142, 8);                                   // NEEDLE-SHARP TIP — long taper
-  ctx.quadraticCurveTo(98, 1, 56, 10);                  // concave cutting belly back
-  ctx.quadraticCurveTo(20, 14, 0, 0);                   // back to spine root
+  ctx.moveTo(2, 2);                                     // spine root at the shaft top
+  // Spine — convex back arcs up and over to the left
+  ctx.quadraticCurveTo(-30, -44, -78, -52);             // up to apex
+  ctx.quadraticCurveTo(-128, -44, -135, 2);             // curves down to the SHARP TIP
+  // Cutting edge — concave inner curve returns under the blade to the root
+  ctx.quadraticCurveTo(-90, -4, -45, -2);
+  ctx.quadraticCurveTo(-15, 2, 2, 2);
   ctx.closePath();
   ctx.fill();
 
-  // Spine highlight (blunt back edge) — including the barb
+  // Spine highlight — faint violet rim along the convex back
   ctx.shadowBlur = 0;
-  ctx.strokeStyle = "rgba(167,139,250,0.55)"; ctx.lineWidth = 1.0;
+  ctx.strokeStyle = "rgba(124,58,237,0.45)"; ctx.lineWidth = 1.0;
   ctx.beginPath();
-  ctx.moveTo(2, -2);
-  ctx.quadraticCurveTo(26, -38, 62, -44);
-  ctx.lineTo(70, -44);
-  ctx.lineTo(80, -58);
-  ctx.lineTo(90, -44);
-  ctx.quadraticCurveTo(120, -34, 132, -10);
+  ctx.moveTo(2, 0);
+  ctx.quadraticCurveTo(-30, -44, -78, -52);
+  ctx.quadraticCurveTo(-128, -44, -134, 1);
   ctx.stroke();
 
-  // Cutting edge — long hot white glow culminating in the needle tip
-  ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 14;
-  ctx.strokeStyle = "rgba(255,255,255,0.98)"; ctx.lineWidth = 1.9;
+  // Cutting edge — hot white glow along the inner curve, ending at the tip
+  ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 13;
+  ctx.strokeStyle = "rgba(255,255,255,0.95)"; ctx.lineWidth = 1.7;
   ctx.beginPath();
-  ctx.moveTo(2, 3);
-  ctx.quadraticCurveTo(20, 14, 56, 10);
-  ctx.quadraticCurveTo(98, 1, 132, -10);
-  ctx.lineTo(142, 8);                                   // climb to tip — sharp acute angle
+  ctx.moveTo(0, 3);
+  ctx.quadraticCurveTo(-15, 3, -45, -1);
+  ctx.quadraticCurveTo(-90, -3, -134, 2);               // ends at the tip
   ctx.stroke();
   // Cooler purple underglow tracing the edge (matches the void aura)
-  ctx.shadowColor = "#a78bfa"; ctx.shadowBlur = 11;
-  ctx.strokeStyle = "rgba(196,165,250,0.7)"; ctx.lineWidth = 0.9;
+  ctx.shadowColor = "#a78bfa"; ctx.shadowBlur = 10;
+  ctx.strokeStyle = "rgba(196,165,250,0.6)"; ctx.lineWidth = 0.8;
   ctx.beginPath();
-  ctx.moveTo(4, 4);
-  ctx.quadraticCurveTo(22, 15, 56, 11);
-  ctx.quadraticCurveTo(98, 2, 132, -9);
-  ctx.stroke();
-
-  // Blood-channel groove running down the centre of the blade
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = "rgba(0,0,0,0.6)"; ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  ctx.moveTo(14, -3);
-  ctx.quadraticCurveTo(52, -22, 100, -24);
-  ctx.quadraticCurveTo(124, -18, 134, -6);
+  ctx.moveTo(-2, 4);
+  ctx.quadraticCurveTo(-15, 4, -45, 0);
+  ctx.quadraticCurveTo(-90, -2, -132, 3);
   ctx.stroke();
 
   // Brilliant pinprick highlight at the very tip — sells the sharpness
   ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 16;
   ctx.fillStyle = "#ffffff";
-  ctx.beginPath(); ctx.arc(141, 7, 1.7, 0, Math.PI * 2); ctx.fill();
-  // Same on the back-barb point
-  ctx.shadowBlur = 8;
-  ctx.fillStyle = "rgba(255,255,255,0.9)";
-  ctx.beginPath(); ctx.arc(80, -57, 1.2, 0, Math.PI * 2); ctx.fill();
-  ctx.shadowBlur = 0;
-
-  // Faint runic etchings along the blade body
-  ctx.fillStyle = "rgba(196,165,250,0.55)";
-  ctx.font = "bold 7px serif";
-  ctx.fillText("ψ", 40, -12);
-  ctx.fillText("†", 66, -22);
-  ctx.fillText("Ω", 104, -18);
+  ctx.beginPath(); ctx.arc(-134, 2, 1.6, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 
   // ── Drifting embers/sparks rising around him ───────────────────────────────
