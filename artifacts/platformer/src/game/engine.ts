@@ -274,7 +274,9 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
     voidVoiceTimer: 0, godVoiceTimer: 0, blinkOrigin: null,
     bossPhase: "idle", bossDialogueIndex: 0,
     boss: {
-      hp: 1, attackTimer: 1.2, attackIndex: 0,
+      hp: 1,
+      x: VOID_REAPER_WORLD_X, targetX: VOID_REAPER_WORLD_X, retargetTimer: 2.0,
+      attackTimer: 1.2, attackIndex: 0,
       beamState: "off", beamTimer: 0, beamY: 0,
       hitFlash: 0, defeated: false,
     },
@@ -285,13 +287,20 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
 /** World-space hitbox of the Void Reaper — used by orb collision logic. */
 export const VOID_REAPER_HITBOX = { halfWidth: 55, height: 220 } as const;
 
+/** How far the Reaper can roam horizontally during the fight. */
+export const VOID_REAPER_MIN_X = 720;
+export const VOID_REAPER_MAX_X = 1680;
+/** Boss horizontal movement speed (px/s). */
+const VOID_REAPER_SPEED = 140;
+
 /**
- * Where void orbs are spawned — boss's outstretched left hand, world coords.
- * MUST be outside the boss hitbox (centered at VOID_REAPER_WORLD_X with
- * halfWidth 55) so newly spawned orbs don't immediately self-collide with him.
+ * Where a void orb is spawned — boss's outstretched hand on the side facing
+ * the player. MUST be outside the boss hitbox so newly spawned orbs don't
+ * immediately self-collide with him.
  */
-function voidReaperOrbOrigin(canvasHeight: number) {
-  return { x: VOID_REAPER_WORLD_X - 90, y: canvasHeight - 60 - 140 };
+function voidReaperOrbOrigin(bossX: number, playerCenterX: number, canvasHeight: number) {
+  const sideOffset = playerCenterX < bossX ? -90 : 90;
+  return { x: bossX + sideOffset, y: canvasHeight - 60 - 140 };
 }
 
 /** Void Reaper dialogue lines (level -2). Shown one at a time on proximity. */

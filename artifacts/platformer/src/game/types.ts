@@ -199,6 +199,12 @@ export interface VoidOrb {
 export interface BossState {
   /** 0..1 — fraction of max HP remaining */
   hp: number;
+  /** Current world X of the Reaper. Moves during the fight. */
+  x: number;
+  /** World X the Reaper is drifting toward */
+  targetX: number;
+  /** Counts down until a new targetX is picked */
+  retargetTimer: number;
   /** Counts down until the next attack triggers */
   attackTimer: number;
   /** Increments after each attack — used to cycle pattern (3 orbs → 1 beam) */
