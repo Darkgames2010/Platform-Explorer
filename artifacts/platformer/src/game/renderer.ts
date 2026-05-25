@@ -212,14 +212,12 @@ function drawLevelBackground(
       ctx.restore();
     }
 
-    // Blue wall torches at world-spaced positions along the hall
-    const torchSpacing = 240;
-    const torchYWall   = ch - 230;
-    const torchWorldStart = 130;
-    for (let i = 0; i < 8; i++) {
-      const worldX = torchWorldStart + i * torchSpacing;
-      const sx = worldX - cameraX;
-      if (sx < -100 || sx > cw + 100) continue;
+    // Blue wall torches — anchored to fixed screen positions on the back wall,
+    // so they stay still as the player moves through the hallway.
+    const torchYWall = ch - 230;
+    const torchCount = 5;
+    for (let i = 0; i < torchCount; i++) {
+      const sx = (cw * (i + 0.5)) / torchCount;
 
       // Wall-light halo (drawn first so flame & sconce overlay it)
       ctx.save();
@@ -1777,15 +1775,23 @@ function drawVoidReaper(ctx: CanvasRenderingContext2D, time: number, cx: number,
   const headCy = topY + 38;            // centre of head/hood
   const bodyCy = topY + H * 0.55;      // centre of torso
 
-  // ── Aura: pulsing void halo behind him ─────────────────────────────────────
+  // ── Aura: pulsing dark-void halo (black with a bit of purple) ──────────────
   ctx.save();
-  const auraR = 130 + Math.sin(time * 1.6) * 8;
-  const aura = ctx.createRadialGradient(cx, bodyCy, 20, cx, bodyCy, auraR);
-  aura.addColorStop(0, "rgba(124,58,237,0.35)");
-  aura.addColorStop(0.5, "rgba(76,29,149,0.20)");
-  aura.addColorStop(1, "rgba(0,0,0,0)");
+  const auraR = 155 + Math.sin(time * 1.6) * 12;
+  const aura = ctx.createRadialGradient(cx, bodyCy, 18, cx, bodyCy, auraR);
+  aura.addColorStop(0,    "rgba(55,18,90,0.60)");
+  aura.addColorStop(0.40, "rgba(22,6,42,0.45)");
+  aura.addColorStop(0.75, "rgba(6,2,16,0.28)");
+  aura.addColorStop(1,    "rgba(0,0,0,0)");
   ctx.fillStyle = aura;
   ctx.beginPath(); ctx.arc(cx, bodyCy, auraR, 0, Math.PI * 2); ctx.fill();
+  // Inner near-black core that swallows nearby light
+  const coreAura = ctx.createRadialGradient(cx, bodyCy, 0, cx, bodyCy, 60);
+  coreAura.addColorStop(0,   "rgba(0,0,0,0.55)");
+  coreAura.addColorStop(0.6, "rgba(15,4,30,0.30)");
+  coreAura.addColorStop(1,   "rgba(0,0,0,0)");
+  ctx.fillStyle = coreAura;
+  ctx.beginPath(); ctx.arc(cx, bodyCy, 60, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 
   // ── Rising smoke wisps from his base ───────────────────────────────────────
@@ -1796,8 +1802,8 @@ function drawVoidReaper(ctx: CanvasRenderingContext2D, time: number, cx: number,
     const wr = 6 + phase * 14;
     const a  = (1 - phase) * 0.32;
     ctx.save();
-    ctx.fillStyle = `rgba(91,33,182,${a})`;
-    ctx.shadowColor = "#7c3aed"; ctx.shadowBlur = 16;
+    ctx.fillStyle = `rgba(30,8,55,${a * 1.4})`;
+    ctx.shadowColor = "#3b0764"; ctx.shadowBlur = 14;
     ctx.beginPath(); ctx.arc(wx, wy, wr, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
@@ -1940,6 +1946,21 @@ function drawVoidReaper(ctx: CanvasRenderingContext2D, time: number, cx: number,
   const shaftMidX = (shaftBotX + shaftTopX) / 2 + 5;        // slight outward bow
   const shaftMidY = (shaftBotY + shaftTopY) / 2;
 
+  // Dark void aura clinging to the whole scythe — black with a hint of purple
+  ctx.save();
+  const scAuraCx = shaftMidX + 18;
+  const scAuraCy = shaftMidY - 30;
+  const scAura = ctx.createRadialGradient(scAuraCx, scAuraCy, 8, scAuraCx, scAuraCy, 140);
+  scAura.addColorStop(0,    "rgba(55,18,95,0.50)");
+  scAura.addColorStop(0.40, "rgba(22,6,42,0.35)");
+  scAura.addColorStop(0.75, "rgba(6,2,16,0.20)");
+  scAura.addColorStop(1,    "rgba(0,0,0,0)");
+  ctx.fillStyle = scAura;
+  ctx.beginPath();
+  ctx.ellipse(scAuraCx, scAuraCy, 95, 150, -0.18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
   // Shaft — dark wood, slightly curved
   ctx.save();
   ctx.shadowColor = "#000"; ctx.shadowBlur = 8;
@@ -2007,59 +2028,64 @@ function drawVoidReaper(ctx: CanvasRenderingContext2D, time: number, cx: number,
   ctx.fill();
   ctx.restore();
 
-  // ── Blade — large swept crescent with a hooked tip ────────────────────────
+  // ── Blade — swept crescent: blunt spine attaches at the shaft,
+  //         widening belly in the middle, sharp pointed tip on the RIGHT.
   ctx.save();
   ctx.translate(shaftTopX, shaftTopY);
-  ctx.shadowColor = "#bae6fd"; ctx.shadowBlur = 18;
-  // Blade backbone — dark steel with violet sheen
-  const bladeBody = ctx.createLinearGradient(0, 0, 60, -50);
-  bladeBody.addColorStop(0,   "#1a1028");
-  bladeBody.addColorStop(0.5, "#2a1845");
-  bladeBody.addColorStop(1,   "#3d2360");
+  ctx.shadowColor = "#3b0764"; ctx.shadowBlur = 18;
+  // Blade body — dark steel with violet sheen
+  const bladeBody = ctx.createLinearGradient(0, 0, 90, -20);
+  bladeBody.addColorStop(0,   "#15091e");
+  bladeBody.addColorStop(0.5, "#241338");
+  bladeBody.addColorStop(1,   "#3b1f55");
   ctx.fillStyle = bladeBody;
   ctx.beginPath();
-  ctx.moveTo(0, 6);                                       // base at ferrule
-  ctx.quadraticCurveTo(24, -10, 56, -34);                 // outer (spine) curve up
-  ctx.quadraticCurveTo(86, -52, 102, -34);                // arc over to tip
-  ctx.lineTo(96, -22);                                    // hooked tip curling back
-  ctx.quadraticCurveTo(74, -30, 54, -18);                 // inner cutting curve
-  ctx.quadraticCurveTo(28, 0, 0, 12);                     // back down to base
+  ctx.moveTo(0, 0);                                       // blunt spine attaches here at the shaft
+  // Spine (top/back, blunt) sweeps up and to the right
+  ctx.quadraticCurveTo(38, -28, 82, -28);
+  ctx.quadraticCurveTo(115, -22, 122, -4);                // curves down toward the sharp tip
+  // Sharp pointed tip on the right — spine and cutting edge converge
+  ctx.lineTo(116, 6);
+  // Cutting edge (bottom/inner) sweeps back through the belly to the spine root
+  ctx.quadraticCurveTo(80, 4, 45, 10);
+  ctx.quadraticCurveTo(18, 12, 0, 0);
   ctx.closePath();
   ctx.fill();
 
-  // Spine highlight
+  // Spine highlight (blunt back edge)
   ctx.shadowBlur = 0;
-  ctx.strokeStyle = "rgba(196,165,250,0.55)"; ctx.lineWidth = 0.9;
+  ctx.strokeStyle = "rgba(167,139,250,0.5)"; ctx.lineWidth = 1.0;
   ctx.beginPath();
-  ctx.moveTo(4, 4);
-  ctx.quadraticCurveTo(26, -12, 56, -34);
-  ctx.quadraticCurveTo(86, -52, 100, -34);
+  ctx.moveTo(2, -2);
+  ctx.quadraticCurveTo(38, -28, 82, -28);
+  ctx.quadraticCurveTo(114, -22, 120, -4);
   ctx.stroke();
 
-  // Cutting edge — hot white-blue glowing line
-  ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 14;
-  ctx.strokeStyle = "rgba(255,255,255,0.98)"; ctx.lineWidth = 1.8;
+  // Cutting edge — hot white glowing line along the inner belly to the tip
+  ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 12;
+  ctx.strokeStyle = "rgba(255,255,255,0.95)"; ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(0, 10);
-  ctx.quadraticCurveTo(28, -2, 54, -18);
-  ctx.quadraticCurveTo(74, -30, 96, -22);
+  ctx.moveTo(2, 2);
+  ctx.quadraticCurveTo(18, 12, 45, 10);
+  ctx.quadraticCurveTo(80, 4, 116, 6);
+  ctx.lineTo(122, -4);                                    // up to the tip point
   ctx.stroke();
-  // Cooler underglow on the edge
-  ctx.shadowColor = "#38bdf8"; ctx.shadowBlur = 10;
-  ctx.strokeStyle = "rgba(186,230,253,0.7)"; ctx.lineWidth = 0.8;
+  // Cooler purple underglow tracing the edge (matches the void aura)
+  ctx.shadowColor = "#a78bfa"; ctx.shadowBlur = 10;
+  ctx.strokeStyle = "rgba(196,165,250,0.65)"; ctx.lineWidth = 0.8;
   ctx.beginPath();
-  ctx.moveTo(2, 11);
-  ctx.quadraticCurveTo(28, -1, 54, -17);
-  ctx.quadraticCurveTo(74, -29, 96, -21);
+  ctx.moveTo(4, 3);
+  ctx.quadraticCurveTo(20, 13, 45, 11);
+  ctx.quadraticCurveTo(80, 5, 115, 7);
   ctx.stroke();
 
   // Faint runic etchings along the blade body
   ctx.shadowBlur = 0;
-  ctx.fillStyle = "rgba(186,230,253,0.55)";
+  ctx.fillStyle = "rgba(196,165,250,0.55)";
   ctx.font = "bold 7px serif";
-  ctx.fillText("ψ", 36, -16);
-  ctx.fillText("†", 58, -28);
-  ctx.fillText("Ω", 78, -38);
+  ctx.fillText("ψ", 40, -10);
+  ctx.fillText("†", 64, -18);
+  ctx.fillText("Ω", 90, -14);
   ctx.restore();
 
   // ── Drifting embers/sparks rising around him ───────────────────────────────
