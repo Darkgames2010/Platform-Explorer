@@ -145,7 +145,7 @@ export const LEVELS: LevelDef[] = [
     theme: THEMES[-1],
     worldWidth: 800,
     worldHeight: 5400,
-    goalY: 80,
+    goalY: 50,
     buildPlatforms: (_ch) => [
       // ── Starting floor ────────────────────────────────────────────────────────
       { id: 0,  x: 0,   y: 5340, width: 800, height: 60 },   // bottom floor
@@ -191,8 +191,9 @@ export const LEVELS: LevelDef[] = [
       { id: 35, x: 238, y: 490,  width: 65,  height: 20 },   // L
       { id: 36, x: 380, y: 380,  width: 65,  height: 20 },   // R
       { id: 37, x: 242, y: 270,  width: 65,  height: 20 },   // L
-      // ── Goal floor (top) ──────────────────────────────────────────────────────
-      { id: 38, x: 0,   y: 80,   width: 800, height: 20 },   // top floor / goal
+      // ── Approach steps to goal (top) ─────────────────────────────────────────
+      { id: 39, x: 350, y: 160,  width: 90,  height: 20 },   // R bridge to goal
+      { id: 40, x: 580, y: 50,   width: 220, height: 20 },   // portal landing
     ],
     buildCoins: (_ch) => [
       // One coin per stepping platform, centred at platformCentreX and platformY−25
@@ -215,6 +216,7 @@ export const LEVELS: LevelDef[] = [
       coin(28, 427, 1055), coin(29, 265, 935),  coin(30, 420, 815),
       coin(31, 270, 695),  coin(32, 415, 575),  coin(33, 270, 465),
       coin(34, 412, 355),  coin(35, 274, 245),
+      coin(36, 395, 135), coin(37, 690,  25),  // approach + portal platform
     ],
     buildEnemies: (_ch) => [
       // ── Standard flying enemies (patrol full width, shoot at player) ───────────
@@ -248,9 +250,9 @@ export const LEVELS: LevelDef[] = [
       enemy(20, 230, 220, 300,  55, 1438),  // Zone 6 — p27
     ],
     buildCheckpoints: (_ch) => [
-      { id: 0, x: 440, y: 4550, activated: false },   // p5 zone 2 R
-      { id: 1, x: 445, y: 3940, activated: false },   // p9 zone 3 R
-      { id: 2, x: 205, y: 2020, activated: false },   // p22 zone 5/6 boundary L
+      { id: 0, x: 535, y: 4550, activated: false },   // p5 centre (x:440 w:190)
+      { id: 1, x: 525, y: 3940, activated: false },   // p9 centre (x:445 w:160)
+      { id: 2, x: 260, y: 2020, activated: false },   // p22 centre (x:205 w:110)
     ],
   },
 

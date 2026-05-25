@@ -1513,9 +1513,124 @@ function drawProjectile(ctx: CanvasRenderingContext2D, proj: Projectile, time: n
 }
 
 function drawFlyingEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number, theme: LevelTheme, levelId: number) {
+  if (e.chasing)  { drawChaserEnemy(ctx, e, time); return; }
+  if (e.bombing)  { drawBomberEnemy(ctx, e, time); return; }
   if (levelId === 5) { drawEagleEnemy(ctx, e, time); return; }
   if (levelId === 4) { drawFireBatEnemy(ctx, e, time); return; }
   drawOrbEnemy(ctx, e, time, theme);
+}
+
+// ── Abyss chaser: crimson tracking eye ────────────────────────────────────────
+function drawChaserEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number) {
+  const { x, y, width: w, height: h, id, shootTimer, shootInterval } = e;
+  const cx = x + w / 2, cy = y + h / 2;
+  const pulse = Math.sin(time * 4.5 + id * 0.9);
+  const bob   = Math.sin(time * 3.2 + id * 1.3) * 3;
+  const acy   = cy + bob;
+
+  // Charge ring (flares orange before firing)
+  if (shootInterval != null && shootTimer != null) {
+    const charge = 1 - Math.max(0, Math.min(1, shootTimer / shootInterval));
+    ctx.save();
+    ctx.globalAlpha = 0.18 + charge * 0.52;
+    ctx.shadowColor = "#f97316"; ctx.shadowBlur = 14 + charge * 22;
+    ctx.beginPath(); ctx.arc(cx, acy, w * 0.55 + charge * w * 0.35, 0, Math.PI * 2);
+    ctx.strokeStyle = "#f97316"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+  }
+
+  // Body — blood-red sphere
+  ctx.save();
+  ctx.shadowColor = "#ef4444"; ctx.shadowBlur = 14 + pulse * 6;
+  const bg = ctx.createRadialGradient(cx - w * 0.2, acy - h * 0.2, w * 0.04, cx, acy, w * 0.5);
+  bg.addColorStop(0, "#fca5a5"); bg.addColorStop(0.3, "#ef4444");
+  bg.addColorStop(0.7, "#7f1d1d"); bg.addColorStop(1, "#2d0000");
+  ctx.beginPath(); ctx.arc(cx, acy, w * 0.48, 0, Math.PI * 2);
+  ctx.fillStyle = bg; ctx.fill(); ctx.restore();
+
+  // Spinning tracking reticle spikes
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2 + time * 1.8;
+    const r0 = w * 0.48, r1 = r0 + 8 + pulse * 3;
+    ctx.save();
+    ctx.strokeStyle = `rgba(252,165,165,${0.5 + 0.3 * Math.sin(time * 3 + i)})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(ang) * r0, acy + Math.sin(ang) * r0);
+    ctx.lineTo(cx + Math.cos(ang) * r1, acy + Math.sin(ang) * r1);
+    ctx.stroke(); ctx.restore();
+  }
+
+  // Iris rings
+  ctx.save();
+  ctx.strokeStyle = "rgba(252,165,165,0.32)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(cx, acy, w * 0.32, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, acy, w * 0.18, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+
+  // Glowing pupil
+  ctx.save();
+  ctx.shadowColor = "#ff2020"; ctx.shadowBlur = 10;
+  const pg = ctx.createRadialGradient(cx, acy, 0, cx, acy, w * 0.13);
+  pg.addColorStop(0, "#ffffff"); pg.addColorStop(0.4, "#ef4444"); pg.addColorStop(1, "#7f1d1d");
+  ctx.beginPath(); ctx.arc(cx, acy, w * 0.14, 0, Math.PI * 2);
+  ctx.fillStyle = pg; ctx.fill(); ctx.restore();
+}
+
+// ── Abyss bomber: toxic void jellyfish ────────────────────────────────────────
+function drawBomberEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number) {
+  const { x, y, width: w, height: h, id, shootTimer, shootInterval } = e;
+  const cx = x + w / 2, cy = y + h / 2;
+  const bob   = Math.sin(time * 1.8 + id * 0.7) * 5;
+  const pulse = Math.sin(time * 2.5 + id);
+  const acy   = cy + bob;
+
+  // Hanging tentacles (suggest dropping bombs)
+  for (let i = 0; i < 5; i++) {
+    const tx      = cx + (i / 4 - 0.5) * w * 0.78;
+    const tenLen  = 12 + Math.sin(time * 2 + i * 0.8 + id) * 5;
+    const sway    = Math.sin(time * 1.4 + i) * 5;
+    ctx.save();
+    ctx.strokeStyle = `rgba(52,211,153,${0.38 + 0.28 * Math.sin(time * 1.5 + i)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(tx, acy + h * 0.35);
+    ctx.quadraticCurveTo(tx + sway, acy + h * 0.35 + tenLen * 0.55, tx + sway * 0.4, acy + h * 0.35 + tenLen);
+    ctx.stroke(); ctx.restore();
+  }
+
+  // Bomb-drop charge glow beneath bell
+  if (shootInterval != null && shootTimer != null) {
+    const charge = 1 - Math.max(0, Math.min(1, shootTimer / shootInterval));
+    ctx.save();
+    ctx.globalAlpha = 0.15 + charge * 0.55;
+    ctx.shadowColor = "#34d399"; ctx.shadowBlur = 10 + charge * 18;
+    ctx.beginPath();
+    ctx.ellipse(cx, acy + h * 0.38, w * 0.28 + charge * w * 0.22, 5 + charge * 3, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#34d399"; ctx.fill(); ctx.restore();
+  }
+
+  // Bell body (dome cap)
+  ctx.save();
+  ctx.shadowColor = "#34d399"; ctx.shadowBlur = 12 + pulse * 6;
+  const dg = ctx.createRadialGradient(cx - w * 0.15, acy - h * 0.2, w * 0.04, cx, acy, w * 0.5);
+  dg.addColorStop(0, "#a7f3d0"); dg.addColorStop(0.35, "#34d399");
+  dg.addColorStop(0.65, "#065f46"); dg.addColorStop(1, "#011f18");
+  ctx.beginPath(); ctx.ellipse(cx, acy, w * 0.48, h * 0.38, 0, Math.PI, 0);
+  ctx.fillStyle = dg; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx, acy, w * 0.48, h * 0.12, 0, 0, Math.PI * 2);
+  ctx.fillStyle = dg; ctx.fill();
+  ctx.restore();
+
+  // Eye pair
+  for (const side of [-1, 1] as const) {
+    ctx.save();
+    ctx.shadowColor = "#34d399"; ctx.shadowBlur = 5;
+    ctx.beginPath(); ctx.arc(cx + side * w * 0.14, acy - h * 0.08, w * 0.07, 0, Math.PI * 2);
+    ctx.fillStyle = "#ecfdf5"; ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + side * w * 0.14, acy - h * 0.08, w * 0.04, 0, Math.PI * 2);
+    ctx.fillStyle = "#059669"; ctx.fill(); ctx.restore();
+  }
 }
 
 // ── Level 3/default flying: dark orb with spike crown ─────────────────────────
