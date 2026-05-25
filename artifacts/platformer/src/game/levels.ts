@@ -230,9 +230,7 @@ export const LEVELS: LevelDef[] = [
       flyingEnemy(2, 600, 4020, 80, 700, 80, 2.6, 1.4),   // Zone 3
       flyingEnemy(3, 300, 3560, 80, 700, 85, 2.5, 0.4),   // Zone 4
       flyingEnemy(4, 550, 2860, 80, 700, 88, 2.4, 1.2),   // Zone 5
-      flyingEnemy(5, 200, 2350, 80, 700, 92, 2.2, 0.6),   // Zone 5 top
       flyingEnemy(6, 350, 1700, 80, 700, 96, 2.0, 0.3),   // Zone 6 lower
-      flyingEnemy(7, 600, 1000, 80, 700,100, 1.8, 0.8),   // Zone 6 mid
       flyingEnemy(8, 200,  400, 80, 700,104, 1.6, 0.3),   // Zone 6 top
       // ── Chasing enemies (track player X, still shoot) ─────────────────────────
       chasingEnemy(21, 370, 3860, 150, 620, 110, 2.5, 0.5),  // Zone 3/4 border
@@ -248,11 +246,8 @@ export const LEVELS: LevelDef[] = [
       enemy(13, 500, 445, 615,  50, 4218),  // Zone 3 R — p7
       enemy(14, 170, 155, 315,  46, 4068),  // Zone 3 L — p8
       enemy(15, 500, 440, 580,  52, 3608),  // Zone 4 R — p11
-      enemy(16, 500, 440, 570,  48, 3308),  // Zone 4 R — p13
       enemy(17, 410, 400, 490,  55, 1848),  // Zone 6 — p24
       enemy(18, 225, 215, 300,  52, 1708),  // Zone 6 — p25
-      enemy(19, 405, 395, 475,  58, 1568),  // Zone 6 — p26
-      enemy(20, 230, 220, 300,  55, 1438),  // Zone 6 — p27
     ],
     buildCheckpoints: (_ch) => [
       { id: 0, x: 535, y: 4550, activated: false },   // p5 centre (x:440 w:190)
