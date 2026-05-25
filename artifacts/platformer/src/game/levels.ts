@@ -245,9 +245,6 @@ export const LEVELS: LevelDef[] = [
       enemy(12, 135, 125, 325,  42, 4668),  // Zone 2 L — p4
       enemy(13, 500, 445, 615,  50, 4218),  // Zone 3 R — p7
       enemy(14, 170, 155, 315,  46, 4068),  // Zone 3 L — p8
-      enemy(15, 500, 440, 580,  52, 3608),  // Zone 4 R — p11
-      enemy(17, 410, 400, 490,  55, 1848),  // Zone 6 — p24
-      enemy(18, 225, 215, 300,  52, 1708),  // Zone 6 — p25
     ],
     buildCheckpoints: (_ch) => [
       { id: 0, x: 535, y: 4550, activated: false },   // p5 centre (x:440 w:190)
