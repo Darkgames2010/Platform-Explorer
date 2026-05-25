@@ -1376,41 +1376,8 @@ export function renderGame(
   ctx.fillStyle = "#fbbf24";
   ctx.fillText(coinText, canvasWidth - ctx.measureText(coinText).width - 14, 29);
 
-  // Boss health bar (level -2 only — cosmetic for now, full HP)
-  if (levelId === -2) {
-    const barW = 560, barH = 22;
-    const bx = (canvasWidth - barW) / 2;
-    const by = 18;
-    const fillFrac = 1; // TODO: hook to boss.hp / boss.maxHp once damage logic is wired
-    // Frame
-    ctx.save();
-    ctx.fillStyle = "rgba(2,0,10,0.78)";
-    ctx.beginPath(); ctx.roundRect(bx - 8, by - 8, barW + 16, barH + 34, 8); ctx.fill();
-    // Bar background
-    ctx.fillStyle = "rgba(255,255,255,0.05)";
-    ctx.fillRect(bx, by, barW, barH);
-    // Fill
-    const hpGrad = ctx.createLinearGradient(bx, by, bx + barW, by);
-    hpGrad.addColorStop(0, "#7f1d1d");
-    hpGrad.addColorStop(0.5, "#dc2626");
-    hpGrad.addColorStop(1, "#7f1d1d");
-    ctx.shadowColor = "#dc2626"; ctx.shadowBlur = 10;
-    ctx.fillStyle = hpGrad;
-    ctx.fillRect(bx, by, barW * fillFrac, barH);
-    ctx.shadowBlur = 0;
-    // Border
-    ctx.strokeStyle = "#a78bfa"; ctx.lineWidth = 2;
-    ctx.strokeRect(bx, by, barW, barH);
-    // Label
-    ctx.font = "bold 12px monospace";
-    ctx.fillStyle = "#e9d5ff";
-    ctx.textAlign = "center";
-    ctx.shadowColor = "#7c3aed"; ctx.shadowBlur = 8;
-    ctx.fillText("⚔   REAPER  OF  THE  ABYSS   ⚔", bx + barW / 2, by + barH + 18);
-    ctx.shadowBlur = 0;
-    ctx.textAlign = "left";
-    ctx.restore();
-  }
+  // Boss health bar — hidden until the Reaper is awakened (after the dialogue cutscene).
+  // The actual bar rendering will be re-enabled when the fight starts.
 
   // Checkpoint toast
   if (checkpointFlash > 0) {
