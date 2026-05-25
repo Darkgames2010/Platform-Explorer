@@ -280,6 +280,7 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
       beamState: "off", beamTimer: 0, beamY: 0,
       beamOriginX: VOID_REAPER_WORLD_X, beamDir: -1,
       hitFlash: 0, defeated: false,
+      phase: 1, transitionTimer: 0,
     },
     voidOrbs: [], nextVoidOrbId: 0,
   };
@@ -1040,8 +1041,15 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   let nextVoidOrbId = state.nextVoidOrbId;
   if (state.levelId === -2 && bossPhase === "fight" && !boss.defeated) {
     const bossGroundY = state.canvasHeight - 60;
-    const ORB_SPEED = 250;
-    const ORB_TURN_RATE = 2.2;
+    // Phase 2 multipliers — boss moves faster, orbs are quicker, attacks come
+    // in tighter, and beams charge for less time.
+    const enraged = boss.phase === 2;
+    const ORB_SPEED = enraged ? 290 : 250;
+    const ORB_TURN_RATE = enraged ? 2.5 : 2.2;
+    const ATTACK_CADENCE = enraged ? 0.85 : 1.4;
+    const BEAM_CHARGE = enraged ? 0.8 : 1.2;
+    const BEAM_RECOVERY = enraged ? 1.0 : 1.6;
+    const BOSS_MOVE_SPEED = enraged ? VOID_REAPER_SPEED * 1.6 : VOID_REAPER_SPEED;
     const BOSS_SELF_DAMAGE = 0.05;
     const playerCenterX = p.x + p.width / 2;
     const playerCenterY = p.y + p.height / 2;
@@ -1082,7 +1090,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     if (Math.abs(targetX - playerCenterX) > 700) retargetTimer = 0;
     // Drift toward target
     const moveDx = targetX - bossX;
-    const moveStep = VOID_REAPER_SPEED * dt;
+    const moveStep = BOSS_MOVE_SPEED * dt;
     if (Math.abs(moveDx) <= moveStep) bossX = targetX;
     else bossX += Math.sign(moveDx) * moveStep;
 
@@ -1098,16 +1106,26 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
       ...boss,
       x: bossX, targetX, retargetTimer,
       hitFlash: Math.max(0, boss.hitFlash - dt),
+      transitionTimer: Math.max(0, boss.transitionTimer - dt),
     };
+
+    // While the phase-change cinematic plays, freeze attacks but keep movement
+    // and orb steering so the moment feels alive.
+    const inTransition = bossNext.transitionTimer > 0;
 
     // Tick attack/beam timers and spawn new attacks
     const newOrbs: VoidOrb[] = [];
-    if (bossNext.beamState !== "off") {
+    if (inTransition) {
+      // Cancel any active beam so the phase change reads clearly
+      if (bossNext.beamState !== "off") {
+        bossNext = { ...bossNext, beamState: "off", beamTimer: 0, attackTimer: BEAM_RECOVERY };
+      }
+    } else if (bossNext.beamState !== "off") {
       const t = bossNext.beamTimer - dt;
       if (bossNext.beamState === "charging" && t <= 0) {
         bossNext = { ...bossNext, beamState: "firing", beamTimer: 0.5 };
       } else if (bossNext.beamState === "firing" && t <= 0) {
-        bossNext = { ...bossNext, beamState: "off", beamTimer: 0, attackTimer: 1.6 };
+        bossNext = { ...bossNext, beamState: "off", beamTimer: 0, attackTimer: BEAM_RECOVERY };
       } else {
         bossNext = { ...bossNext, beamTimer: t };
       }
@@ -1116,26 +1134,42 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
       if (t <= 0) {
         const idxInCycle = bossNext.attackIndex % 4;
         if (idxInCycle < 3) {
-          // Spawn a homing void orb aimed at the player's current position
+          // Aim vector from boss hand → player
           const dx = playerCenterX - origin.x;
           const dy = playerCenterY - origin.y;
           const mag = Math.max(1, Math.hypot(dx, dy));
-          newOrbs.push({
-            id: nextVoidOrbId++,
-            x: origin.x, y: origin.y,
-            velX: (dx / mag) * ORB_SPEED,
-            velY: (dy / mag) * ORB_SPEED,
-            radius: 18,
-            life: 7,
-          });
-          bossNext = { ...bossNext, attackTimer: 1.4, attackIndex: bossNext.attackIndex + 1 };
+          const aimX = dx / mag, aimY = dy / mag;
+          if (enraged) {
+            // Phase 2: spawn a 3-orb FAN at ±22° from the aim direction.
+            const spreadAngles = [-0.38, 0, 0.38]; // ~22 degrees
+            for (const a of spreadAngles) {
+              const c = Math.cos(a), s = Math.sin(a);
+              const vx = (aimX * c - aimY * s) * ORB_SPEED;
+              const vy = (aimX * s + aimY * c) * ORB_SPEED;
+              newOrbs.push({
+                id: nextVoidOrbId++,
+                x: origin.x, y: origin.y,
+                velX: vx, velY: vy,
+                radius: 16, life: 6,
+              });
+            }
+          } else {
+            // Phase 1: single homing orb
+            newOrbs.push({
+              id: nextVoidOrbId++,
+              x: origin.x, y: origin.y,
+              velX: aimX * ORB_SPEED, velY: aimY * ORB_SPEED,
+              radius: 18, life: 7,
+            });
+          }
+          bossNext = { ...bossNext, attackTimer: ATTACK_CADENCE, attackIndex: bossNext.attackIndex + 1 };
         } else {
           // Charge an energy beam locked to the player's current Y, firing
           // toward whichever side the player is on at this moment.
           const dir: -1 | 1 = playerCenterX < bossX ? -1 : 1;
           bossNext = {
             ...bossNext,
-            beamState: "charging", beamTimer: 1.2, beamY: playerCenterY,
+            beamState: "charging", beamTimer: BEAM_CHARGE, beamY: playerCenterY,
             beamOriginX: bossX, beamDir: dir,
             attackTimer: 0, attackIndex: bossNext.attackIndex + 1,
           };
@@ -1170,26 +1204,54 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     }
     for (const o of newOrbs) steeredOrbs.push(o);
 
-    // Orb ↔ boss collision (self-damage — the whole point of the fight)
+    // Orb ↔ boss collision (self-damage — the whole point of the fight).
+    // Boss is INVULNERABLE during the phase-change cinematic; orbs just pass
+    // through so we don't waste damage on the freeze frame.
     const afterBossHits: VoidOrb[] = [];
     let bossHp = bossNext.hp;
     let bossFlash = bossNext.hitFlash;
-    for (const orb of steeredOrbs) {
-      const nx = Math.max(bossHitbox.x, Math.min(bossHitbox.x + bossHitbox.width, orb.x));
-      const ny = Math.max(bossHitbox.y, Math.min(bossHitbox.y + bossHitbox.height, orb.y));
-      const ox = orb.x - nx, oy = orb.y - ny;
-      if (ox * ox + oy * oy < orb.radius * orb.radius) {
-        bossHp = Math.max(0, bossHp - BOSS_SELF_DAMAGE);
-        bossFlash = 0.35;
-        continue; // orb consumed on impact
+    if (!inTransition) {
+      for (const orb of steeredOrbs) {
+        const nx = Math.max(bossHitbox.x, Math.min(bossHitbox.x + bossHitbox.width, orb.x));
+        const ny = Math.max(bossHitbox.y, Math.min(bossHitbox.y + bossHitbox.height, orb.y));
+        const ox = orb.x - nx, oy = orb.y - ny;
+        if (ox * ox + oy * oy < orb.radius * orb.radius) {
+          bossHp = Math.max(0, bossHp - BOSS_SELF_DAMAGE);
+          bossFlash = 0.35;
+          continue; // orb consumed on impact
+        }
+        afterBossHits.push(orb);
       }
-      afterBossHits.push(orb);
+    } else {
+      for (const orb of steeredOrbs) afterBossHits.push(orb);
     }
     bossNext = { ...bossNext, hp: bossHp, hitFlash: bossFlash };
 
+    // ── Phase 2 trigger ─────────────────────────────────────────────────────
+    // Edge-triggered on HP crossing 50% — using prevHp (before this frame's
+    // damage) guarantees the transition fires even if multiple orb hits in
+    // a single frame would have overkilled straight past 0.5 into defeat.
+    // We also CLAMP hp to 0.5 on the crossing frame so the boss can't skip
+    // phase 2 entirely from a same-frame multi-hit.
+    let phaseChangeOrbsCleared = false;
+    const prevHp = boss.hp;
+    if (bossNext.phase === 1 && prevHp > 0.5 && bossHp <= 0.5) {
+      bossHp = 0.5; // hold the line so phase 2 always plays
+      bossNext = {
+        ...bossNext,
+        hp: bossHp,
+        phase: 2,
+        transitionTimer: 1.6,
+        beamState: "off", beamTimer: 0,
+        attackTimer: 1.6, // first phase-2 attack waits until after the cinematic
+        hitFlash: 0.6,
+      };
+      phaseChangeOrbsCleared = true;
+    }
+
     // Orb ↔ player collision
-    let afterPlayerCheck = afterBossHits;
-    if (hitFlash <= 0) {
+    let afterPlayerCheck = phaseChangeOrbsCleared ? [] : afterBossHits;
+    if (!phaseChangeOrbsCleared && hitFlash <= 0) {
       for (const orb of afterBossHits) {
         const nx = Math.max(p.x, Math.min(p.x + p.width, orb.x));
         const ny = Math.max(p.y, Math.min(p.y + p.height, orb.y));

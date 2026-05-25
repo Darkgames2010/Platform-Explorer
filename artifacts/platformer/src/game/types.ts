@@ -223,4 +223,9 @@ export interface BossState {
   hitFlash: number;
   /** Set true once HP hits 0 — halts all attack spawning */
   defeated: boolean;
+  /** Which combat phase the Reaper is in: 1 = base, 2 = enraged (post-50%) */
+  phase: 1 | 2;
+  /** Counts down during the brief mid-fight phase-change cinematic. While
+   * > 0 the boss is invulnerable, attacks pause, and orbs are cleared. */
+  transitionTimer: number;
 }
