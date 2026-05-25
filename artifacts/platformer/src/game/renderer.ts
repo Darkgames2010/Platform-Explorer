@@ -1239,9 +1239,96 @@ export function renderGame(
     ctx.restore();
   }
 
-  // Void Reaper boss (level -2 only) — drawn in world space, behind player
+  // Void Reaper boss (level -2 only) — drawn in world space, behind player.
+  // Beam goes UNDER the boss so it appears to emanate from him; orbs go OVER
+  // the boss so they read clearly against his silhouette.
   if (levelId === -2) {
-    drawVoidReaper(ctx, time, 1100, canvasHeight - 60);
+    const reaperGroundY = canvasHeight - 60;
+
+    // Energy beam (telegraph or firing)
+    if (state.bossPhase === "fight" && state.boss.beamState !== "off") {
+      const beamX1 = 1100 - 55; // boss left edge
+      const beamY = state.boss.beamY;
+      ctx.save();
+      if (state.boss.beamState === "charging") {
+        // Thin pulsing red telegraph line, dashed
+        const charge = 1 - state.boss.beamTimer / 1.2; // 0 → 1
+        const pulse = 0.5 + 0.5 * Math.sin(time * 0.018);
+        ctx.globalAlpha = 0.55 + 0.25 * pulse;
+        ctx.strokeStyle = "#ef4444";
+        ctx.shadowColor = "#dc2626"; ctx.shadowBlur = 12 + 8 * charge;
+        ctx.lineWidth = 2 + charge * 2;
+        ctx.setLineDash([14, 8]);
+        ctx.beginPath();
+        ctx.moveTo(0, beamY);
+        ctx.lineTo(beamX1, beamY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        // Thick firing beam — purple core with magenta glow
+        const life = state.boss.beamTimer / 0.5; // 1 → 0
+        const intensity = Math.min(1, life * 3); // quick fade-in already shown via charging
+        const flicker = 0.85 + 0.15 * Math.sin(time * 0.06);
+        // Outer glow
+        ctx.globalAlpha = 0.45 * flicker;
+        ctx.strokeStyle = "#a855f7";
+        ctx.shadowColor = "#c084fc"; ctx.shadowBlur = 32;
+        ctx.lineWidth = 36 * intensity;
+        ctx.beginPath(); ctx.moveTo(0, beamY); ctx.lineTo(beamX1, beamY); ctx.stroke();
+        // Mid layer
+        ctx.globalAlpha = 0.85 * flicker;
+        ctx.strokeStyle = "#d946ef";
+        ctx.lineWidth = 18 * intensity;
+        ctx.beginPath(); ctx.moveTo(0, beamY); ctx.lineTo(beamX1, beamY); ctx.stroke();
+        // Hot core
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = "#fdf4ff";
+        ctx.shadowColor = "#f0abfc"; ctx.shadowBlur = 18;
+        ctx.lineWidth = 6 * intensity;
+        ctx.beginPath(); ctx.moveTo(0, beamY); ctx.lineTo(beamX1, beamY); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    drawVoidReaper(ctx, time, 1100, reaperGroundY);
+
+    // Boss hit flash — bright magenta wash over the silhouette
+    if (state.bossPhase === "fight" && state.boss.hitFlash > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = state.boss.hitFlash;
+      ctx.fillStyle = "#fda4ff";
+      ctx.shadowColor = "#f0abfc"; ctx.shadowBlur = 28;
+      ctx.beginPath();
+      ctx.ellipse(1100, reaperGroundY - 110, 72, 120, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Homing void orbs
+    if (state.voidOrbs.length > 0) {
+      ctx.save();
+      for (const orb of state.voidOrbs) {
+        const wobble = 0.85 + 0.15 * Math.sin(time * 0.012 + orb.id);
+        // Outer halo
+        const halo = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, orb.radius * 2.8);
+        halo.addColorStop(0, "rgba(192,132,252,0.55)");
+        halo.addColorStop(1, "rgba(124,58,237,0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath(); ctx.arc(orb.x, orb.y, orb.radius * 2.8, 0, Math.PI * 2); ctx.fill();
+        // Body
+        ctx.shadowColor = "#a855f7"; ctx.shadowBlur = 22;
+        ctx.fillStyle = "#7e22ce";
+        ctx.beginPath(); ctx.arc(orb.x, orb.y, orb.radius * wobble, 0, Math.PI * 2); ctx.fill();
+        // Inner core
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#fdf4ff";
+        ctx.globalAlpha = 0.95;
+        ctx.beginPath(); ctx.arc(orb.x, orb.y, orb.radius * 0.35 * wobble, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+    }
   }
 
   // Player
@@ -1377,11 +1464,11 @@ export function renderGame(
   ctx.fillText(coinText, canvasWidth - ctx.measureText(coinText).width - 14, 29);
 
   // Boss health bar — only shown once the Reaper has been awakened (post-dialogue + intro).
-  if (levelId === -2 && state.bossPhase === "fight") {
+  if (levelId === -2 && (state.bossPhase === "fight" || state.bossPhase === "defeated")) {
     const barW = 560, barH = 22;
     const bx = (canvasWidth - barW) / 2;
     const by = 18;
-    const fillFrac = 1; // TODO: hook to boss.hp / boss.maxHp once damage logic is wired
+    const fillFrac = Math.max(0, Math.min(1, state.boss.hp));
     ctx.save();
     ctx.fillStyle = "rgba(2,0,10,0.78)";
     ctx.beginPath(); ctx.roundRect(bx - 8, by - 8, barW + 16, barH + 34, 8); ctx.fill();

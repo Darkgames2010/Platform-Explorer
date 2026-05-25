@@ -1,5 +1,5 @@
 import { LEVELS, THEMES } from "./levels";
-import type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, LavaVent, IceVent, Fireball, Projectile } from "./types";
+import type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, LavaVent, IceVent, Fireball, Projectile, VoidOrb, BossState } from "./types";
 import type { AbilityId } from "./abilities";
 
 export type { Vec2, Rect, Platform, Coin, Enemy, Player, Checkpoint, GameState, LavaVent, IceVent, Fireball, Projectile };
@@ -273,7 +273,25 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
     voiceLineTimer: 0, vanishedEnemies: [],
     voidVoiceTimer: 0, godVoiceTimer: 0, blinkOrigin: null,
     bossPhase: "idle", bossDialogueIndex: 0,
+    boss: {
+      hp: 1, attackTimer: 1.2, attackIndex: 0,
+      beamState: "off", beamTimer: 0, beamY: 0,
+      hitFlash: 0, defeated: false,
+    },
+    voidOrbs: [], nextVoidOrbId: 0,
   };
+}
+
+/** World-space hitbox of the Void Reaper — used by orb collision logic. */
+export const VOID_REAPER_HITBOX = { halfWidth: 55, height: 220 } as const;
+
+/**
+ * Where void orbs are spawned — boss's outstretched left hand, world coords.
+ * MUST be outside the boss hitbox (centered at VOID_REAPER_WORLD_X with
+ * halfWidth 55) so newly spawned orbs don't immediately self-collide with him.
+ */
+function voidReaperOrbOrigin(canvasHeight: number) {
+  return { x: VOID_REAPER_WORLD_X - 90, y: canvasHeight - 60 - 140 };
 }
 
 /** Void Reaper dialogue lines (level -2). Shown one at a time on proximity. */
@@ -370,9 +388,14 @@ function movePlatforms(platforms: Platform[], dt: number): Platform[] {
 export function updateGame(state: GameState, keys: Set<string>, rawDt: number, ability: AbilityId = "dash", skinId = "default"): GameState {
   const dt = Math.min(rawDt, 1 / 30); // cap physics step
 
-  // Void Reaper encounter: freeze player input while dialogue or intro is playing.
-  // Player still gets gravity/collisions, but no horizontal or jump input.
-  if (state.bossPhase === "dialogue" || state.bossPhase === "intro") {
+  // Void Reaper encounter: freeze player input while dialogue, intro, or the
+  // defeat sequence is playing. Player still gets gravity/collisions, but no
+  // horizontal or jump input.
+  if (
+    state.bossPhase === "dialogue" ||
+    state.bossPhase === "intro" ||
+    state.bossPhase === "defeated"
+  ) {
     keys = new Set<string>();
   }
 
@@ -999,6 +1022,181 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     }
   }
 
+  // ── Void Reaper boss fight ─────────────────────────────────────────────────
+  // Tick boss AI, move/steer homing void orbs, fire energy beams, and resolve
+  // collisions (orb → boss self-damage; orb/beam → player respawn).
+  let boss = state.boss;
+  let voidOrbs = state.voidOrbs;
+  let nextVoidOrbId = state.nextVoidOrbId;
+  if (state.levelId === -2 && bossPhase === "fight" && !boss.defeated) {
+    const bossGroundY = state.canvasHeight - 60;
+    const bossHitbox: Rect = {
+      x: VOID_REAPER_WORLD_X - VOID_REAPER_HITBOX.halfWidth,
+      y: bossGroundY - VOID_REAPER_HITBOX.height,
+      width: VOID_REAPER_HITBOX.halfWidth * 2,
+      height: VOID_REAPER_HITBOX.height,
+    };
+    const origin = voidReaperOrbOrigin(state.canvasHeight);
+    const ORB_SPEED = 250;
+    const ORB_TURN_RATE = 2.2;
+    const BOSS_SELF_DAMAGE = 0.05;
+    const playerCenterX = p.x + p.width / 2;
+    const playerCenterY = p.y + p.height / 2;
+
+    let bossNext: BossState = { ...boss, hitFlash: Math.max(0, boss.hitFlash - dt) };
+
+    // Tick attack/beam timers and spawn new attacks
+    const newOrbs: VoidOrb[] = [];
+    if (bossNext.beamState !== "off") {
+      const t = bossNext.beamTimer - dt;
+      if (bossNext.beamState === "charging" && t <= 0) {
+        bossNext = { ...bossNext, beamState: "firing", beamTimer: 0.5 };
+      } else if (bossNext.beamState === "firing" && t <= 0) {
+        bossNext = { ...bossNext, beamState: "off", beamTimer: 0, attackTimer: 1.6 };
+      } else {
+        bossNext = { ...bossNext, beamTimer: t };
+      }
+    } else {
+      const t = bossNext.attackTimer - dt;
+      if (t <= 0) {
+        const idxInCycle = bossNext.attackIndex % 4;
+        if (idxInCycle < 3) {
+          // Spawn a homing void orb aimed at the player's current position
+          const dx = playerCenterX - origin.x;
+          const dy = playerCenterY - origin.y;
+          const mag = Math.max(1, Math.hypot(dx, dy));
+          newOrbs.push({
+            id: nextVoidOrbId++,
+            x: origin.x, y: origin.y,
+            velX: (dx / mag) * ORB_SPEED,
+            velY: (dy / mag) * ORB_SPEED,
+            radius: 18,
+            life: 7,
+          });
+          bossNext = { ...bossNext, attackTimer: 1.4, attackIndex: bossNext.attackIndex + 1 };
+        } else {
+          // Charge an energy beam locked to the player's current Y
+          bossNext = {
+            ...bossNext,
+            beamState: "charging", beamTimer: 1.2, beamY: playerCenterY,
+            attackTimer: 0, attackIndex: bossNext.attackIndex + 1,
+          };
+        }
+      } else {
+        bossNext = { ...bossNext, attackTimer: t };
+      }
+    }
+
+    // Move + steer existing orbs (newly spawned ones skip steering this frame)
+    const steeredOrbs: VoidOrb[] = [];
+    for (const orb of voidOrbs) {
+      const dx = playerCenterX - orb.x;
+      const dy = playerCenterY - orb.y;
+      const dist = Math.max(1, Math.hypot(dx, dy));
+      const desiredVx = (dx / dist) * ORB_SPEED;
+      const desiredVy = (dy / dist) * ORB_SPEED;
+      const k = Math.min(1, dt * ORB_TURN_RATE);
+      let vx = orb.velX * (1 - k) + desiredVx * k;
+      let vy = orb.velY * (1 - k) + desiredVy * k;
+      const vmag = Math.max(1, Math.hypot(vx, vy));
+      vx = (vx / vmag) * ORB_SPEED;
+      vy = (vy / vmag) * ORB_SPEED;
+      const nlife = orb.life - dt;
+      if (nlife > 0) {
+        steeredOrbs.push({
+          ...orb,
+          x: orb.x + vx * dt, y: orb.y + vy * dt,
+          velX: vx, velY: vy, life: nlife,
+        });
+      }
+    }
+    for (const o of newOrbs) steeredOrbs.push(o);
+
+    // Orb ↔ boss collision (self-damage — the whole point of the fight)
+    const afterBossHits: VoidOrb[] = [];
+    let bossHp = bossNext.hp;
+    let bossFlash = bossNext.hitFlash;
+    for (const orb of steeredOrbs) {
+      const nx = Math.max(bossHitbox.x, Math.min(bossHitbox.x + bossHitbox.width, orb.x));
+      const ny = Math.max(bossHitbox.y, Math.min(bossHitbox.y + bossHitbox.height, orb.y));
+      const ox = orb.x - nx, oy = orb.y - ny;
+      if (ox * ox + oy * oy < orb.radius * orb.radius) {
+        bossHp = Math.max(0, bossHp - BOSS_SELF_DAMAGE);
+        bossFlash = 0.35;
+        continue; // orb consumed on impact
+      }
+      afterBossHits.push(orb);
+    }
+    bossNext = { ...bossNext, hp: bossHp, hitFlash: bossFlash };
+
+    // Orb ↔ player collision
+    let afterPlayerCheck = afterBossHits;
+    if (hitFlash <= 0) {
+      for (const orb of afterBossHits) {
+        const nx = Math.max(p.x, Math.min(p.x + p.width, orb.x));
+        const ny = Math.max(p.y, Math.min(p.y + p.height, orb.y));
+        const ox = orb.x - nx, oy = orb.y - ny;
+        if (ox * ox + oy * oy < orb.radius * orb.radius) {
+          if (p.godModeDuration > 0) {
+            // pass through
+          } else if (ability === "shield" && p.shieldActive) {
+            p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
+            afterPlayerCheck = afterBossHits.filter((o) => o.id !== orb.id);
+          } else {
+            return {
+              ...state, platforms, player: respawnPlayer(state), enemies,
+              projectiles: [], nextProjectileId,
+              voidOrbs: [], nextVoidOrbId,
+              boss: { ...bossNext, beamState: "off", beamTimer: 0, attackTimer: 1.0 },
+              hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
+              coins: state.checkpointCoins.map((c) => ({ ...c })),
+              collectedCoins: state.checkpointCollectedCoins,
+            };
+          }
+          break;
+        }
+      }
+    }
+
+    // Beam ↔ player collision (only during firing — telegraph is harmless).
+    // Gate on hitFlashOut, not hitFlash, so a shield that absorbed an orb
+    // earlier in this same frame also covers the beam tick.
+    if (bossNext.beamState === "firing" && hitFlashOut <= 0 && !(p.godModeDuration > 0)) {
+      const beamThickness = 30;
+      const beamRect: Rect = {
+        x: 0, y: bossNext.beamY - beamThickness / 2,
+        width: VOID_REAPER_WORLD_X - VOID_REAPER_HITBOX.halfWidth,
+        height: beamThickness,
+      };
+      const pRect: Rect = { x: p.x, y: p.y, width: p.width, height: p.height };
+      if (rectsOverlap(pRect, beamRect)) {
+        if (ability === "shield" && p.shieldActive) {
+          p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
+        } else {
+          return {
+            ...state, platforms, player: respawnPlayer(state), enemies,
+            projectiles: [], nextProjectileId,
+            voidOrbs: [], nextVoidOrbId,
+            boss: { ...bossNext, beamState: "off", beamTimer: 0, attackTimer: 1.0, hitFlash: 0 },
+            hitFlash: 0.6, checkpointFlash: checkpointFlashTick,
+            coins: state.checkpointCoins.map((c) => ({ ...c })),
+            collectedCoins: state.checkpointCollectedCoins,
+          };
+        }
+      }
+    }
+
+    // Defeat: clear attacks and transition to "defeated" phase
+    if (bossHp <= 0 && !bossNext.defeated) {
+      bossNext = { ...bossNext, defeated: true, beamState: "off", beamTimer: 0 };
+      bossPhase = "defeated";
+      afterPlayerCheck = [];
+    }
+
+    boss = bossNext;
+    voidOrbs = afterPlayerCheck;
+  }
+
   return {
     ...state, player: p, platforms, coins, enemies, checkpoints, collectedCoins,
     checkpointCoins, checkpointCollectedCoins,
@@ -1012,12 +1210,17 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     voiceLineTimer, vanishedEnemies,
     voidVoiceTimer, godVoiceTimer, blinkOrigin,
     bossPhase, bossDialogueIndex,
+    boss, voidOrbs, nextVoidOrbId,
   };
 }
 
 export function handleJump(state: GameState, ability: AbilityId = "dash", skinId = "default"): GameState {
   if (state.completed) return state;
-  if (state.bossPhase === "dialogue" || state.bossPhase === "intro") return state;
+  if (
+    state.bossPhase === "dialogue" ||
+    state.bossPhase === "intro" ||
+    state.bossPhase === "defeated"
+  ) return state;
   const p = { ...state.player };
 
   // Wall jump (always available regardless of ability)
@@ -1056,7 +1259,11 @@ export function handleJump(state: GameState, ability: AbilityId = "dash", skinId
 
 export function handleAbility(state: GameState, ability: AbilityId): GameState {
   if (state.completed) return state;
-  if (state.bossPhase === "dialogue" || state.bossPhase === "intro") return state;
+  if (
+    state.bossPhase === "dialogue" ||
+    state.bossPhase === "intro" ||
+    state.bossPhase === "defeated"
+  ) return state;
   const p = { ...state.player };
 
   switch (ability) {

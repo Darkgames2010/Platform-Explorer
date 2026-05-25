@@ -175,7 +175,42 @@ export interface GameState {
   /** World-space centre of blink origin for this frame — null when not blinking */
   blinkOrigin: { x: number; y: number } | null;
   /** Void Reaper encounter state machine (level -2 only) */
-  bossPhase: "idle" | "dialogue" | "intro" | "fight";
+  bossPhase: "idle" | "dialogue" | "intro" | "fight" | "defeated";
   /** Which dialogue line is currently being shown (0-indexed) */
   bossDialogueIndex: number;
+  /** Void Reaper combatant state (level -2 only — placeholder values on other levels) */
+  boss: BossState;
+  /** Homing void orbs spawned by the Reaper. Can damage player or be led back into the boss. */
+  voidOrbs: VoidOrb[];
+  nextVoidOrbId: number;
+}
+
+export interface VoidOrb {
+  id: number;
+  x: number;
+  y: number;
+  velX: number;
+  velY: number;
+  radius: number;
+  /** Seconds remaining before the orb fizzles out */
+  life: number;
+}
+
+export interface BossState {
+  /** 0..1 — fraction of max HP remaining */
+  hp: number;
+  /** Counts down until the next attack triggers */
+  attackTimer: number;
+  /** Increments after each attack — used to cycle pattern (3 orbs → 1 beam) */
+  attackIndex: number;
+  /** Energy beam state machine */
+  beamState: "off" | "charging" | "firing";
+  /** Counts down within the current beam state */
+  beamTimer: number;
+  /** World Y of the beam centerline (locked when charge begins) */
+  beamY: number;
+  /** Brief white flash when the boss takes self-damage */
+  hitFlash: number;
+  /** Set true once HP hits 0 — halts all attack spawning */
+  defeated: boolean;
 }
