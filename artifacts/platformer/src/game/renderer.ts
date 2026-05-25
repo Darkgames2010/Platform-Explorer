@@ -1448,40 +1448,47 @@ export function renderGame(
     const mistTop = -200;
     const mistBottom = canvasHeight + 400;
     ctx.save();
-    // Opaque body with violet-tinted edge
+    // Opaque pitch-black body that fades to transparent smoke at the leading edge.
     const grad = ctx.createLinearGradient(mistLeft, 0, mistRight, 0);
-    grad.addColorStop(0,    "rgba(2,0,8,1.00)");
-    grad.addColorStop(0.70, "rgba(8,3,24,0.98)");
-    grad.addColorStop(0.92, "rgba(30,12,60,0.85)");
-    grad.addColorStop(1,    "rgba(80,30,140,0.0)");
+    grad.addColorStop(0,    "rgba(0,0,0,1.00)");
+    grad.addColorStop(0.75, "rgba(0,0,0,0.98)");
+    grad.addColorStop(0.92, "rgba(6,6,6,0.78)");
+    grad.addColorStop(1,    "rgba(10,10,10,0.0)");
     ctx.fillStyle = grad;
     ctx.fillRect(mistLeft, mistTop, mistRight - mistLeft, mistBottom - mistTop);
-    // Smoky tendrils on the leading edge
-    const tendrils = 16;
+    // Billowing smoke puffs at the leading edge — bigger, denser, more chaotic
+    const tendrils = 22;
     for (let i = 0; i < tendrils; i++) {
       const seed = i * 37.13;
-      const wobble = Math.sin(time * 0.0014 + seed) * 32 + Math.sin(time * 0.0007 + seed * 2.1) * 20;
+      const wobble = Math.sin(time * 0.0018 + seed) * 50 + Math.sin(time * 0.0009 + seed * 2.1) * 32;
       const ty = mistTop + (mistBottom - mistTop) * ((i + 0.5) / tendrils);
       const tx = mistRight + wobble;
-      const r = 70 + Math.abs(Math.sin(time * 0.0009 + seed)) * 55;
+      const r = 90 + Math.abs(Math.sin(time * 0.0012 + seed)) * 75;
       const ten = ctx.createRadialGradient(tx, ty, 4, tx, ty, r);
-      ten.addColorStop(0,   "rgba(60,20,100,0.55)");
-      ten.addColorStop(0.6, "rgba(30,10,60,0.28)");
-      ten.addColorStop(1,   "rgba(2,0,8,0)");
+      ten.addColorStop(0,   "rgba(20,20,20,0.78)");
+      ten.addColorStop(0.55, "rgba(8,8,8,0.42)");
+      ten.addColorStop(1,   "rgba(0,0,0,0)");
       ctx.fillStyle = ten;
       ctx.beginPath();
       ctx.arc(tx, ty, r, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Bright violet seam at the leading edge — pulsing
-    const seamPulse = 0.5 + 0.5 * Math.sin(time * 0.008);
-    ctx.strokeStyle = `rgba(196,181,253,${0.45 + 0.25 * seamPulse})`;
-    ctx.lineWidth = 2.5;
-    ctx.shadowColor = "#a78bfa"; ctx.shadowBlur = 26;
-    ctx.beginPath();
-    ctx.moveTo(mistRight, mistTop);
-    ctx.lineTo(mistRight, mistBottom);
-    ctx.stroke();
+    // Smaller wisps flicking off ahead of the wall — sells the speed
+    const wisps = 14;
+    for (let i = 0; i < wisps; i++) {
+      const seed = i * 91.7 + 13;
+      const ahead = 30 + (Math.sin(time * 0.0024 + seed) * 0.5 + 0.5) * 120;
+      const ty = mistTop + (mistBottom - mistTop) * ((i + 0.3) / wisps);
+      const tx = mistRight + ahead;
+      const r = 28 + Math.abs(Math.sin(time * 0.0015 + seed * 1.7)) * 30;
+      const wisp = ctx.createRadialGradient(tx, ty, 1, tx, ty, r);
+      wisp.addColorStop(0,   "rgba(12,12,12,0.45)");
+      wisp.addColorStop(1,   "rgba(0,0,0,0)");
+      ctx.fillStyle = wisp;
+      ctx.beginPath();
+      ctx.arc(tx, ty, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 

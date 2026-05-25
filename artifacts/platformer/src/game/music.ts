@@ -13,7 +13,7 @@ function hz(midi: number) {
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
-type TrackId = "menu" | "calm" | "intense";
+type TrackId = "menu" | "calm" | "intense" | "boss";
 
 // ─── Shared audio graph state ─────────────────────────────────────────────────
 
@@ -40,19 +40,27 @@ function buildGraph(track: TrackId) {
 
   const warmFilter = ctx.createBiquadFilter();
   warmFilter.type = "lowpass";
-  warmFilter.frequency.value = track === "intense" ? 6500 : 4200;
+  warmFilter.frequency.value =
+    track === "intense" ? 6500 :
+    track === "boss"    ? 3200 : 4200;
   warmFilter.Q.value = track === "intense" ? 0.8 : 0.4;
 
-  // Delay/echo (less wet for intense track)
-  delayNode = ctx.createDelay(1.2);
-  delayNode.delayTime.value = track === "menu"   ? 0.66 :
-                               track === "calm"   ? 0.33 : 0.20;
+  // Delay/echo — long cathedral reverb for the boss track
+  delayNode = ctx.createDelay(1.6);
+  delayNode.delayTime.value =
+    track === "menu"    ? 0.66 :
+    track === "calm"    ? 0.33 :
+    track === "boss"    ? 0.85 : 0.20;
 
   const feedback = ctx.createGain();
-  feedback.gain.value = track === "intense" ? 0.18 : 0.28;
+  feedback.gain.value =
+    track === "intense" ? 0.18 :
+    track === "boss"    ? 0.52 : 0.28;
 
   const wetGain = ctx.createGain();
-  wetGain.gain.value = track === "intense" ? 0.12 : 0.20;
+  wetGain.gain.value =
+    track === "intense" ? 0.12 :
+    track === "boss"    ? 0.45 : 0.20;
 
   delayNode.connect(feedback);
   feedback.connect(delayNode);
@@ -326,14 +334,117 @@ function scheduleIntenseChord(ci: number, at: number) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
+// TRACK 4 — BOSS  (BPM 64, Dm→Bb→Gm→A, Dark-Souls-style choir + timpani + dread)
+// ══════════════════════════════════════════════════════════════════════════════
+
+const BOSS_BPM       = 64;
+const BOSS_BEAT      = 60 / BOSS_BPM;       // ~0.94 s
+const BOSS_CHORD_DUR = BOSS_BEAT * 4;       // ~3.75 s per chord
+
+//              [bass root, choir tones…]
+const BOSS_CHORDS: number[][] = [
+  [38, 50, 53, 57, 62],  // Dm  – D2 | D3 F3 A3 D4
+  [34, 46, 50, 53, 58],  // Bb  – Bb1 | Bb2 D3 F3 Bb3
+  [31, 43, 50, 55, 58],  // Gm  – G1 | G2 D3 G3 Bb3 — opens up
+  [33, 45, 49, 52, 57],  // A   – A1 | A2 C#3 E3 A3 — tension dominant
+];
+
+// Sparse ominous "horn" melody — minor pentatonic with chromatic creeps
+const BOSS_HORN: number[][] = [
+  [62, -1, 65, -1, 67, -1, 65, -1],   // Dm
+  [58, -1, 61, -1, 65, -1, 63, -1],   // Bb
+  [55, -1, 58, -1, 62, -1, 60, -1],   // Gm
+  [57, -1, 60, -1, 64, -1, 61, -1],   // A
+];
+
+// Timpani / war-drum boom — heavy detuned kick
+function playBossDrum(at: number, accent = 1) {
+  if (!ctx || !masterGain) return;
+  const osc = ctx.createOscillator();
+  const g   = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(110, at);
+  osc.frequency.exponentialRampToValueAtTime(28, at + 0.32);
+  g.gain.setValueAtTime(0.72 * accent, at);
+  g.gain.exponentialRampToValueAtTime(0.001, at + 0.65);
+  osc.connect(g); g.connect(masterGain);
+  osc.start(at); osc.stop(at + 0.7);
+
+  // Body thump — short noise burst lowpassed
+  const bufSize = Math.floor(ctx.sampleRate * 0.18);
+  const buf  = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+  const d    = buf.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+  const ns  = ctx.createBufferSource(); ns.buffer = buf;
+  const lpf = ctx.createBiquadFilter(); lpf.type = "lowpass"; lpf.frequency.value = 240;
+  const ng  = ctx.createGain();
+  ng.gain.setValueAtTime(0.42 * accent, at);
+  ng.gain.exponentialRampToValueAtTime(0.001, at + 0.22);
+  ns.connect(lpf); lpf.connect(ng); ng.connect(masterGain);
+  ns.start(at); ns.stop(at + 0.25);
+}
+
+function scheduleBossChord(ci: number, at: number) {
+  if (!ctx || !masterGain || !delayNode) return;
+  const chord = BOSS_CHORDS[ci % BOSS_CHORDS.length];
+  const horn  = BOSS_HORN [ci % BOSS_HORN.length];
+  const dur   = BOSS_CHORD_DUR + 1.2; // long sustain that bleeds into next chord
+
+  // ── Sub-bass drone (sine + slight detune) — relentless dread ──
+  const bassFreq = hz(chord[0]);
+  playNote(bassFreq,         "sine",     0.35, at, dur, 0.6, 1.5, masterGain);
+  playNote(bassFreq * 2,     "triangle", 0.10, at, dur, 0.8, 1.5, masterGain, 4);
+
+  // ── Choir pad — layered sawtooth + sine with detune for chorus, fed into reverb ──
+  for (let i = 1; i < chord.length; i++) {
+    const f = hz(chord[i]);
+    const dc = (i % 2 === 0 ? 1 : -1) * 7;
+    // Main saw choir (filtered to "ah" feel)
+    playNote(f, "sawtooth", 0.07, at, dur, 1.4, 1.6, masterGain, dc);
+    playNote(f, "sawtooth", 0.05, at, dur, 1.4, 1.6, masterGain, -dc);
+    // Sine layer for body
+    playNote(f, "sine",     0.09, at, dur, 1.2, 1.6, masterGain);
+    // Reverb send (heavy wet for that cathedral feel)
+    playNote(f, "sine",     0.07, at, dur, 1.0, 1.6, delayNode, dc);
+    playNote(f, "sawtooth", 0.04, at, dur, 1.0, 1.6, delayNode, -dc);
+  }
+
+  // ── High shimmering dissonance — quiet but eerie (octave above top chord tone) ──
+  const top = hz(chord[chord.length - 1]) * 2;
+  playNote(top,           "sine", 0.025, at, dur, 1.8, 1.5, delayNode, 6);
+  playNote(top * 1.0595,  "sine", 0.012, at, dur, 1.8, 1.5, delayNode, -6); // minor 2nd above — bite
+
+  // ── Slow ominous horn melody (only on a few chords for sparseness) ──
+  if (ci % 2 === 1) {
+    for (let b = 0; b < horn.length; b++) {
+      if (horn[b] < 0) continue;
+      const t = at + b * (BOSS_BEAT / 2);
+      const f = hz(horn[b]);
+      playNote(f,     "sawtooth", 0.08, t, BOSS_BEAT * 0.9, 0.15, 0.4, masterGain, 3);
+      playNote(f * 2, "sine",     0.04, t, BOSS_BEAT * 0.9, 0.15, 0.4, masterGain);
+      playNote(f,     "sawtooth", 0.05, t, BOSS_BEAT * 1.0, 0.15, 0.4, delayNode);
+    }
+  }
+
+  // ── War drum: heavy boom on beat 1, ghost hit on beat 3 ──
+  playBossDrum(at,                    1.0);
+  playBossDrum(at + BOSS_BEAT * 2,    0.55);
+  // Extra accent on the dominant chord (last in progression) — builds tension
+  if (ci % BOSS_CHORDS.length === BOSS_CHORDS.length - 1) {
+    playBossDrum(at + BOSS_BEAT * 3.5, 0.8);
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
 // Unified loop scheduler
 // ══════════════════════════════════════════════════════════════════════════════
 
 const LOOK_AHEAD = 0.15;
 
 function getChordDur(track: TrackId) {
-  return track === "menu" ? MENU_CHORD_DUR :
-         track === "calm" ? CALM_CHORD_DUR : INT_CHORD_DUR;
+  return track === "menu"    ? MENU_CHORD_DUR :
+         track === "calm"    ? CALM_CHORD_DUR :
+         track === "boss"    ? BOSS_CHORD_DUR : INT_CHORD_DUR;
 }
 
 function scheduleNextChord(track: TrackId) {
@@ -341,6 +452,7 @@ function scheduleNextChord(track: TrackId) {
   if (track === "menu")    scheduleMenuChord(chordIndex, scheduleAhead);
   if (track === "calm")    scheduleCalmChord(chordIndex, scheduleAhead);
   if (track === "intense") scheduleIntenseChord(chordIndex, scheduleAhead);
+  if (track === "boss")    scheduleBossChord(chordIndex, scheduleAhead);
   chordIndex++;
   scheduleAhead += getChordDur(track);
 }
@@ -372,8 +484,11 @@ function beginTrack(track: TrackId, fadeInTime = 1.8) {
     scheduleAhead = ctx!.currentTime + 0.05;
     masterGain!.gain.cancelScheduledValues(ctx!.currentTime);
     masterGain!.gain.setValueAtTime(0, ctx!.currentTime);
+    const trackGain =
+      track === "intense" ? 0.55 :
+      track === "boss"    ? 0.58 : 0.40;
     masterGain!.gain.linearRampToValueAtTime(
-      (track === "intense" ? 0.55 : 0.40) * musicVolumeScale,
+      trackGain * musicVolumeScale,
       ctx!.currentTime + fadeInTime
     );
     scheduleLoop(track);
@@ -421,6 +536,12 @@ export function switchToIntenseMusic() {
   beginTrack("intense", 0.7);
 }
 
+export function startBossMusic() {
+  if (playing && currentTrack === "boss") return;
+  if (playing) { tearDown(0.8); setTimeout(() => beginTrack("boss", 2.2), 900); return; }
+  beginTrack("boss", 2.2);
+}
+
 export function stopMusic(fadeDur = 1.5) {
   if (!playing && !ctx) return;
   tearDown(fadeDur);
@@ -430,7 +551,10 @@ export function stopMusic(fadeDur = 1.5) {
 export function setMusicVolume(scale: number) {
   musicVolumeScale = Math.max(0, Math.min(1, scale));
   if (ctx && masterGain) {
-    const target = (currentTrack === "intense" ? 0.55 : 0.40) * musicVolumeScale;
+    const target = (
+      currentTrack === "intense" ? 0.55 :
+      currentTrack === "boss"    ? 0.58 : 0.40
+    ) * musicVolumeScale;
     masterGain.gain.cancelScheduledValues(ctx.currentTime);
     masterGain.gain.setValueAtTime(target, ctx.currentTime);
   }

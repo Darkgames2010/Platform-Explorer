@@ -6,7 +6,7 @@ import { LEVELS } from "@/game/levels";
 import type { Skin } from "@/game/skins";
 import { ABILITIES } from "@/game/abilities";
 import type { AbilityId } from "@/game/abilities";
-import { startLevelMusic, switchToIntenseMusic } from "@/game/music";
+import { startLevelMusic, switchToIntenseMusic, startBossMusic, stopMusic } from "@/game/music";
 import AbilityCutscene from "@/pages/AbilityCutscene";
 import type { Difficulty } from "@/game/difficulty";
 
@@ -518,6 +518,23 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, dif
       switchToIntenseMusic();
     }
   }, [levelId, gameState?.glitchPhase]);
+
+  // Void Reaper boss (level -2): kick in dread-choir boss music when phase 2 starts.
+  // Cut it back to silence once the voidChase begins (mist whispers should be the
+  // only sound during the chase) so the cutscene/menu music can take over cleanly.
+  useEffect(() => {
+    if (levelId !== -2) return;
+    if (gameState?.boss?.phase === 2 && gameState?.bossPhase === "fight") {
+      startBossMusic();
+    }
+  }, [levelId, gameState?.boss?.phase, gameState?.bossPhase]);
+
+  useEffect(() => {
+    if (levelId !== -2) return;
+    if (gameState?.bossPhase === "voidChase") {
+      stopMusic(1.2);
+    }
+  }, [levelId, gameState?.bossPhase]);
 
   // completion detection
   useEffect(() => {
