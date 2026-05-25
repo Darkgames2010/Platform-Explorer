@@ -115,6 +115,14 @@ function ReaperEncounterOverlay({
   const [typed, setTyped] = useState("");
   const typedRef = useRef("");
 
+  // Stash callbacks in refs — the parent re-renders every game-loop frame,
+  // so any effect that depends on `onAdvance…` / `onIntroComplete` directly
+  // would re-run constantly and the 2.6 s intro timeout would never fire.
+  const advanceRef = useRef(onAdvanceDialogue);
+  advanceRef.current = onAdvanceDialogue;
+  const introCompleteRef = useRef(onIntroComplete);
+  introCompleteRef.current = onIntroComplete;
+
   // Typewriter: ~38 chars/sec
   useEffect(() => {
     if (phase !== "dialogue") return;
@@ -140,30 +148,26 @@ function ReaperEncounterOverlay({
   // Click/Enter/Space advances (or finishes typewriter if still typing)
   useEffect(() => {
     if (phase !== "dialogue") return;
-    const advance = () => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== " " && e.key !== "Enter") return;
+      e.preventDefault();
       if (typedRef.current.length < fullLine.length) {
         typedRef.current = fullLine;
         setTyped(fullLine);
       } else {
-        onAdvanceDialogue();
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === " " || e.key === "Enter") {
-        e.preventDefault();
-        advance();
+        advanceRef.current();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, lineIndex, fullLine, onAdvanceDialogue]);
+  }, [phase, lineIndex, fullLine]);
 
   // Intro cutscene timer: 2.6s of title slam, then fight begins
   useEffect(() => {
     if (phase !== "intro") return;
-    const t = setTimeout(onIntroComplete, 2600);
+    const t = setTimeout(() => introCompleteRef.current(), 2600);
     return () => clearTimeout(t);
-  }, [phase, onIntroComplete]);
+  }, [phase]);
 
   if (phase === "dialogue") {
     const ready = typed.length >= fullLine.length;
