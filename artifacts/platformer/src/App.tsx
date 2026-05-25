@@ -201,7 +201,7 @@ export default function App() {
 
   // Coin totals per level (must match buildCoins in levels.ts)
   const LEVEL_COIN_TOTALS: Record<number, number> = {
-    [-1]: 38, 0: 17, 1: 40, 2: 45, 3: 38, 4: 40, 5: 40, 6: 31,
+    [-2]: 0, [-1]: 38, 0: 17, 1: 40, 2: 45, 3: 38, 4: 40, 5: 40, 6: 31,
   };
 
   const handleUnlockAll = useCallback(() => {

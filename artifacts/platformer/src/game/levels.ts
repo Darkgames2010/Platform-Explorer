@@ -37,6 +37,11 @@ export interface LevelTheme {
 }
 
 export const THEMES: Record<number, LevelTheme> = {
+  [-2]: {
+    skyTop: "#000000", skyBottom: "#0a0014",
+    groundColor: "#0b001a", groundAccent: "#6b21a8",
+    platColor: "#581c87", cardColor: "#02000a", cardAccent: "#a78bfa",
+  },
   [-1]: {
     skyTop: "#000000", skyBottom: "#05000f",
     groundColor: "#0a0015", groundAccent: "#7c3aed",
@@ -900,9 +905,33 @@ export const LEVELS: LevelDef[] = [
       iceVent(2, 3530, ch - 195, -220, 2.0, 3.5),
     ],
   },
+
+  // ── VOID CASTLE (level -2) — Reaper's sanctum, boss arena ─────────────────
+  // For now: just the boss model standing in his throne room. Attacks/damage
+  // logic to be added in a later pass.
+  {
+    id: -2,
+    name: "Void Castle",
+    subtitle: "The Reaper awaits...",
+    difficulty: 5,
+    theme: THEMES[-2],
+    worldWidth: 1500,
+    buildPlatforms: (ch) => [
+      // Throne-room floor — full arena ground
+      { id: 0, x: 0,    y: ch - 60,  width: 1500, height: 60 },
+      // Decorative balcony pillars — atmospheric, not required to traverse
+      { id: 1, x: 260,  y: ch - 220, width: 95,  height: 18 },
+      { id: 2, x: 480,  y: ch - 300, width: 110, height: 18 },
+      { id: 3, x: 720,  y: ch - 220, width: 95,  height: 18 },
+    ],
+    buildCoins: () => [],
+    buildEnemies: () => [],
+    buildCheckpoints: () => [],
+  },
 ];
 
 export const TUTORIAL_LEVEL_ID = 0;
 export const ABYSS_LEVEL_ID = -1;
+export const VOID_BOSS_LEVEL_ID = -2;
 export const MAIN_LEVEL_IDS = [1, 2, 3, 4, 5];
 export const SECRET_LEVEL_ID = 6;

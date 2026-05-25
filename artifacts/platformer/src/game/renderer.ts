@@ -1089,6 +1089,11 @@ export function renderGame(
     ctx.restore();
   }
 
+  // Void Reaper boss (level -2 only) — drawn in world space, behind player
+  if (levelId === -2) {
+    drawVoidReaper(ctx, time, 1100, canvasHeight - 60);
+  }
+
   // Player
   if (!completed) {
     drawPlayer(ctx, player, time, 1, 1, skin);
@@ -1220,6 +1225,42 @@ export function renderGame(
   ctx.font = "bold 16px monospace";
   ctx.fillStyle = "#fbbf24";
   ctx.fillText(coinText, canvasWidth - ctx.measureText(coinText).width - 14, 29);
+
+  // Boss health bar (level -2 only — cosmetic for now, full HP)
+  if (levelId === -2) {
+    const barW = 560, barH = 22;
+    const bx = (canvasWidth - barW) / 2;
+    const by = 18;
+    const fillFrac = 1; // TODO: hook to boss.hp / boss.maxHp once damage logic is wired
+    // Frame
+    ctx.save();
+    ctx.fillStyle = "rgba(2,0,10,0.78)";
+    ctx.beginPath(); ctx.roundRect(bx - 8, by - 8, barW + 16, barH + 34, 8); ctx.fill();
+    // Bar background
+    ctx.fillStyle = "rgba(255,255,255,0.05)";
+    ctx.fillRect(bx, by, barW, barH);
+    // Fill
+    const hpGrad = ctx.createLinearGradient(bx, by, bx + barW, by);
+    hpGrad.addColorStop(0, "#7f1d1d");
+    hpGrad.addColorStop(0.5, "#dc2626");
+    hpGrad.addColorStop(1, "#7f1d1d");
+    ctx.shadowColor = "#dc2626"; ctx.shadowBlur = 10;
+    ctx.fillStyle = hpGrad;
+    ctx.fillRect(bx, by, barW * fillFrac, barH);
+    ctx.shadowBlur = 0;
+    // Border
+    ctx.strokeStyle = "#a78bfa"; ctx.lineWidth = 2;
+    ctx.strokeRect(bx, by, barW, barH);
+    // Label
+    ctx.font = "bold 12px monospace";
+    ctx.fillStyle = "#e9d5ff";
+    ctx.textAlign = "center";
+    ctx.shadowColor = "#7c3aed"; ctx.shadowBlur = 8;
+    ctx.fillText("⚔   REAPER  OF  THE  ABYSS   ⚔", bx + barW / 2, by + barH + 18);
+    ctx.shadowBlur = 0;
+    ctx.textAlign = "left";
+    ctx.restore();
+  }
 
   // Checkpoint toast
   if (checkpointFlash > 0) {
@@ -1575,6 +1616,186 @@ function drawChaserEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number) 
   pg.addColorStop(0, "#ffffff"); pg.addColorStop(0.4, "#ef4444"); pg.addColorStop(1, "#7f1d1d");
   ctx.beginPath(); ctx.arc(cx, acy, w * 0.14, 0, Math.PI * 2);
   ctx.fillStyle = pg; ctx.fill(); ctx.restore();
+}
+
+// ── Void Reaper boss ──────────────────────────────────────────────────────────
+// Grim Reaper made of pure abyss. Hooded, smoky purple-black robes, two
+// glowing white eyes in the hood's void, long curved scythe in right hand.
+// cx = world x of boss centre, groundY = world y of his feet.
+function drawVoidReaper(ctx: CanvasRenderingContext2D, time: number, cx: number, groundY: number) {
+  const H = 210;                       // total height of figure
+  const W = 130;                       // width of robe at base
+  const bob = Math.sin(time * 1.1) * 4;
+  const feetY = groundY + bob;
+  const topY = feetY - H;              // top of hood
+  const headCy = topY + 38;            // centre of head/hood
+  const bodyCy = topY + H * 0.55;      // centre of torso
+
+  // ── Aura: pulsing void halo behind him ─────────────────────────────────────
+  ctx.save();
+  const auraR = 130 + Math.sin(time * 1.6) * 8;
+  const aura = ctx.createRadialGradient(cx, bodyCy, 20, cx, bodyCy, auraR);
+  aura.addColorStop(0, "rgba(124,58,237,0.35)");
+  aura.addColorStop(0.5, "rgba(76,29,149,0.20)");
+  aura.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = aura;
+  ctx.beginPath(); ctx.arc(cx, bodyCy, auraR, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  // ── Rising smoke wisps from his base ───────────────────────────────────────
+  for (let i = 0; i < 7; i++) {
+    const phase = (time * 0.6 + i * 0.42) % 1;
+    const wx = cx + Math.sin(time * 0.8 + i * 1.7) * 35 + (i - 3) * 8;
+    const wy = feetY - phase * 140;
+    const wr = 6 + phase * 14;
+    const a  = (1 - phase) * 0.32;
+    ctx.save();
+    ctx.fillStyle = `rgba(91,33,182,${a})`;
+    ctx.shadowColor = "#7c3aed"; ctx.shadowBlur = 16;
+    ctx.beginPath(); ctx.arc(wx, wy, wr, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // ── Robe (tattered cloak — wide trapezoid with rough hem) ──────────────────
+  ctx.save();
+  ctx.shadowColor = "#1a0033"; ctx.shadowBlur = 24;
+  const robeGrad = ctx.createLinearGradient(cx, topY + 30, cx, feetY);
+  robeGrad.addColorStop(0,    "#1a0033");
+  robeGrad.addColorStop(0.4,  "#0a0015");
+  robeGrad.addColorStop(0.85, "#03000a");
+  robeGrad.addColorStop(1,    "#000000");
+  ctx.fillStyle = robeGrad;
+  ctx.beginPath();
+  ctx.moveTo(cx - 28, topY + 30);                  // left shoulder
+  ctx.quadraticCurveTo(cx - 55, topY + 70, cx - 60, topY + 130);
+  ctx.lineTo(cx - W / 2, feetY - 4);               // left hem
+  // Tattered hem
+  const tatters = 9;
+  for (let i = 0; i <= tatters; i++) {
+    const tx = cx - W / 2 + (i / tatters) * W;
+    const ty = feetY - 2 + Math.sin(time * 2.2 + i * 1.3) * 3 + (i % 2 === 0 ? 6 : 0);
+    ctx.lineTo(tx, ty);
+  }
+  ctx.lineTo(cx + W / 2, feetY - 4);               // right hem
+  ctx.quadraticCurveTo(cx + 55, topY + 70, cx + 28, topY + 30);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Cloak inner shadow (vertical seam down the middle)
+  ctx.save();
+  ctx.strokeStyle = "rgba(0,0,0,0.6)"; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.moveTo(cx, topY + 50); ctx.lineTo(cx, feetY - 10); ctx.stroke();
+  ctx.restore();
+
+  // ── Hood (dome over head, hollow black void inside) ────────────────────────
+  ctx.save();
+  ctx.shadowColor = "#7c3aed"; ctx.shadowBlur = 18;
+  ctx.fillStyle = "#05000d";
+  ctx.beginPath();
+  ctx.moveTo(cx - 42, topY + 50);
+  ctx.quadraticCurveTo(cx - 48, topY - 6, cx, topY - 2);
+  ctx.quadraticCurveTo(cx + 48, topY - 6, cx + 42, topY + 50);
+  ctx.lineTo(cx + 28, topY + 50);
+  ctx.quadraticCurveTo(cx, topY + 60, cx - 28, topY + 50);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Hollow void inside hood
+  ctx.save();
+  const voidGrad = ctx.createRadialGradient(cx, headCy + 4, 2, cx, headCy + 4, 32);
+  voidGrad.addColorStop(0, "#000000");
+  voidGrad.addColorStop(0.6, "#02000a");
+  voidGrad.addColorStop(1, "#0a0015");
+  ctx.fillStyle = voidGrad;
+  ctx.beginPath(); ctx.ellipse(cx, headCy + 4, 30, 26, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  // ── Two glowing white eyes inside the void ─────────────────────────────────
+  const eyeY = headCy;
+  const eyeFlicker = 0.85 + 0.15 * Math.sin(time * 6.3);
+  for (const side of [-1, 1] as const) {
+    // Outer halo
+    ctx.save();
+    ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 22 * eyeFlicker;
+    ctx.fillStyle = `rgba(255,255,255,${0.18 * eyeFlicker})`;
+    ctx.beginPath(); ctx.arc(cx + side * 11, eyeY, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    // Eye core
+    ctx.save();
+    ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 12 * eyeFlicker;
+    const eyeGrad = ctx.createRadialGradient(cx + side * 11, eyeY, 0, cx + side * 11, eyeY, 5);
+    eyeGrad.addColorStop(0, "#ffffff");
+    eyeGrad.addColorStop(0.55, "#e9d5ff");
+    eyeGrad.addColorStop(1, "rgba(167,139,250,0)");
+    ctx.fillStyle = eyeGrad;
+    ctx.beginPath(); ctx.arc(cx + side * 11, eyeY, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // ── Skeletal hand emerging from right sleeve ───────────────────────────────
+  const handX = cx + 50, handY = topY + 110 + Math.sin(time * 1.4) * 2;
+  ctx.save();
+  ctx.fillStyle = "#1a0033"; ctx.shadowColor = "#7c3aed"; ctx.shadowBlur = 6;
+  ctx.beginPath(); ctx.ellipse(handX - 6, handY, 12, 8, 0, 0, Math.PI * 2); ctx.fill(); // sleeve cuff
+  ctx.fillStyle = "#d4d4d8";
+  // Knuckle bones
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath(); ctx.arc(handX + i * 2, handY + 2 + i * 1.5, 1.6, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+
+  // ── Scythe ─────────────────────────────────────────────────────────────────
+  const scytheBaseX = handX + 4, scytheBaseY = handY + 4;
+  const scytheTopX  = scytheBaseX + 6, scytheTopY = topY - 30;
+  // Shaft
+  ctx.save();
+  ctx.strokeStyle = "#3b2410"; ctx.lineWidth = 4; ctx.lineCap = "round";
+  ctx.shadowColor = "#000"; ctx.shadowBlur = 6;
+  ctx.beginPath(); ctx.moveTo(scytheBaseX, feetY - 20);
+  ctx.lineTo(scytheTopX, scytheTopY); ctx.stroke();
+  // Shaft highlight
+  ctx.strokeStyle = "#6b4423"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(scytheBaseX + 1, feetY - 22);
+  ctx.lineTo(scytheTopX + 1, scytheTopY + 2); ctx.stroke();
+  ctx.restore();
+
+  // Blade — curved crescent
+  ctx.save();
+  ctx.translate(scytheTopX, scytheTopY);
+  ctx.shadowColor = "#a78bfa"; ctx.shadowBlur = 14;
+  const bladeGrad = ctx.createLinearGradient(0, 0, 70, -20);
+  bladeGrad.addColorStop(0, "#e9d5ff");
+  bladeGrad.addColorStop(0.5, "#c4b5fd");
+  bladeGrad.addColorStop(1, "#7c3aed");
+  ctx.fillStyle = bladeGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(40, -8, 78, -6);            // outer curve
+  ctx.quadraticCurveTo(46, 10, 4, 12);             // inner curve
+  ctx.closePath();
+  ctx.fill();
+  // Cutting edge highlight
+  ctx.strokeStyle = "rgba(255,255,255,0.6)"; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(2, -1);
+  ctx.quadraticCurveTo(42, -9, 78, -7);
+  ctx.stroke();
+  ctx.restore();
+
+  // ── Drifting embers/sparks rising around him ───────────────────────────────
+  for (let i = 0; i < 5; i++) {
+    const phase = (time * 0.45 + i * 0.31) % 1;
+    const ex = cx + Math.sin(time * 1.1 + i * 2) * 70;
+    const ey = feetY - phase * 200;
+    const ea = (1 - phase) * 0.7;
+    ctx.save();
+    ctx.fillStyle = `rgba(232,121,249,${ea})`;
+    ctx.shadowColor = "#e879f9"; ctx.shadowBlur = 8;
+    ctx.beginPath(); ctx.arc(ex, ey, 1.6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
 }
 
 // ── Abyss bomber: toxic void jellyfish ────────────────────────────────────────

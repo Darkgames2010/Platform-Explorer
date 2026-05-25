@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LEVELS, THEMES, MAIN_LEVEL_IDS, SECRET_LEVEL_ID, ABYSS_LEVEL_ID, TUTORIAL_LEVEL_ID } from "@/game/levels";
+import { LEVELS, THEMES, MAIN_LEVEL_IDS, SECRET_LEVEL_ID, ABYSS_LEVEL_ID, TUTORIAL_LEVEL_ID, VOID_BOSS_LEVEL_ID } from "@/game/levels";
 import { CUSTOM_SKIN_ID } from "@/game/skins";
 import type { CustomColors, Skin } from "@/game/skins";
 import { drawPlayerSkin } from "@/game/costumes";
@@ -134,7 +134,8 @@ const tutorialLevel = LEVELS.find((l) => l.id === TUTORIAL_LEVEL_ID)!;
 const mainLevels = LEVELS.filter((l) => MAIN_LEVEL_IDS.includes(l.id));
 const secretLevel = LEVELS.find((l) => l.id === SECRET_LEVEL_ID)!;
 const abyssLevel = LEVELS.find((l) => l.id === ABYSS_LEVEL_ID)!;
-const allLevels = [...mainLevels, secretLevel, abyssLevel];
+const voidBossLevel = LEVELS.find((l) => l.id === VOID_BOSS_LEVEL_ID)!;
+const allLevels = [...mainLevels, secretLevel, abyssLevel, voidBossLevel];
 
 function formatTime(secs: number): string {
   const totalTenths = Math.floor(secs * 10);
@@ -882,6 +883,53 @@ export default function MainMenu({
               <div>
                 <h2 className="text-slate-500 font-black text-xl">The Abyss</h2>
                 <p className="text-slate-600 text-sm mt-0.5">Complete the Secret Level to unlock</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* void boss level — unlocks when Abyss is cleared */}
+      <div className="mt-4 px-6 w-full max-w-3xl">
+        {completedLevels.has(ABYSS_LEVEL_ID) ? (
+          <button
+            onClick={() => onSelectLevel(VOID_BOSS_LEVEL_ID)}
+            className="relative w-full rounded-2xl p-5 text-left transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] focus:outline-none overflow-hidden"
+            style={{
+              background: "linear-gradient(135deg, #02000a 0%, #0a0014 60%, #0b001a 100%)",
+              border: "2px solid #a78bfa66",
+              boxShadow: "0 0 48px #dc262633, 0 4px 32px rgba(0,0,0,0.95)",
+            }}
+          >
+            <div className="relative z-10 flex items-center gap-5">
+              <div className="text-4xl select-none" style={{ filter: "drop-shadow(0 0 14px #dc2626)" }}>💀</div>
+              <div className="flex-1">
+                <div className="flex items-center gap-3 mb-1">
+                  <h2 className="text-white font-black text-xl" style={{ textShadow: "0 0 16px #a78bfa, 0 0 32px #dc2626" }}>
+                    {voidBossLevel.name}
+                  </h2>
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full"
+                    style={{ background: "#dc262622", color: "#fca5a5", border: "1px solid #dc262644" }}>
+                    BOSS
+                  </span>
+                </div>
+                <p className="text-slate-500 text-sm">{voidBossLevel.subtitle}</p>
+              </div>
+              <div className="shrink-0 flex flex-col items-end gap-1">
+                {"★★★★★".split("").map((s, i) => (
+                  <span key={i} className="text-xs leading-none" style={{ color: "#dc2626", opacity: i < 5 ? 1 : 0.2 }}>{s}</span>
+                )).reverse()}
+              </div>
+            </div>
+          </button>
+        ) : (
+          <div className="w-full rounded-2xl p-5 select-none"
+            style={{ background: "rgba(0,0,0,0.4)", border: "2px dashed rgba(255,255,255,0.08)" }}>
+            <div className="flex items-center gap-4">
+              <div className="text-4xl opacity-30">🔒</div>
+              <div>
+                <h2 className="text-slate-500 font-black text-xl">Void Castle</h2>
+                <p className="text-slate-600 text-sm mt-0.5">Clear the Abyss to face what lies beyond</p>
               </div>
             </div>
           </div>
