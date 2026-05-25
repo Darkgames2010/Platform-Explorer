@@ -922,10 +922,12 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   // Vertical camera for bottom-to-top climbing levels
   let cameraY = state.cameraY ?? 0;
   if (state.levelId === -1) {
-    const targetCamY = Math.max(0, Math.min(
+    // No upper clamp — at the top of the shaft the camera keeps following the
+    // player past world y:0 so the portal area doesn't hide them at the screen edge.
+    const targetCamY = Math.min(
       p.y - state.canvasHeight / 2 + p.height / 2,
       state.worldHeight - state.canvasHeight
-    ));
+    );
     cameraY = cameraY + (targetCamY - cameraY) * Math.min(1, CAM_LERP * dt);
   }
 
