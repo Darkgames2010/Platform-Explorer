@@ -212,12 +212,16 @@ function drawLevelBackground(
       ctx.restore();
     }
 
-    // Blue wall torches — anchored to fixed screen positions on the back wall,
-    // so they stay still as the player moves through the hallway.
+    // Blue wall torches — anchored to fixed WORLD positions along the hallway,
+    // so they stay put on the walls as the player walks past them.
     const torchYWall = ch - 230;
-    const torchCount = 5;
-    for (let i = 0; i < torchCount; i++) {
-      const sx = (cw * (i + 0.5)) / torchCount;
+    const torchSpacing = 320;
+    const torchWorldStart = 120;
+    const torchTotal = 20;
+    for (let i = 0; i < torchTotal; i++) {
+      const worldX = torchWorldStart + i * torchSpacing;
+      const sx = worldX - cameraX;
+      if (sx < -180 || sx > cw + 180) continue;
 
       // Wall-light halo (drawn first so flame & sconce overlay it)
       ctx.save();
@@ -1927,153 +1931,6 @@ function drawVoidReaper(ctx: CanvasRenderingContext2D, time: number, cx: number,
     ctx.fillRect(ex - 0.7, eyeY + 3, 1.4, 15);
     ctx.restore();
   }
-
-  // ── Skeletal hand emerging from right sleeve ───────────────────────────────
-  const handX = cx + 50, handY = topY + 110 + Math.sin(time * 1.4) * 2;
-  ctx.save();
-  ctx.fillStyle = "#1a0033"; ctx.shadowColor = "#7c3aed"; ctx.shadowBlur = 6;
-  ctx.beginPath(); ctx.ellipse(handX - 6, handY, 12, 8, 0, 0, Math.PI * 2); ctx.fill(); // sleeve cuff
-  ctx.fillStyle = "#d4d4d8";
-  // Knuckle bones
-  for (let i = 0; i < 4; i++) {
-    ctx.beginPath(); ctx.arc(handX + i * 2, handY + 2 + i * 1.5, 1.6, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.restore();
-
-  // ── Scythe — a proper reaper's weapon ──────────────────────────────────────
-  // Long curved bone-dark shaft running from below the hand up past the hood,
-  // wrapped grip, skull pommel at the base, iron ferrule below a hooked blade.
-  const shaftBotX = handX + 4,  shaftBotY = feetY - 4;
-  const shaftTopX = handX + 16, shaftTopY = topY - 44;
-  const shaftMidX = (shaftBotX + shaftTopX) / 2 + 5;        // slight outward bow
-  const shaftMidY = (shaftBotY + shaftTopY) / 2;
-
-  // Dark void aura clinging to the whole scythe — black with a hint of purple
-  ctx.save();
-  const scAuraCx = shaftMidX + 18;
-  const scAuraCy = shaftMidY - 30;
-  const scAura = ctx.createRadialGradient(scAuraCx, scAuraCy, 8, scAuraCx, scAuraCy, 140);
-  scAura.addColorStop(0,    "rgba(55,18,95,0.50)");
-  scAura.addColorStop(0.40, "rgba(22,6,42,0.35)");
-  scAura.addColorStop(0.75, "rgba(6,2,16,0.20)");
-  scAura.addColorStop(1,    "rgba(0,0,0,0)");
-  ctx.fillStyle = scAura;
-  ctx.beginPath();
-  ctx.ellipse(scAuraCx, scAuraCy, 95, 150, -0.18, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Shaft — dark wood, slightly curved
-  ctx.save();
-  ctx.shadowColor = "#000"; ctx.shadowBlur = 8;
-  ctx.strokeStyle = "#1a0f08"; ctx.lineWidth = 6; ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(shaftBotX, shaftBotY);
-  ctx.quadraticCurveTo(shaftMidX, shaftMidY, shaftTopX, shaftTopY);
-  ctx.stroke();
-  // Wood-grain highlight
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = "#4a2f1a"; ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(shaftBotX + 1, shaftBotY - 2);
-  ctx.quadraticCurveTo(shaftMidX + 1, shaftMidY - 2, shaftTopX + 1, shaftTopY + 2);
-  ctx.stroke();
-  ctx.restore();
-
-  // Skull pommel at the base of the shaft
-  const pomX = shaftBotX, pomY = shaftBotY + 5;
-  ctx.save();
-  ctx.shadowColor = "#a78bfa"; ctx.shadowBlur = 6;
-  ctx.fillStyle = "#d4d4d8";
-  ctx.beginPath(); ctx.arc(pomX, pomY, 4.8, 0, Math.PI * 2); ctx.fill();
-  // Jaw line
-  ctx.fillStyle = "#a8a8b0";
-  ctx.fillRect(pomX - 3.5, pomY + 2, 7, 2.5);
-  // Eye sockets
-  ctx.fillStyle = "#02000a";
-  ctx.beginPath(); ctx.arc(pomX - 1.7, pomY - 0.5, 1.2, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(pomX + 1.7, pomY - 0.5, 1.2, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-
-  // Wrapped leather grip near the boss's hand
-  const gripCx = handX + 9, gripCy = handY + 2;
-  ctx.save();
-  ctx.fillStyle = "#0a0608";
-  ctx.beginPath(); ctx.ellipse(gripCx, gripCy, 4.8, 11, 0.18, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = "#2a1f30"; ctx.lineWidth = 0.7;
-  for (let i = -2; i <= 2; i++) {
-    ctx.beginPath();
-    ctx.moveTo(gripCx - 5, gripCy + i * 3.6);
-    ctx.lineTo(gripCx + 5, gripCy + i * 3.6 + 1.2);
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  // Iron ferrule binding the blade to the shaft
-  ctx.save();
-  ctx.shadowColor = "#a78bfa"; ctx.shadowBlur = 4;
-  ctx.fillStyle = "#3a3a4a";
-  ctx.beginPath(); ctx.ellipse(shaftTopX, shaftTopY + 8, 5.5, 3.2, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = "#a78bfa"; ctx.lineWidth = 0.9;
-  ctx.beginPath(); ctx.ellipse(shaftTopX, shaftTopY + 8, 5.5, 3.2, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.restore();
-
-  // ── Blade — classic reaper crescent arcing over the top of the shaft ──────
-  // Matches the reference silhouette: a single clean curved blade with a
-  // needle-sharp tip, near-black with a faint violet sheen.
-  ctx.save();
-  ctx.translate(shaftTopX, shaftTopY);
-  ctx.lineJoin = "miter"; ctx.miterLimit = 14;
-  ctx.shadowColor = "#000000"; ctx.shadowBlur = 14;
-
-  // Blade body — near-black with subtle violet sheen on the spine
-  const bladeBody = ctx.createLinearGradient(-100, -40, 0, 6);
-  bladeBody.addColorStop(0,   "#080210");
-  bladeBody.addColorStop(0.55,"#120822");
-  bladeBody.addColorStop(1,   "#1f1030");
-  ctx.fillStyle = bladeBody;
-  ctx.beginPath();
-  ctx.moveTo(2, 2);                                     // spine root at the shaft top
-  // Spine — convex back arcs up and over to the left
-  ctx.quadraticCurveTo(-30, -44, -78, -52);             // up to apex
-  ctx.quadraticCurveTo(-128, -44, -135, 2);             // curves down to the SHARP TIP
-  // Cutting edge — concave inner curve returns under the blade to the root
-  ctx.quadraticCurveTo(-90, -4, -45, -2);
-  ctx.quadraticCurveTo(-15, 2, 2, 2);
-  ctx.closePath();
-  ctx.fill();
-
-  // Spine highlight — faint violet rim along the convex back
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = "rgba(124,58,237,0.45)"; ctx.lineWidth = 1.0;
-  ctx.beginPath();
-  ctx.moveTo(2, 0);
-  ctx.quadraticCurveTo(-30, -44, -78, -52);
-  ctx.quadraticCurveTo(-128, -44, -134, 1);
-  ctx.stroke();
-
-  // Cutting edge — hot white glow along the inner curve, ending at the tip
-  ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 13;
-  ctx.strokeStyle = "rgba(255,255,255,0.95)"; ctx.lineWidth = 1.7;
-  ctx.beginPath();
-  ctx.moveTo(0, 3);
-  ctx.quadraticCurveTo(-15, 3, -45, -1);
-  ctx.quadraticCurveTo(-90, -3, -134, 2);               // ends at the tip
-  ctx.stroke();
-  // Cooler purple underglow tracing the edge (matches the void aura)
-  ctx.shadowColor = "#a78bfa"; ctx.shadowBlur = 10;
-  ctx.strokeStyle = "rgba(196,165,250,0.6)"; ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.moveTo(-2, 4);
-  ctx.quadraticCurveTo(-15, 4, -45, 0);
-  ctx.quadraticCurveTo(-90, -2, -132, 3);
-  ctx.stroke();
-
-  // Brilliant pinprick highlight at the very tip — sells the sharpness
-  ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 16;
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath(); ctx.arc(-134, 2, 1.6, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
 
   // ── Drifting embers/sparks rising around him ───────────────────────────────
   for (let i = 0; i < 5; i++) {
