@@ -91,9 +91,29 @@ export function useGameLoop(
         if (!wasSlamming && next.player.slamming)  sfxQueue.push("slam");
       }
 
-      // ── Commit to React (pass computed value, bypass double-invoke risk) ──
+      // ── Commit to React ───────────────────────────────────────────────────
+      // The game loop runs every frame; React may batch our setState with
+      // other setStates triggered by UI overlays (e.g. dialogue advance, intro
+      // completion). Because this updater is the LAST one queued in many
+      // batches, naively returning `committed` would clobber any phase changes
+      // made by those overlays — leaving the engine stuck in the previous
+      // phase (e.g. forever frozen in "intro"). Reconcile by preserving any
+      // boss-phase fields the UI changed in parallel.
       const committed = next;
-      setState(() => committed);
+      setState((prev) => {
+        if (!prev) return committed;
+        if (
+          prev.bossPhase !== committed.bossPhase ||
+          prev.bossDialogueIndex !== committed.bossDialogueIndex
+        ) {
+          return {
+            ...committed,
+            bossPhase: prev.bossPhase,
+            bossDialogueIndex: prev.bossDialogueIndex,
+          };
+        }
+        return committed;
+      });
 
       // ── Play sounds (synchronously, after state is computed) ──────────────
       for (const s of sfxQueue) {
