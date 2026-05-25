@@ -187,6 +187,10 @@ export interface GameState {
   /** True once the player reaches the throne room platform — freezes player
    *  and mist, awaiting the next cutscene. */
   voidChaseReachedThrone: boolean;
+  /** Counts down (seconds) while the Void's "you think you're invincible…"
+   *  taunt is shown. Triggered when the player presses Z (Champion crown
+   *  ability) during the chase — the Void denies the activation. */
+  voidDenyTauntTimer: number;
   /** Void Reaper combatant state (level -2 only — placeholder values on other levels) */
   boss: BossState;
   /** Homing void orbs spawned by the Reaper. Can damage player or be led back into the boss. */

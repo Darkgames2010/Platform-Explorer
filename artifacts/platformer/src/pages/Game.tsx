@@ -641,6 +641,39 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, dif
           />
         )}
 
+        {/* Void Chase: Champion ability denied — boss taunt overlay */}
+        {gameState && gameState.levelId === -2 && gameState.voidDenyTauntTimer > 0 && (
+          <div
+            style={{
+              position: "absolute", inset: 0, borderRadius: 12,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              zIndex: 46,
+              pointerEvents: "none",
+              opacity: Math.min(1, gameState.voidDenyTauntTimer / 0.4) * Math.min(1, (4 - gameState.voidDenyTauntTimer) > 0 ? 1 : 0.001),
+            }}
+          >
+            <div
+              style={{
+                fontFamily: "serif",
+                fontStyle: "italic",
+                fontSize: 30,
+                lineHeight: 1.4,
+                textAlign: "center",
+                maxWidth: "78%",
+                color: "#e9d5ff",
+                letterSpacing: "0.04em",
+                textShadow: "0 0 22px #7c3aed, 0 0 6px #fff, 0 2px 14px rgba(0,0,0,0.9)",
+                padding: "22px 36px",
+                background: "radial-gradient(ellipse at center, rgba(2,0,8,0.78) 0%, rgba(2,0,8,0.0) 75%)",
+              }}
+            >
+              You think you're invincible?
+              <br />
+              <span style={{ color: "#fda4ff" }}>We will see about that.</span>
+            </div>
+          </div>
+        )}
+
         {/* Void Chase: throne reached → freeze in place, await cutscene */}
         {gameState && gameState.levelId === -2 && gameState.voidChaseReachedThrone && (
           <div

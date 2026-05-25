@@ -283,7 +283,7 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
       phase: 1, midDialogueIndex: -1, vanishTimer: 0, vanished: false,
     },
     voidOrbs: [], nextVoidOrbId: 0,
-    voidMistX: 0, voidChaseReachedThrone: false,
+    voidMistX: 0, voidChaseReachedThrone: false, voidDenyTauntTimer: 0,
   };
 }
 
@@ -366,6 +366,7 @@ function startVoidChase(state: GameState): GameState {
     respawnX: startX, respawnY: startY,
     voidMistX: VOID_CHASE_MIST_START_X,
     voidChaseReachedThrone: false,
+    voidDenyTauntTimer: 0,
     // Boss bar shows "VOID'S TRUE FORM" with full unchanging HP during chase.
     boss: { ...state.boss, hp: 1, beamState: "off", beamTimer: 0, hitFlash: 0 },
     cameraX: 0,
@@ -904,12 +905,22 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     // If no safe landing found anywhere — silently block the blink
   }
 
-  // Champion Z-god mode: full invincibility for GOD_MODE_DURATION seconds
+  // Champion Z-god mode: full invincibility for GOD_MODE_DURATION seconds.
+  // EXCEPT during the void chase — the Void's true form denies the ability
+  // and plays the "you think you're invincible…" taunt instead.
   let godVoiceTimer = Math.max(0, (state.godVoiceTimer ?? 0) - dt);
-  if (skinId === "crown" && (keys.has("z") || keys.has("Z")) && p.godModeCooldown <= 0 && p.godModeDuration <= 0) {
-    p.godModeDuration = GOD_MODE_DURATION;
-    p.godModeCooldown = GOD_MODE_COOLDOWN;
-    godVoiceTimer = 3.0;
+  let voidDenyTauntTimer = Math.max(0, (state.voidDenyTauntTimer ?? 0) - dt);
+  const wantsChampion = skinId === "crown" && (keys.has("z") || keys.has("Z"));
+  if (wantsChampion) {
+    if (state.bossPhase === "voidChase") {
+      // Deny activation; re-arm the taunt only when it's not already showing
+      // so the player can't spam Z to keep refreshing the text.
+      if (voidDenyTauntTimer <= 0) voidDenyTauntTimer = 4.0;
+    } else if (p.godModeCooldown <= 0 && p.godModeDuration <= 0) {
+      p.godModeDuration = GOD_MODE_DURATION;
+      p.godModeCooldown = GOD_MODE_COOLDOWN;
+      godVoiceTimer = 3.0;
+    }
   }
 
   // 12. Enemy collision → stomp (passive) or respawn
@@ -1474,7 +1485,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     voidVoiceTimer, godVoiceTimer, blinkOrigin,
     bossPhase, bossDialogueIndex,
     boss, voidOrbs, nextVoidOrbId,
-    voidMistX, voidChaseReachedThrone,
+    voidMistX, voidChaseReachedThrone, voidDenyTauntTimer,
   };
 }
 
