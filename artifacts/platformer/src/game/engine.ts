@@ -233,6 +233,7 @@ function freshPlayer(x: number, y: number): Player {
     coyoteTimer: 0, jumpBuffer: 0,
     shieldActive: true, shieldCooldown: 0, slamming: false, slamCooldown: 0, vanishCooldown: 0,
     blinkCooldown: 0, godModeDuration: 0, godModeCooldown: 0,
+    stunTimer: 0,
     needsGroundAfterWallJump: false,
   };
 }
@@ -623,8 +624,19 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
 
   const activeSpeed = skinId === "speedrun" ? PLAYER_SPEED * 2 : PLAYER_SPEED;
 
+  // Tick stun. While stunned the player can't steer or trigger abilities — we
+  // just let physics (gravity + existing knockback velocity) play out.
+  if (p.stunTimer > 0) p.stunTimer = Math.max(0, p.stunTimer - dt);
+  const stunned = p.stunTimer > 0;
+
   if (p.isDashing) {
     p.velX = p.facingRight ? DASH_SPEED : -DASH_SPEED;
+  } else if (stunned) {
+    // Apply mild air drag so the knockback slows naturally
+    const decel = AIR_DECEL * 0.5 * dt;
+    if (Math.abs(p.velX) <= decel) p.velX = 0;
+    else p.velX -= Math.sign(p.velX) * decel;
+    p.velY = Math.min(p.velY + GRAVITY * dt, MAX_FALL_SPEED);
   } else {
     if (left)       { p.velX = -activeSpeed; p.facingRight = false; }
     else if (right) { p.velX =  activeSpeed; p.facingRight = true;  }
@@ -1383,6 +1395,30 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
         hitFlash: 0,
       };
       phaseChangeOrbsCleared = true;
+    }
+
+    // ── Boss body ↔ player collision (touch damage) ──────────────────────────
+    // Touching the Reaper's body stuns the player for 1s and knocks them away
+    // from his center. Skipped while he's frozen (mid-dialogue / vanishing),
+    // and a shield absorbs the hit instead of stunning. Re-trigger is gated on
+    // the existing stunTimer so we don't keep popping the player every frame
+    // they overlap.
+    if (!frozen && p.stunTimer <= 0 && !(p.godModeDuration > 0)) {
+      const pRect: Rect = { x: p.x, y: p.y, width: p.width, height: p.height };
+      if (rectsOverlap(pRect, bossHitbox)) {
+        if (ability === "shield" && p.shieldActive) {
+          p.shieldActive = false; p.shieldCooldown = 5.0; hitFlashOut = 0.35;
+        } else {
+          const bossCenterX = bossHitbox.x + bossHitbox.width / 2;
+          const dir = (p.x + p.width / 2) < bossCenterX ? -1 : 1;
+          p.velX = dir * 520;   // strong horizontal knockback
+          p.velY = -360;        // small upward pop so they actually fly back
+          p.stunTimer = 1.0;
+          p.isDashing = false;  // cancel dash on hit
+          p.dashTimer = 0;
+          hitFlashOut = 0.35;
+        }
+      }
     }
 
     // Orb ↔ player collision

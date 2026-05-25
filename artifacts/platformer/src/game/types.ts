@@ -95,6 +95,10 @@ export interface Player {
   blinkCooldown: number;   // void skin: seconds until blink teleport is available again
   godModeDuration: number; // crown skin: seconds of invincibility remaining
   godModeCooldown: number; // crown skin: seconds until god mode can be activated again
+  /** Counts down while the player is stunned (e.g. Reaper body-checked them).
+   *  While > 0, all input and ability activation is ignored; physics still ticks
+   *  so knockback velocity carries them away. */
+  stunTimer: number;
   /** Must land on a platform before using the world-boundary wall slide again (no infinite edge climbing) */
   needsGroundAfterWallJump: boolean;
 }
