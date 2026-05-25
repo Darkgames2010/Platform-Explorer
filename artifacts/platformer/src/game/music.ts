@@ -392,46 +392,58 @@ function scheduleBossChord(ci: number, at: number) {
 
   // ── Sub-bass drone (sine + slight detune) — relentless dread ──
   const bassFreq = hz(chord[0]);
-  playNote(bassFreq,         "sine",     0.35, at, dur, 0.6, 1.5, masterGain);
-  playNote(bassFreq * 2,     "triangle", 0.10, at, dur, 0.8, 1.5, masterGain, 4);
+  playNote(bassFreq,         "sine",     0.38, at, dur, 0.6, 1.5, masterGain);
+  playNote(bassFreq * 2,     "triangle", 0.12, at, dur, 0.8, 1.5, masterGain, 4);
+  // Octave-down rumble for chest-rattling sub presence
+  playNote(bassFreq * 0.5,   "sine",     0.22, at, dur, 0.8, 1.5, masterGain);
 
   // ── Choir pad — layered sawtooth + sine with detune for chorus, fed into reverb ──
   for (let i = 1; i < chord.length; i++) {
     const f = hz(chord[i]);
     const dc = (i % 2 === 0 ? 1 : -1) * 7;
     // Main saw choir (filtered to "ah" feel)
-    playNote(f, "sawtooth", 0.07, at, dur, 1.4, 1.6, masterGain, dc);
-    playNote(f, "sawtooth", 0.05, at, dur, 1.4, 1.6, masterGain, -dc);
+    playNote(f, "sawtooth", 0.08, at, dur, 1.4, 1.6, masterGain, dc);
+    playNote(f, "sawtooth", 0.06, at, dur, 1.4, 1.6, masterGain, -dc);
     // Sine layer for body
-    playNote(f, "sine",     0.09, at, dur, 1.2, 1.6, masterGain);
+    playNote(f, "sine",     0.10, at, dur, 1.2, 1.6, masterGain);
     // Reverb send (heavy wet for that cathedral feel)
-    playNote(f, "sine",     0.07, at, dur, 1.0, 1.6, delayNode, dc);
-    playNote(f, "sawtooth", 0.04, at, dur, 1.0, 1.6, delayNode, -dc);
+    playNote(f, "sine",     0.08, at, dur, 1.0, 1.6, delayNode, dc);
+    playNote(f, "sawtooth", 0.05, at, dur, 1.0, 1.6, delayNode, -dc);
   }
 
   // ── High shimmering dissonance — quiet but eerie (octave above top chord tone) ──
   const top = hz(chord[chord.length - 1]) * 2;
-  playNote(top,           "sine", 0.025, at, dur, 1.8, 1.5, delayNode, 6);
-  playNote(top * 1.0595,  "sine", 0.012, at, dur, 1.8, 1.5, delayNode, -6); // minor 2nd above — bite
+  playNote(top,           "sine", 0.030, at, dur, 1.8, 1.5, delayNode, 6);
+  playNote(top * 1.0595,  "sine", 0.015, at, dur, 1.8, 1.5, delayNode, -6); // minor 2nd above — bite
 
-  // ── Slow ominous horn melody (only on a few chords for sparseness) ──
-  if (ci % 2 === 1) {
-    for (let b = 0; b < horn.length; b++) {
-      if (horn[b] < 0) continue;
-      const t = at + b * (BOSS_BEAT / 2);
-      const f = hz(horn[b]);
-      playNote(f,     "sawtooth", 0.08, t, BOSS_BEAT * 0.9, 0.15, 0.4, masterGain, 3);
-      playNote(f * 2, "sine",     0.04, t, BOSS_BEAT * 0.9, 0.15, 0.4, masterGain);
-      playNote(f,     "sawtooth", 0.05, t, BOSS_BEAT * 1.0, 0.15, 0.4, delayNode);
-    }
+  // ── Ominous horn melody on EVERY chord (no more silent stretches) ──
+  // Even chords get the melody quieter so the loop still has dynamics.
+  const hornGain = (ci % 2 === 1) ? 0.09 : 0.06;
+  for (let b = 0; b < horn.length; b++) {
+    if (horn[b] < 0) continue;
+    const t = at + b * (BOSS_BEAT / 2);
+    const f = hz(horn[b]);
+    playNote(f,     "sawtooth", hornGain,        t, BOSS_BEAT * 0.9, 0.15, 0.4, masterGain, 3);
+    playNote(f * 2, "sine",     hornGain * 0.5,  t, BOSS_BEAT * 0.9, 0.15, 0.4, masterGain);
+    playNote(f,     "sawtooth", hornGain * 0.6,  t, BOSS_BEAT * 1.0, 0.15, 0.4, delayNode);
   }
 
-  // ── War drum: heavy boom on beat 1, ghost hit on beat 3 ──
+  // ── Cello-like tremolo on 5th (8th-note pulses) — continuous rhythmic energy ──
+  const fifth = hz(chord[0] + 19); // perfect 5th, one octave up
+  for (let i = 0; i < 8; i++) {
+    const t = at + i * (BOSS_BEAT / 2);
+    playNote(fifth,       "sawtooth", 0.045, t, BOSS_BEAT * 0.45, 0.04, 0.10, masterGain, -4);
+    playNote(fifth * 0.5, "sawtooth", 0.035, t, BOSS_BEAT * 0.45, 0.04, 0.10, masterGain, 4);
+  }
+
+  // ── War drum: heavy boom on every beat — relentless heartbeat ──
   playBossDrum(at,                    1.0);
-  playBossDrum(at + BOSS_BEAT * 2,    0.55);
-  // Extra accent on the dominant chord (last in progression) — builds tension
+  playBossDrum(at + BOSS_BEAT,        0.45);
+  playBossDrum(at + BOSS_BEAT * 2,    0.75);
+  playBossDrum(at + BOSS_BEAT * 3,    0.45);
+  // Extra accent on the dominant (A) chord — builds tension into the loop turnaround
   if (ci % BOSS_CHORDS.length === BOSS_CHORDS.length - 1) {
-    playBossDrum(at + BOSS_BEAT * 3.5, 0.8);
+    playBossDrum(at + BOSS_BEAT * 3.5, 0.9);
   }
 }
 
