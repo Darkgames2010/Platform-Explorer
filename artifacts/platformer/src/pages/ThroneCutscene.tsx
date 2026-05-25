@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { sfxHolyBeam } from "@/game/sfx";
 
 interface Props {
   onFinish: () => void;
@@ -609,7 +610,12 @@ export default function ThroneCutscene({ onFinish }: Props) {
           }
           return;
         }
-        setStage(STAGE_ORDER[currentIdx]);
+        const nextStage = STAGE_ORDER[currentIdx];
+        // Fire the holy-beam boom exactly when the beam stage starts
+        if (nextStage === "beam") {
+          try { sfxHolyBeam(); } catch {}
+        }
+        setStage(nextStage);
       }
       setStageT(Math.min(1, stageElapsed / dur));
       setGlobalT(totalElapsed);

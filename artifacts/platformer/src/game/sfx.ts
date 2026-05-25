@@ -148,3 +148,22 @@ export function sfxComplete() {
     tone(f, f, "sine", 0.22 - i * 0.02, t + i * 0.12, 0.20, 0.005);
   });
 }
+
+/** Holy beam fire — deep sub boom + bright angelic shimmer.
+ *  Used by the Void Reaper cutscene when the player unleashes the killing blow. */
+export function sfxHolyBeam() {
+  const t = ctx().currentTime;
+  // Sub bass boom — earth-shaking foundation
+  tone(70,  22, "sine",     0.85, t,        0.65, 0.005);
+  tone(45,  18, "sine",     0.55, t,        0.85, 0.008);
+  // Mid impact thump
+  tone(180, 60, "sine",     0.45, t,        0.30, 0.003);
+  // Low rumble noise tail
+  noise(0.35, t,         0.55, "lowpass", 240, 0.7);
+  // Bright angelic shimmer — high triangle chord ringing out
+  tone(1047, 1047, "triangle", 0.18, t + 0.04, 0.60, 0.015);
+  tone(1568, 1568, "triangle", 0.14, t + 0.08, 0.55, 0.020);
+  tone(2093, 2093, "triangle", 0.10, t + 0.12, 0.50, 0.025);
+  // White shimmer tail
+  noise(0.10, t + 0.04, 0.55, "highpass", 5000, 0.7);
+}

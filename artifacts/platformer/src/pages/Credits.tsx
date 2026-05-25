@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 interface Props {
   onBack: () => void;
+  flavor?: "hidden" | "void";
 }
 
 const STARS = Array.from({ length: 80 }, (_, i) => ({
@@ -12,7 +13,9 @@ const STARS = Array.from({ length: 80 }, (_, i) => ({
   delay: (i % 8) * 0.4,
 }));
 
-const SECTIONS = [
+type Section = { heading: string; lines: string[]; color: string };
+
+const HIDDEN_SECTIONS: Section[] = [
   {
     heading: "HIDDEN DIMENSION",
     lines: ["You found the secret.", "Most players never make it this far."],
@@ -47,9 +50,62 @@ const SECTIONS = [
   },
 ];
 
-export default function Credits({ onBack }: Props) {
+const VOID_SECTIONS: Section[] = [
+  {
+    heading: "VOID CASTLE",
+    lines: ["You faced the Reaper.", "And the Reaper fell."],
+    color: "#38bdf8",
+  },
+  {
+    heading: "FINAL BOSS",
+    lines: ["The Void Reaper", "Slain by holy light"],
+    color: "#cc44ff",
+  },
+  {
+    heading: "THE JOURNEY",
+    lines: [
+      "Tutorial · First Steps",
+      "Levels 1–5 · The mortal world",
+      "Level 6 · The Green Run",
+      "Hidden Dimension · The crack",
+      "Abyss · Into nothing",
+      "Void Castle · The throne",
+    ],
+    color: "#4ade80",
+  },
+  {
+    heading: "GAME CREATED BY",
+    lines: ["You  &  Replit AI"],
+    color: "#fbbf24",
+  },
+  {
+    heading: "BUILT WITH",
+    lines: ["React · TypeScript · HTML5 Canvas", "Tailwind CSS · Vite · pnpm"],
+    color: "#38bdf8",
+  },
+  {
+    heading: "IN MEMORIAM",
+    lines: ['"We will meet again.', 'Be it in Hell or Heaven."'],
+    color: "#f97316",
+  },
+  {
+    heading: "SPECIAL THANKS",
+    lines: ["To every player brave enough", "to walk into the void."],
+    color: "#a78bfa",
+  },
+];
+
+export default function Credits({ onBack, flavor = "hidden" }: Props) {
   const [visible, setVisible] = useState(false);
   const [sectionIdx, setSectionIdx] = useState(0);
+  const SECTIONS = flavor === "void" ? VOID_SECTIONS : HIDDEN_SECTIONS;
+  const headlineTop = flavor === "void" ? "★ THE REAPER FALLS ★" : "★ CONGRATULATIONS ★";
+  const headlineMain = flavor === "void" ? "YOU SURVIVED" : "YOU ESCAPED";
+  const headlineSub = flavor === "void" ? "THE VOID CASTLE" : "THE HIDDEN DIMENSION";
+  const headlineColor = flavor === "void" ? "#38bdf8" : "#cc44ff";
+  const bgGradient = flavor === "void"
+    ? "radial-gradient(ellipse at 50% 40%, #0a0420 0%, #02000a 70%)"
+    : "radial-gradient(ellipse at 50% 40%, #1a003a 0%, #05000f 70%)";
 
   useEffect(() => {
     const t = setTimeout(() => setVisible(true), 80);
@@ -72,7 +128,7 @@ export default function Credits({ onBack }: Props) {
     <div
       style={{
         minHeight: "100vh",
-        background: "radial-gradient(ellipse at 50% 40%, #1a003a 0%, #05000f 70%)",
+        background: bgGradient,
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -179,12 +235,12 @@ export default function Credits({ onBack }: Props) {
           style={{
             fontSize: 13,
             letterSpacing: "0.35em",
-            color: "#cc44ff",
+            color: headlineColor,
             marginBottom: 4,
             animation: visible ? "floatUp 0.9s ease forwards, glowPulse 3s ease-in-out infinite" : "none",
           }}
         >
-          ★ CONGRATULATIONS ★
+          {headlineTop}
         </div>
         <div
           style={{
@@ -197,7 +253,7 @@ export default function Credits({ onBack }: Props) {
             textShadow: "0 0 40px rgba(200,100,255,0.8)",
           }}
         >
-          YOU ESCAPED
+          {headlineMain}
         </div>
         <div
           style={{
@@ -208,7 +264,7 @@ export default function Credits({ onBack }: Props) {
             animation: visible ? "floatUp 1s 0.5s ease both" : "none",
           }}
         >
-          THE HIDDEN DIMENSION
+          {headlineSub}
         </div>
 
         {/* Divider */}

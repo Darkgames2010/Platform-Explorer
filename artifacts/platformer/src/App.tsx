@@ -62,6 +62,7 @@ export default function App() {
   const [showVoidReveal, setShowVoidReveal] = useState(false);
   const [showChampionReveal, setShowChampionReveal] = useState(false);
   const [showSpeedrunReveal, setShowSpeedrunReveal] = useState(false);
+  const [creditsFlavor, setCreditsFlavor] = useState<"hidden" | "void">("hidden");
   // Persistent flags — once a tutorial has been shown it is never shown again
   const tutorialSeen = {
     white_hole: () => !!localStorage.getItem("platformer_tutorial_white_hole_seen"),
@@ -425,7 +426,7 @@ export default function App() {
   }
 
   if (screen === "credits") {
-    return <Credits onBack={() => setScreen("menu")} />;
+    return <Credits onBack={() => setScreen("menu")} flavor={creditsFlavor} />;
   }
 
   if (screen === "achievements") {
@@ -454,8 +455,8 @@ export default function App() {
     return (
       <ThroneCutscene
         onFinish={() => {
-          startMenuMusic();
-          setScreen("menu");
+          setCreditsFlavor("void");
+          setScreen("credits");
         }}
       />
     );

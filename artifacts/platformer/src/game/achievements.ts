@@ -60,6 +60,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: "abyss_coins",   name: "Void Collector",    description: "Collect all coins in the Abyss",      reward: 40, category: "secret", icon: "💀" },
   { id: "secret_coins",  name: "Crack Fortune",     description: "Collect all coins in the secret level", reward: 30, category: "secret", icon: "🔮" },
 
+  // Void Reaper boss
+  { id: "void_reaper",   name: "Reaper Slayer",     description: "Defeat the Void Reaper",              reward: 100, category: "secret", icon: "⚔️" },
+
   // True Completionist
   { id: "true_complete", name: "Absolute Zero",     description: "100% coins on every level including the secret level and the Abyss", reward: 80, category: "coins", icon: "🌟" },
 ];
@@ -102,6 +105,7 @@ export function isAchievementUnlocked(id: string, ctx: AchievementContext): bool
   if (id === "abyss_done")     return p(-1)?.completed === true;
   if (id === "abyss_coins")    return allCoins(-1);
   if (id === "secret_coins")   return allCoins(6);
+  if (id === "void_reaper")    return p(-2)?.completed === true;
   if (id === "true_complete")  return [1,2,3,4,5,6,-1].every((lvl) => allCoins(lvl));
   return false;
 }
