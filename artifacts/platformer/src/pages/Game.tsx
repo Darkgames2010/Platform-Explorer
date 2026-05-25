@@ -534,6 +534,23 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, dif
     }
   }, [gameState?.completionTimer, gameState?.completed, levelId, onComplete, bestTime, onCredits]);
 
+  // Void boss: when player reaches the throne, hold the moment briefly,
+  // then hand off to the throne-room cutscene via onComplete.
+  useEffect(() => {
+    if (!gameState) return;
+    if (levelId !== -2) return;
+    if (!gameState.voidChaseReachedThrone) return;
+    if (completedCalledRef.current) return;
+    const id = window.setTimeout(() => {
+      if (completedCalledRef.current) return;
+      completedCalledRef.current = true;
+      const finalTime = (Date.now() - startTimeRef.current) / 1000;
+      finalTimeRef.current = finalTime;
+      onComplete(levelId, gameState.collectedCoins, gameState.totalCoins, finalTime);
+    }, 2000);
+    return () => window.clearTimeout(id);
+  }, [gameState?.voidChaseReachedThrone, levelId, onComplete]);
+
   // render
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -710,18 +727,6 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, dif
               }}
             >
               THE THRONE ROOM
-            </div>
-            <div
-              style={{
-                fontFamily: "serif",
-                fontSize: 28,
-                letterSpacing: "0.15em",
-                color: "#e9d5ff",
-                textShadow: "0 0 18px #7c3aed, 0 0 4px #fff",
-                fontStyle: "italic",
-              }}
-            >
-              ... to be continued ...
             </div>
           </div>
         )}
