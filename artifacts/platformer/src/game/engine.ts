@@ -294,7 +294,7 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
 const VOID_CHASE_WORLD_WIDTH = 12000;
 /** Mist creeps right at this speed (px/s). Slower than player run speed so
  *  it's outrunnable — but punishing if you hesitate or miss a jump. */
-const VOID_CHASE_MIST_SPEED = 275;
+const VOID_CHASE_MIST_SPEED = 265;
 /** Initial mist X (off-screen left of the chase start). */
 const VOID_CHASE_MIST_START_X = -260;
 /** X of the chase-start platform (where the player is snapped). */
