@@ -93,24 +93,26 @@ export function useGameLoop(
 
       // ── Commit to React ───────────────────────────────────────────────────
       // The game loop runs every frame; React may batch our setState with
-      // other setStates triggered by UI overlays (e.g. dialogue advance, intro
-      // completion). Because this updater is the LAST one queued in many
-      // batches, naively returning `committed` would clobber any phase changes
-      // made by those overlays — leaving the engine stuck in the previous
-      // phase (e.g. forever frozen in "intro"). Reconcile by preserving any
-      // boss-phase fields the UI changed in parallel.
+      // other setStates triggered by UI overlays (dialogue advance, intro
+      // completion). To avoid clobbering UI-driven phase transitions, take
+      // whichever bossPhase is FURTHER ALONG in the state machine
+      // (idle → dialogue → intro → fight). The engine drives idle → dialogue
+      // via the proximity trigger; the UI drives dialogue → intro → fight.
       const committed = next;
       setState((prev) => {
         if (!prev) return committed;
-        if (
-          prev.bossPhase !== committed.bossPhase ||
-          prev.bossDialogueIndex !== committed.bossDialogueIndex
-        ) {
+        const rank = { idle: 0, dialogue: 1, intro: 2, fight: 3 } as const;
+        const prevRank = rank[prev.bossPhase];
+        const nextRank = rank[committed.bossPhase];
+        if (prevRank > nextRank) {
           return {
             ...committed,
             bossPhase: prev.bossPhase,
-            bossDialogueIndex: prev.bossDialogueIndex,
+            bossDialogueIndex: Math.max(prev.bossDialogueIndex, committed.bossDialogueIndex),
           };
+        }
+        if (prevRank === nextRank && prev.bossDialogueIndex > committed.bossDialogueIndex) {
+          return { ...committed, bossDialogueIndex: prev.bossDialogueIndex };
         }
         return committed;
       });
