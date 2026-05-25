@@ -1054,27 +1054,32 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     let retargetTimer = boss.retargetTimer - dt;
     if (retargetTimer <= 0) {
       // Pick a new target — half the time on the opposite side of the player.
-      const min = VOID_REAPER_MIN_X, max = VOID_REAPER_MAX_X;
-      const span = max - min;
+      // We clamp BOTH to world arena bounds AND to a max distance from the
+      // player so he can't drift offscreen — fight stays in view always.
+      const arenaMin = VOID_REAPER_MIN_X, arenaMax = VOID_REAPER_MAX_X;
+      const MAX_OFFSET = 480; // max distance from player so he stays visible
+      const MIN_OFFSET = 200; // min distance so he doesn't body-block
       const flip = Math.random() < 0.5;
       let candidate: number;
       if (flip) {
         // opposite side of player
         candidate = playerCenterX < bossX
-          ? playerCenterX + 280 + Math.random() * 280
-          : playerCenterX - 280 - Math.random() * 280;
+          ? playerCenterX + MIN_OFFSET + Math.random() * (MAX_OFFSET - MIN_OFFSET)
+          : playerCenterX - MIN_OFFSET - Math.random() * (MAX_OFFSET - MIN_OFFSET);
       } else {
-        candidate = min + Math.random() * span;
+        // anywhere on either side of player, within visible range
+        const side = Math.random() < 0.5 ? -1 : 1;
+        candidate = playerCenterX + side * (MIN_OFFSET + Math.random() * (MAX_OFFSET - MIN_OFFSET));
       }
-      // clamp and keep at least 200px from player so he doesn't body-block
-      candidate = Math.max(min, Math.min(max, candidate));
-      if (Math.abs(candidate - playerCenterX) < 200) {
-        candidate = candidate < playerCenterX ? playerCenterX - 200 : playerCenterX + 200;
-        candidate = Math.max(min, Math.min(max, candidate));
-      }
+      // Clamp to player-relative range, then to arena bounds.
+      candidate = Math.max(playerCenterX - MAX_OFFSET, Math.min(playerCenterX + MAX_OFFSET, candidate));
+      candidate = Math.max(arenaMin, Math.min(arenaMax, candidate));
       targetX = candidate;
       retargetTimer = 1.6 + Math.random() * 1.4;
     }
+    // Safety: if the player is so far from boss that current target is no
+    // longer in visible range, force a new target on the next frame.
+    if (Math.abs(targetX - playerCenterX) > 700) retargetTimer = 0;
     // Drift toward target
     const moveDx = targetX - bossX;
     const moveStep = VOID_REAPER_SPEED * dt;
