@@ -38,77 +38,132 @@ const STAGE_ORDER: Stage[] = [
 function easeOut(t: number) { return 1 - Math.pow(1 - t, 3); }
 function easeInOut(t: number) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
 
-// ─── Player avatar (simple stylized humanoid) ─────────────────────────────
+// ─── Player avatar (the OG orange slime from the game) ───────────────────
 interface PlayerProps {
   position: [number, number, number];
-  facing: number;           // y-rotation in radians
+  facing: number;           // y-rotation in radians — 0 = +Z facing camera, PI/2 = facing +X
   eyeGlow: number;          // 0..1 — gold eye intensity
   haloOpacity: number;      // 0..1 — halo visibility
   haloPulse: number;        // 0..1 — pulsing scale offset
   dustProgress: number;     // 0..1 — body crumble (0 solid, 1 gone)
   silhouette?: boolean;     // for flashback (pure black)
+  time?: number;            // for breathing animation
 }
 
-function PlayerAvatar({
-  position, facing, eyeGlow, haloOpacity, haloPulse, dustProgress, silhouette,
+function SlimeAvatar({
+  position, facing, eyeGlow, haloOpacity, haloPulse, dustProgress, silhouette, time = 0,
 }: PlayerProps) {
-  const bodyColor = silhouette ? "#000" : "#3b2563";
-  const skinColor = silhouette ? "#000" : "#e8d4ff";
+  // OG slime palette: classic skin from skins.ts → bodyColor #f97316
+  const bodyColor = silhouette ? "#000000" : "#f97316";
   const bodyOpacity = 1 - dustProgress;
+  // Subtle breathing — squash & stretch like the 2D blob
+  const breathe = Math.sin(time * 1.8) * 0.04;
+  const sx = 1 + breathe;
+  const sy = 1 - breathe * 0.6;
+  const sz = 1 + breathe;
+
+  // Slime body is roughly a rounded box (height ~0.9). All eye/halo math
+  // hangs off that footprint.
+  const BODY_W = 0.7;
+  const BODY_H = 0.9;
+  const BODY_D = 0.55;
+  // Eyes always face +Z in the slime's local frame. The group rotation
+  // around Y handles "looking left/right/forward" without us recomputing.
+  const eyeY = 0.62;
+  const eyeZ = BODY_D / 2 + 0.005; // slightly proud of body surface
+  const eyeOffX = 0.13;
+
   return (
     <group position={position} rotation={[0, facing, 0]}>
       {/* Halo */}
       {haloOpacity > 0.01 && (
-        <mesh position={[0, 1.55, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.45 + haloPulse * 0.05, 0.045, 16, 48]} />
-          <meshBasicMaterial color="#fff3a8" transparent opacity={haloOpacity} toneMapped={false} />
-        </mesh>
-      )}
-      {haloOpacity > 0.01 && (
-        <pointLight position={[0, 1.55, 0]} intensity={haloOpacity * 3} color="#ffe066" distance={6} />
-      )}
-      {/* Head */}
-      <mesh position={[0, 1.2, 0]}>
-        <sphereGeometry args={[0.28, 24, 24]} />
-        <meshStandardMaterial color={skinColor} transparent opacity={bodyOpacity} roughness={0.6} />
-      </mesh>
-      {/* Eyes */}
-      {!silhouette && eyeGlow > 0.01 && (
         <>
-          <mesh position={[-0.09, 1.22, 0.24]}>
-            <sphereGeometry args={[0.04, 12, 12]} />
-            <meshBasicMaterial color="#ffea4a" toneMapped={false} transparent opacity={eyeGlow} />
+          <mesh position={[0, 1.35, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.42 + haloPulse * 0.05, 0.045, 16, 48]} />
+            <meshBasicMaterial color="#fff3a8" transparent opacity={haloOpacity} toneMapped={false} />
           </mesh>
-          <mesh position={[0.09, 1.22, 0.24]}>
-            <sphereGeometry args={[0.04, 12, 12]} />
-            <meshBasicMaterial color="#ffea4a" toneMapped={false} transparent opacity={eyeGlow} />
-          </mesh>
-          <pointLight position={[0, 1.22, 0.3]} intensity={eyeGlow * 2.5} color="#ffea4a" distance={2.5} />
+          <pointLight position={[0, 1.35, 0]} intensity={haloOpacity * 3.2} color="#ffe066" distance={6} />
         </>
       )}
-      {/* Torso */}
-      <mesh position={[0, 0.55, 0]}>
-        <boxGeometry args={[0.5, 0.8, 0.3]} />
-        <meshStandardMaterial color={bodyColor} transparent opacity={bodyOpacity} roughness={0.8} />
+
+      {/* Slime body — squashy rounded box */}
+      <group scale={[sx, sy, sz]}>
+        <mesh position={[0, BODY_H / 2 - 0.05, 0]} castShadow>
+          <boxGeometry args={[BODY_W, BODY_H, BODY_D]} />
+          <meshStandardMaterial
+            color={bodyColor}
+            transparent
+            opacity={bodyOpacity}
+            roughness={0.55}
+            metalness={0.05}
+            emissive={silhouette ? "#000" : "#3a0f00"}
+            emissiveIntensity={silhouette ? 0 : 0.12}
+          />
+        </mesh>
+        {/* Bottom shadow band — darker strip on lower 28% of body, baked via overlay */}
+        {!silhouette && (
+          <mesh position={[0, 0.12, 0]}>
+            <boxGeometry args={[BODY_W * 1.005, BODY_H * 0.28, BODY_D * 1.005]} />
+            <meshStandardMaterial color="#b34b07" transparent opacity={bodyOpacity * 0.55} roughness={0.7} />
+          </mesh>
+        )}
+      </group>
+
+      {/* Stubby legs */}
+      <mesh position={[-0.16, -0.05, 0]}>
+        <boxGeometry args={[0.18, 0.22, 0.22]} />
+        <meshStandardMaterial color={silhouette ? "#000" : "#d35f10"} transparent opacity={bodyOpacity} roughness={0.7} />
       </mesh>
-      {/* Arms */}
-      <mesh position={[-0.34, 0.55, 0]}>
-        <boxGeometry args={[0.16, 0.7, 0.18]} />
-        <meshStandardMaterial color={bodyColor} transparent opacity={bodyOpacity} roughness={0.8} />
+      <mesh position={[0.16, -0.05, 0]}>
+        <boxGeometry args={[0.18, 0.22, 0.22]} />
+        <meshStandardMaterial color={silhouette ? "#000" : "#d35f10"} transparent opacity={bodyOpacity} roughness={0.7} />
       </mesh>
-      <mesh position={[0.34, 0.55, 0]}>
-        <boxGeometry args={[0.16, 0.7, 0.18]} />
-        <meshStandardMaterial color={bodyColor} transparent opacity={bodyOpacity} roughness={0.8} />
-      </mesh>
-      {/* Legs */}
-      <mesh position={[-0.13, -0.1, 0]}>
-        <boxGeometry args={[0.2, 0.6, 0.22]} />
-        <meshStandardMaterial color={bodyColor} transparent opacity={bodyOpacity} roughness={0.8} />
-      </mesh>
-      <mesh position={[0.13, -0.1, 0]}>
-        <boxGeometry args={[0.2, 0.6, 0.22]} />
-        <meshStandardMaterial color={bodyColor} transparent opacity={bodyOpacity} roughness={0.8} />
-      </mesh>
+
+      {!silhouette && (
+        <>
+          {/* Eye whites */}
+          <mesh position={[-eyeOffX, eyeY, eyeZ]}>
+            <sphereGeometry args={[0.085, 18, 18]} />
+            <meshStandardMaterial color="#ffffff" transparent opacity={bodyOpacity} roughness={0.3} />
+          </mesh>
+          <mesh position={[eyeOffX, eyeY, eyeZ]}>
+            <sphereGeometry args={[0.085, 18, 18]} />
+            <meshStandardMaterial color="#ffffff" transparent opacity={bodyOpacity} roughness={0.3} />
+          </mesh>
+          {/* Pupils — dark blue by default, gold when eyeGlow is on */}
+          <mesh position={[-eyeOffX, eyeY, eyeZ + 0.06]}>
+            <sphereGeometry args={[0.038, 14, 14]} />
+            <meshBasicMaterial
+              color={eyeGlow > 0.01 ? "#ffea4a" : "#1e293b"}
+              transparent
+              opacity={bodyOpacity}
+              toneMapped={false}
+            />
+          </mesh>
+          <mesh position={[eyeOffX, eyeY, eyeZ + 0.06]}>
+            <sphereGeometry args={[0.038, 14, 14]} />
+            <meshBasicMaterial
+              color={eyeGlow > 0.01 ? "#ffea4a" : "#1e293b"}
+              transparent
+              opacity={bodyOpacity}
+              toneMapped={false}
+            />
+          </mesh>
+          {/* Tiny highlight specks */}
+          <mesh position={[-eyeOffX - 0.022, eyeY + 0.022, eyeZ + 0.07]}>
+            <sphereGeometry args={[0.018, 8, 8]} />
+            <meshBasicMaterial color="#ffffff" transparent opacity={bodyOpacity * 0.85} toneMapped={false} />
+          </mesh>
+          <mesh position={[eyeOffX - 0.022, eyeY + 0.022, eyeZ + 0.07]}>
+            <sphereGeometry args={[0.018, 8, 8]} />
+            <meshBasicMaterial color="#ffffff" transparent opacity={bodyOpacity * 0.85} toneMapped={false} />
+          </mesh>
+          {/* Gold eye flare light */}
+          {eyeGlow > 0.01 && (
+            <pointLight position={[0, eyeY, eyeZ + 0.2]} intensity={eyeGlow * 2.5} color="#ffea4a" distance={2.5} />
+          )}
+        </>
+      )}
     </group>
   );
 }
@@ -285,80 +340,181 @@ function ThroneScene({ stage, stageT, globalT }: ThroneSceneProps) {
   const beamAlpha = showBeam ? Math.min(1, stageT * 4) * (1 - Math.max(0, (stageT - 0.7) / 0.3)) : 0;
   const beamThickness = showBeam ? 0.5 + Math.sin(globalT * 30) * 0.08 : 0;
 
+  // Torches anchored to the back wall — flicker driven by globalT
+  const torchPositions: [number, number, number][] = [
+    [-9, 2.2, -5], [-5, 2.2, -5], [-1.5, 2.2, -5], [1.5, 2.2, -5], [5, 2.2, -5], [9, 2.2, -5],
+  ];
+
   return (
     <>
-      {/* Fog adds depth */}
-      <fog attach="fog" args={["#1a0830", 6, 22]} />
-      {/* Ambient + key lights */}
-      <ambientLight intensity={0.35} color="#9c7bd9" />
-      <pointLight position={[0, 5, 2]} intensity={1.2} color="#a78bfa" distance={15} />
-      <pointLight position={[-4, 3, -2]} intensity={0.8} color="#6d28d9" distance={12} />
+      {/* Cold deep-blue fog matching the in-game Void Castle palette */}
+      <fog attach="fog" args={["#06031a", 5, 24]} />
+      {/* Low ambient + cold blue key lights */}
+      <ambientLight intensity={0.18} color="#3b5e8c" />
+      <pointLight position={[0, 6, 3]} intensity={0.6} color="#7c9cd9" distance={18} />
+      <pointLight position={[-4, 4, -1]} intensity={0.5} color="#38bdf8" distance={14} />
 
-      {/* Floor */}
+      {/* Stone floor with grid mortar lines (drawn via crossed wireframe strips) */}
       <mesh position={[0, -0.5, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[40, 40]} />
-        <meshStandardMaterial color="#1a0a2e" roughness={0.9} metalness={0.1} />
+        <planeGeometry args={[60, 60]} />
+        <meshStandardMaterial color="#0a0420" roughness={0.95} metalness={0.05} />
+      </mesh>
+      {/* Brick grid — thin dark lines etched into the floor (z-rows) */}
+      {Array.from({ length: 13 }, (_, i) => -6 + i).map((zr) => (
+        <mesh key={`zr${zr}`} position={[0, -0.499, zr]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[40, 0.03]} />
+          <meshBasicMaterial color="#1a0a30" transparent opacity={0.55} />
+        </mesh>
+      ))}
+      {/* Brick grid — staggered column seams */}
+      {Array.from({ length: 21 }, (_, i) => -10 + i).map((xc) => (
+        <mesh key={`xc${xc}`} position={[xc, -0.499, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[0.03, 30]} />
+          <meshBasicMaterial color="#1a0a30" transparent opacity={0.45} />
+        </mesh>
+      ))}
+
+      {/* Back stone wall with masonry */}
+      <mesh position={[0, 3, -6]}>
+        <boxGeometry args={[40, 8, 0.4]} />
+        <meshStandardMaterial color="#080318" roughness={0.95} />
+      </mesh>
+      {/* Wall masonry — horizontal mortar bands */}
+      {Array.from({ length: 6 }, (_, i) => i).map((i) => (
+        <mesh key={`mr${i}`} position={[0, 0.4 + i * 1.1, -5.78]}>
+          <boxGeometry args={[40, 0.04, 0.05]} />
+          <meshBasicMaterial color="#1a0a3a" transparent opacity={0.6} />
+        </mesh>
+      ))}
+      {/* Vertical staggered seams */}
+      {Array.from({ length: 11 }, (_, i) => -10 + i * 2).map((x, idx) => (
+        <mesh key={`vs${idx}`} position={[x + (idx % 2 ? 1 : 0), 3, -5.78]}>
+          <boxGeometry args={[0.04, 7, 0.05]} />
+          <meshBasicMaterial color="#1a0a3a" transparent opacity={0.5} />
+        </mesh>
+      ))}
+
+      {/* Side walls (suggest a hallway extending behind the camera) */}
+      <mesh position={[-12, 3, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <planeGeometry args={[20, 8]} />
+        <meshStandardMaterial color="#070217" roughness={0.95} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[12, 3, 0]} rotation={[0, -Math.PI / 2, 0]}>
+        <planeGeometry args={[20, 8]} />
+        <meshStandardMaterial color="#070217" roughness={0.95} side={THREE.DoubleSide} />
       </mesh>
 
-      {/* Throne (big stone seat behind player on -X side) */}
-      <group position={[-3.5, 0, 0]}>
+      {/* Blue wall torches — sconces with flickering cyan flame + halo light */}
+      {torchPositions.map((p, i) => {
+        const flick = 0.82 + 0.18 * Math.sin(globalT * 8 + i * 1.3) + 0.08 * Math.sin(globalT * 13 + i * 2.1);
+        return (
+          <group key={`tch${i}`} position={p}>
+            {/* Iron bracket */}
+            <mesh position={[0, -0.2, 0.18]}>
+              <boxGeometry args={[0.08, 0.5, 0.08]} />
+              <meshStandardMaterial color="#13090d" roughness={0.95} />
+            </mesh>
+            {/* Sconce bowl */}
+            <mesh position={[0, 0.05, 0.25]}>
+              <sphereGeometry args={[0.16, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+              <meshStandardMaterial color="#0c0814" roughness={0.9} />
+            </mesh>
+            {/* Flame core (emissive sphere) */}
+            <mesh position={[0, 0.3 + flick * 0.06, 0.3]} scale={[1, 1.4 * flick, 1]}>
+              <sphereGeometry args={[0.14, 14, 14]} />
+              <meshBasicMaterial color="#bae6fd" transparent opacity={0.92} toneMapped={false} />
+            </mesh>
+            <mesh position={[0, 0.34 + flick * 0.05, 0.3]} scale={[0.55, 1.1 * flick, 0.55]}>
+              <sphereGeometry args={[0.14, 12, 12]} />
+              <meshBasicMaterial color="#f0f9ff" transparent opacity={0.95} toneMapped={false} />
+            </mesh>
+            {/* Cyan halo point-light */}
+            <pointLight position={[0, 0.3, 0.6]} intensity={1.8 * flick} color="#38bdf8" distance={9} />
+          </group>
+        );
+      })}
+
+      {/* Throne (dark stone seat behind player on -X side) */}
+      <group position={[-3.5, -0.5, 0]}>
         {/* Base */}
-        <mesh position={[0, 0, 0]}>
-          <boxGeometry args={[2.4, 0.4, 2.4]} />
-          <meshStandardMaterial color="#2a1840" roughness={0.95} />
+        <mesh position={[0, 0.3, 0]}>
+          <boxGeometry args={[2.4, 0.6, 2.4]} />
+          <meshStandardMaterial color="#1a0e2e" roughness={0.95} />
         </mesh>
         {/* Seat */}
-        <mesh position={[0, 0.6, 0]}>
+        <mesh position={[0, 1.1, 0]}>
           <boxGeometry args={[2.0, 0.8, 2.0]} />
-          <meshStandardMaterial color="#3a2255" roughness={0.9} />
+          <meshStandardMaterial color="#2a1840" roughness={0.9} />
         </mesh>
         {/* Backrest */}
-        <mesh position={[0, 2.0, -0.9]}>
-          <boxGeometry args={[2.0, 3.5, 0.3]} />
-          <meshStandardMaterial color="#3a2255" roughness={0.9} />
+        <mesh position={[0, 2.6, -0.9]}>
+          <boxGeometry args={[2.0, 3.8, 0.3]} />
+          <meshStandardMaterial color="#2a1840" roughness={0.9} />
         </mesh>
-        {/* Crown tips on backrest */}
+        {/* Crown tips on backrest — keep purple emissive glow for the menace */}
         {[-0.7, 0, 0.7].map((x, i) => (
-          <mesh key={i} position={[x, 4.0, -0.9]}>
-            <coneGeometry args={[0.18, 0.5, 6]} />
-            <meshStandardMaterial color="#7c3aed" emissive="#3b0764" emissiveIntensity={0.6} />
+          <mesh key={i} position={[x, 4.7, -0.9]}>
+            <coneGeometry args={[0.18, 0.55, 6]} />
+            <meshStandardMaterial color="#7c3aed" emissive="#3b0764" emissiveIntensity={0.8} />
           </mesh>
         ))}
         {/* Armrests */}
-        <mesh position={[-1.1, 1.3, 0]}>
+        <mesh position={[-1.1, 1.85, 0]}>
           <boxGeometry args={[0.3, 1.0, 2.0]} />
-          <meshStandardMaterial color="#3a2255" roughness={0.9} />
+          <meshStandardMaterial color="#2a1840" roughness={0.9} />
         </mesh>
-        <mesh position={[1.1, 1.3, 0]}>
+        <mesh position={[1.1, 1.85, 0]}>
           <boxGeometry args={[0.3, 1.0, 2.0]} />
-          <meshStandardMaterial color="#3a2255" roughness={0.9} />
+          <meshStandardMaterial color="#2a1840" roughness={0.9} />
         </mesh>
       </group>
 
-      {/* Pillars */}
-      {[-7, 7].map((x) => (
-        <group key={x}>
-          {[-3, 3].map((z) => (
-            <mesh key={z} position={[x, 2, z]}>
-              <cylinderGeometry args={[0.4, 0.5, 5, 12]} />
-              <meshStandardMaterial color="#241038" roughness={0.95} />
-            </mesh>
-          ))}
+      {/* Hallway pillars — arched columns with capital + base, on both sides */}
+      {[-8, -4, 4, 8].map((x) => (
+        <group key={x} position={[x, 0, -2.5]}>
+          {/* Shaft */}
+          <mesh position={[0, 2.5, 0]}>
+            <cylinderGeometry args={[0.35, 0.42, 5.5, 14]} />
+            <meshStandardMaterial color="#0e0628" roughness={0.95} />
+          </mesh>
+          {/* Capital */}
+          <mesh position={[0, 5.4, 0]}>
+            <boxGeometry args={[1.0, 0.3, 1.0]} />
+            <meshStandardMaterial color="#160a30" roughness={0.95} />
+          </mesh>
+          {/* Base */}
+          <mesh position={[0, -0.35, 0]}>
+            <boxGeometry args={[0.95, 0.25, 0.95]} />
+            <meshStandardMaterial color="#070217" roughness={0.95} />
+          </mesh>
         </group>
       ))}
 
-      {/* Player */}
-      <PlayerAvatar
-        position={[0, 0.4, 0]}
+      {/* Cold mist drifting along the floor (matches in-game atmosphere) */}
+      {Array.from({ length: 6 }, (_, i) => i).map((i) => {
+        const mx = ((i * 4.5 + globalT * 0.6) % 18) - 9;
+        const my = -0.48 + Math.sin(globalT * 0.7 + i) * 0.05;
+        return (
+          <mesh key={`flm${i}`} position={[mx, my, 1 + (i % 3) * 0.6]}>
+            <sphereGeometry args={[0.9, 12, 8]} />
+            <meshBasicMaterial color="#38bdf8" transparent opacity={0.05} toneMapped={false} />
+          </mesh>
+        );
+      })}
+
+      {/* Player — the OG orange slime, planted on the floor */}
+      <SlimeAvatar
+        position={[0, -0.34, 0]}
         facing={facing}
         eyeGlow={eyeGlow}
         haloOpacity={haloOpacity}
         haloPulse={haloPulse}
         dustProgress={dustProgress}
+        time={globalT}
       />
 
       {/* Dust particles when crumbling */}
-      {stage === "dust" && <DustParticles progress={dustProgress} origin={[0, 0.4, 0]} />}
+      {stage === "dust" && <DustParticles progress={dustProgress} origin={[0, 0, 0]} />}
 
       {/* Void Mist */}
       {mistDensity > 0.01 && <VoidMist density={mistDensity} x={mistX} />}
@@ -406,15 +562,16 @@ function FlashbackScene({ stageT }: { stageT: number }) {
         <planeGeometry args={[60, 60]} />
         <meshBasicMaterial color="#ffffff" />
       </mesh>
-      {/* Silhouette player facing camera */}
-      <PlayerAvatar
-        position={[0, 0.4, 0]}
+      {/* Silhouette slime facing camera */}
+      <SlimeAvatar
+        position={[0, -0.34, 0]}
         facing={Math.PI}
         eyeGlow={0}
         haloOpacity={0}
         haloPulse={0}
         dustProgress={0}
         silhouette
+        time={stageT * 3}
       />
     </>
   );
