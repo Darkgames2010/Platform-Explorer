@@ -153,6 +153,152 @@ function drawLevelBackground(
     }
   }
 
+  // ── VOID CASTLE (level -2) — long stone hallway lit by blue torches ───────
+  if (levelId === -2) {
+    // Stone wall back-plane: vertical gradient — darker top & bottom, lit middle
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, ch);
+    wallGrad.addColorStop(0,    "#040108");
+    wallGrad.addColorStop(0.40, "#0a0420");
+    wallGrad.addColorStop(0.55, "#0e0628");
+    wallGrad.addColorStop(0.85, "#04010c");
+    wallGrad.addColorStop(1,    "#020006");
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, 0, cw, ch);
+
+    // Stone-block masonry: horizontal mortar lines + staggered vertical seams
+    ctx.save();
+    ctx.strokeStyle = "rgba(80,60,110,0.10)";
+    ctx.lineWidth = 1;
+    const rowH = 38;
+    const colW = 120;
+    const camOff = (cameraX * 0.35) % colW;
+    for (let y = 14; y < ch - 60; y += rowH) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke();
+      const rowIdx = ((y - 14) / rowH) | 0;
+      const stagger = rowIdx % 2 === 0 ? 0 : colW / 2;
+      for (let x = -colW + stagger - camOff; x < cw + colW; x += colW) {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + rowH); ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Receding arched pillars — parallax pillars line both sides of the hall
+    for (let i = 0; i < 10; i++) {
+      const worldX = i * 230 - 80;
+      const sx = worldX - cameraX * 0.55;
+      const pillarW = 48;
+      if (sx + pillarW < -20 || sx > cw + 20) continue;
+      ctx.save();
+      const pg = ctx.createLinearGradient(sx, 0, sx + pillarW, 0);
+      pg.addColorStop(0,   "rgba(4,2,12,0)");
+      pg.addColorStop(0.4, "rgba(22,12,44,0.70)");
+      pg.addColorStop(0.5, "rgba(30,18,58,0.80)");
+      pg.addColorStop(0.6, "rgba(22,12,44,0.70)");
+      pg.addColorStop(1,   "rgba(4,2,12,0)");
+      ctx.fillStyle = pg;
+      ctx.fillRect(sx, 70, pillarW, ch - 130);
+      // Arched capital
+      ctx.fillStyle = "rgba(24,14,48,0.75)";
+      ctx.beginPath();
+      ctx.moveTo(sx - 8, 92);
+      ctx.quadraticCurveTo(sx + pillarW / 2, 38, sx + pillarW + 8, 92);
+      ctx.lineTo(sx + pillarW + 8, 110);
+      ctx.lineTo(sx - 8, 110);
+      ctx.closePath();
+      ctx.fill();
+      // Base block
+      ctx.fillStyle = "rgba(14,8,30,0.85)";
+      ctx.fillRect(sx - 6, ch - 80, pillarW + 12, 18);
+      ctx.restore();
+    }
+
+    // Blue wall torches at world-spaced positions along the hall
+    const torchSpacing = 240;
+    const torchYWall   = ch - 230;
+    const torchWorldStart = 130;
+    for (let i = 0; i < 8; i++) {
+      const worldX = torchWorldStart + i * torchSpacing;
+      const sx = worldX - cameraX;
+      if (sx < -100 || sx > cw + 100) continue;
+
+      // Wall-light halo (drawn first so flame & sconce overlay it)
+      ctx.save();
+      const halo = ctx.createRadialGradient(sx, torchYWall - 8, 4, sx, torchYWall - 8, 150);
+      halo.addColorStop(0,   "rgba(56,189,248,0.32)");
+      halo.addColorStop(0.45,"rgba(56,189,248,0.12)");
+      halo.addColorStop(1,   "rgba(56,189,248,0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(sx, torchYWall - 8, 150, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Floor light pool beneath
+      ctx.save();
+      const pool = ctx.createRadialGradient(sx, ch - 60, 4, sx, ch - 60, 120);
+      pool.addColorStop(0,   "rgba(56,189,248,0.26)");
+      pool.addColorStop(0.5, "rgba(56,189,248,0.08)");
+      pool.addColorStop(1,   "rgba(56,189,248,0)");
+      ctx.fillStyle = pool;
+      ctx.beginPath(); ctx.ellipse(sx, ch - 60, 120, 20, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Iron bracket (peg into wall)
+      ctx.save();
+      ctx.fillStyle = "#13090d";
+      ctx.fillRect(sx - 3, torchYWall + 2, 6, 26);
+      // Sconce bowl
+      ctx.fillStyle = "#0c0814";
+      ctx.beginPath(); ctx.ellipse(sx, torchYWall, 11, 5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#2c2238"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(sx, torchYWall, 11, 5, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      // Flickering blue flame
+      const flick = 0.82 + 0.18 * Math.sin(time * 8 + i * 1.3) + 0.08 * Math.sin(time * 13 + i * 2.1);
+      const fh = 30 * flick;
+      const fw = 9 * (0.9 + 0.1 * Math.sin(time * 11 + i));
+      ctx.save();
+      ctx.shadowColor = "#38bdf8"; ctx.shadowBlur = 26 * flick;
+      const flameGrad = ctx.createRadialGradient(sx, torchYWall - fh * 0.45, 1, sx, torchYWall - fh * 0.45, fh);
+      flameGrad.addColorStop(0,   "rgba(240,249,255,0.98)");
+      flameGrad.addColorStop(0.30,"rgba(186,230,253,0.90)");
+      flameGrad.addColorStop(0.60,"rgba(56,189,248,0.65)");
+      flameGrad.addColorStop(1,   "rgba(14,116,180,0)");
+      ctx.fillStyle = flameGrad;
+      ctx.beginPath();
+      ctx.ellipse(sx, torchYWall - fh * 0.55, fw, fh * 0.95, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Hot core
+      ctx.fillStyle = "#f0f9ff";
+      ctx.beginPath();
+      ctx.ellipse(sx, torchYWall - fh * 0.40, fw * 0.32, fh * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Rising embers from the flame
+      for (let e = 0; e < 3; e++) {
+        const phase = (time * 0.7 + i * 0.41 + e * 0.33) % 1;
+        const ex = sx + Math.sin(time * 1.8 + i + e) * 6;
+        const ey = torchYWall - 20 - phase * 70;
+        const ea = (1 - phase) * 0.7;
+        ctx.save();
+        ctx.fillStyle = `rgba(186,230,253,${ea})`;
+        ctx.shadowColor = "#38bdf8"; ctx.shadowBlur = 6;
+        ctx.beginPath(); ctx.arc(ex, ey, 1.2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Cold mist drifting along the floor
+    for (let i = 0; i < 7; i++) {
+      const mx = ((i * 247 + time * 22) % (cw + 360)) - 180;
+      const my = ch - 60 - 6 + Math.sin(time * 0.7 + i) * 4;
+      ctx.save();
+      ctx.fillStyle = `rgba(56,189,248,${0.04 + 0.03 * Math.sin(time + i)})`;
+      ctx.beginPath(); ctx.ellipse(mx, my, 130, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
   // ── TUTORIAL (level 0) ────────────────────────────────────────────────────────
   if (levelId === 0) {
     const px  = cameraX * 0.12;
@@ -1712,25 +1858,65 @@ function drawVoidReaper(ctx: CanvasRenderingContext2D, time: number, cx: number,
   ctx.beginPath(); ctx.ellipse(cx, headCy + 4, 30, 26, 0, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 
-  // ── Two glowing white eyes inside the void ─────────────────────────────────
-  const eyeY = headCy;
-  const eyeFlicker = 0.85 + 0.15 * Math.sin(time * 6.3);
+  // ── Eyes — narrow angry slits glaring from beneath the hood ───────────────
+  const eyeY = headCy + 2;
+  const eyeFlicker = 0.88 + 0.12 * Math.sin(time * 6.3);
+  // Occasional sharp twitch for unsettling menace
+  const twitchActive = ((time * 0.27) % 1) > 0.94;
+  const intensity = eyeFlicker * (twitchActive ? 1.55 : 1);
+
   for (const side of [-1, 1] as const) {
-    // Outer halo
+    const ex = cx + side * 12;
+    // Outer halo — soft icy glow spilling from the slit
     ctx.save();
-    ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 22 * eyeFlicker;
-    ctx.fillStyle = `rgba(255,255,255,${0.18 * eyeFlicker})`;
-    ctx.beginPath(); ctx.arc(cx + side * 11, eyeY, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowColor = "#bae6fd"; ctx.shadowBlur = 22 * intensity;
+    ctx.fillStyle = `rgba(186,230,253,${0.16 * intensity})`;
+    ctx.beginPath(); ctx.arc(ex, eyeY, 11, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-    // Eye core
+    // Angry slit — narrow capsule tilted so outer edge points DOWN (angry glare)
     ctx.save();
-    ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 12 * eyeFlicker;
-    const eyeGrad = ctx.createRadialGradient(cx + side * 11, eyeY, 0, cx + side * 11, eyeY, 5);
-    eyeGrad.addColorStop(0, "#ffffff");
-    eyeGrad.addColorStop(0.55, "#e9d5ff");
-    eyeGrad.addColorStop(1, "rgba(167,139,250,0)");
-    ctx.fillStyle = eyeGrad;
-    ctx.beginPath(); ctx.arc(cx + side * 11, eyeY, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(ex, eyeY);
+    ctx.rotate(side * 0.24);
+    ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 14 * intensity;
+    const slitGrad = ctx.createLinearGradient(-9, 0, 9, 0);
+    slitGrad.addColorStop(0,    "rgba(125,211,252,0.55)");
+    slitGrad.addColorStop(0.5,  "#ffffff");
+    slitGrad.addColorStop(1,    "rgba(125,211,252,0.55)");
+    ctx.fillStyle = slitGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 9, 1.6 + 0.7 * intensity, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Hot pinpoint pupil — the bit that's actually staring at you
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(0, 0, 1.2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // Heavy hooded brow — peaked in the middle, sweeps down over the outer
+  // corners of the eyes. Drawn AFTER the slits so it lids them slightly,
+  // giving the passive-aggressive "I'm watching you and judging" look.
+  ctx.save();
+  ctx.fillStyle = "rgba(0,0,0,0.92)";
+  ctx.beginPath();
+  ctx.moveTo(cx - 26, eyeY - 1);                              // outer left, lid edge
+  ctx.quadraticCurveTo(cx - 12, eyeY - 10, cx, eyeY - 11);    // up to peak
+  ctx.quadraticCurveTo(cx + 12, eyeY - 10, cx + 26, eyeY - 1);// down to outer right
+  ctx.lineTo(cx + 26, eyeY - 7);
+  ctx.quadraticCurveTo(cx, eyeY - 16, cx - 26, eyeY - 7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Slim trailing tear-streaks of light dripping below each eye
+  for (const side of [-1, 1] as const) {
+    const ex = cx + side * 12;
+    ctx.save();
+    ctx.shadowColor = "#bae6fd"; ctx.shadowBlur = 8;
+    const trail = ctx.createLinearGradient(ex, eyeY + 3, ex, eyeY + 18);
+    trail.addColorStop(0, `rgba(186,230,253,${0.55 * intensity})`);
+    trail.addColorStop(1, "rgba(186,230,253,0)");
+    ctx.fillStyle = trail;
+    ctx.fillRect(ex - 0.7, eyeY + 3, 1.4, 15);
     ctx.restore();
   }
 
@@ -1746,42 +1932,134 @@ function drawVoidReaper(ctx: CanvasRenderingContext2D, time: number, cx: number,
   }
   ctx.restore();
 
-  // ── Scythe ─────────────────────────────────────────────────────────────────
-  const scytheBaseX = handX + 4, scytheBaseY = handY + 4;
-  const scytheTopX  = scytheBaseX + 6, scytheTopY = topY - 30;
-  // Shaft
+  // ── Scythe — a proper reaper's weapon ──────────────────────────────────────
+  // Long curved bone-dark shaft running from below the hand up past the hood,
+  // wrapped grip, skull pommel at the base, iron ferrule below a hooked blade.
+  const shaftBotX = handX + 4,  shaftBotY = feetY - 4;
+  const shaftTopX = handX + 16, shaftTopY = topY - 44;
+  const shaftMidX = (shaftBotX + shaftTopX) / 2 + 5;        // slight outward bow
+  const shaftMidY = (shaftBotY + shaftTopY) / 2;
+
+  // Shaft — dark wood, slightly curved
   ctx.save();
-  ctx.strokeStyle = "#3b2410"; ctx.lineWidth = 4; ctx.lineCap = "round";
-  ctx.shadowColor = "#000"; ctx.shadowBlur = 6;
-  ctx.beginPath(); ctx.moveTo(scytheBaseX, feetY - 20);
-  ctx.lineTo(scytheTopX, scytheTopY); ctx.stroke();
-  // Shaft highlight
-  ctx.strokeStyle = "#6b4423"; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(scytheBaseX + 1, feetY - 22);
-  ctx.lineTo(scytheTopX + 1, scytheTopY + 2); ctx.stroke();
+  ctx.shadowColor = "#000"; ctx.shadowBlur = 8;
+  ctx.strokeStyle = "#1a0f08"; ctx.lineWidth = 6; ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(shaftBotX, shaftBotY);
+  ctx.quadraticCurveTo(shaftMidX, shaftMidY, shaftTopX, shaftTopY);
+  ctx.stroke();
+  // Wood-grain highlight
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#4a2f1a"; ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(shaftBotX + 1, shaftBotY - 2);
+  ctx.quadraticCurveTo(shaftMidX + 1, shaftMidY - 2, shaftTopX + 1, shaftTopY + 2);
+  ctx.stroke();
   ctx.restore();
 
-  // Blade — curved crescent
+  // Skull pommel at the base of the shaft
+  const pomX = shaftBotX, pomY = shaftBotY + 5;
   ctx.save();
-  ctx.translate(scytheTopX, scytheTopY);
-  ctx.shadowColor = "#a78bfa"; ctx.shadowBlur = 14;
-  const bladeGrad = ctx.createLinearGradient(0, 0, 70, -20);
-  bladeGrad.addColorStop(0, "#e9d5ff");
-  bladeGrad.addColorStop(0.5, "#c4b5fd");
-  bladeGrad.addColorStop(1, "#7c3aed");
-  ctx.fillStyle = bladeGrad;
+  ctx.shadowColor = "#a78bfa"; ctx.shadowBlur = 6;
+  ctx.fillStyle = "#d4d4d8";
+  ctx.beginPath(); ctx.arc(pomX, pomY, 4.8, 0, Math.PI * 2); ctx.fill();
+  // Jaw line
+  ctx.fillStyle = "#a8a8b0";
+  ctx.fillRect(pomX - 3.5, pomY + 2, 7, 2.5);
+  // Eye sockets
+  ctx.fillStyle = "#02000a";
+  ctx.beginPath(); ctx.arc(pomX - 1.7, pomY - 0.5, 1.2, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(pomX + 1.7, pomY - 0.5, 1.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  // Wrapped leather grip near the boss's hand
+  const gripCx = handX + 9, gripCy = handY + 2;
+  ctx.save();
+  ctx.fillStyle = "#0a0608";
+  ctx.beginPath(); ctx.ellipse(gripCx, gripCy, 4.8, 11, 0.18, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#2a1f30"; ctx.lineWidth = 0.7;
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath();
+    ctx.moveTo(gripCx - 5, gripCy + i * 3.6);
+    ctx.lineTo(gripCx + 5, gripCy + i * 3.6 + 1.2);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Iron ferrule binding the blade to the shaft
+  ctx.save();
+  ctx.shadowColor = "#a78bfa"; ctx.shadowBlur = 4;
+  ctx.fillStyle = "#3a3a4a";
+  ctx.beginPath(); ctx.ellipse(shaftTopX, shaftTopY + 8, 5.5, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#a78bfa"; ctx.lineWidth = 0.9;
+  ctx.beginPath(); ctx.ellipse(shaftTopX, shaftTopY + 8, 5.5, 3.2, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+
+  // Counter-spike — downward thorn at the back of the blade base
+  ctx.save();
+  ctx.shadowColor = "#bae6fd"; ctx.shadowBlur = 5;
+  ctx.fillStyle = "#d4d4d8";
   ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(40, -8, 78, -6);            // outer curve
-  ctx.quadraticCurveTo(46, 10, 4, 12);             // inner curve
+  ctx.moveTo(shaftTopX - 2, shaftTopY + 8);
+  ctx.lineTo(shaftTopX - 11, shaftTopY + 18);
+  ctx.lineTo(shaftTopX + 1, shaftTopY + 12);
   ctx.closePath();
   ctx.fill();
-  // Cutting edge highlight
-  ctx.strokeStyle = "rgba(255,255,255,0.6)"; ctx.lineWidth = 1.5;
+  ctx.restore();
+
+  // ── Blade — large swept crescent with a hooked tip ────────────────────────
+  ctx.save();
+  ctx.translate(shaftTopX, shaftTopY);
+  ctx.shadowColor = "#bae6fd"; ctx.shadowBlur = 18;
+  // Blade backbone — dark steel with violet sheen
+  const bladeBody = ctx.createLinearGradient(0, 0, 60, -50);
+  bladeBody.addColorStop(0,   "#1a1028");
+  bladeBody.addColorStop(0.5, "#2a1845");
+  bladeBody.addColorStop(1,   "#3d2360");
+  ctx.fillStyle = bladeBody;
   ctx.beginPath();
-  ctx.moveTo(2, -1);
-  ctx.quadraticCurveTo(42, -9, 78, -7);
+  ctx.moveTo(0, 6);                                       // base at ferrule
+  ctx.quadraticCurveTo(24, -10, 56, -34);                 // outer (spine) curve up
+  ctx.quadraticCurveTo(86, -52, 102, -34);                // arc over to tip
+  ctx.lineTo(96, -22);                                    // hooked tip curling back
+  ctx.quadraticCurveTo(74, -30, 54, -18);                 // inner cutting curve
+  ctx.quadraticCurveTo(28, 0, 0, 12);                     // back down to base
+  ctx.closePath();
+  ctx.fill();
+
+  // Spine highlight
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "rgba(196,165,250,0.55)"; ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(4, 4);
+  ctx.quadraticCurveTo(26, -12, 56, -34);
+  ctx.quadraticCurveTo(86, -52, 100, -34);
   ctx.stroke();
+
+  // Cutting edge — hot white-blue glowing line
+  ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 14;
+  ctx.strokeStyle = "rgba(255,255,255,0.98)"; ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(0, 10);
+  ctx.quadraticCurveTo(28, -2, 54, -18);
+  ctx.quadraticCurveTo(74, -30, 96, -22);
+  ctx.stroke();
+  // Cooler underglow on the edge
+  ctx.shadowColor = "#38bdf8"; ctx.shadowBlur = 10;
+  ctx.strokeStyle = "rgba(186,230,253,0.7)"; ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(2, 11);
+  ctx.quadraticCurveTo(28, -1, 54, -17);
+  ctx.quadraticCurveTo(74, -29, 96, -21);
+  ctx.stroke();
+
+  // Faint runic etchings along the blade body
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "rgba(186,230,253,0.55)";
+  ctx.font = "bold 7px serif";
+  ctx.fillText("ψ", 36, -16);
+  ctx.fillText("†", 58, -28);
+  ctx.fillText("Ω", 78, -38);
   ctx.restore();
 
   // ── Drifting embers/sparks rising around him ───────────────────────────────
