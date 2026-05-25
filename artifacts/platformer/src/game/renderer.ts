@@ -1161,11 +1161,6 @@ export function renderGame(
     drawGoalPortal(ctx, gx, gy, time, theme, completed, completionTimer, false, 0);
   }
 
-  // Ground crack (phases 2+3) — drawn in world space
-  if (levelId === 6 && (glitchPhase === 2 || glitchPhase === 3) && crackProgress > 0) {
-    drawGroundCrack(ctx, crackProgress, state.worldWidth, canvasHeight, cameraX, canvasWidth, time);
-  }
-
   // Coins
   for (const coin of coins) {
     if (coin.collected) continue;
@@ -1727,21 +1722,6 @@ export function renderGame(
 
   // Voice line overlays are now rendered as React cutscene overlays in Game.tsx
 
-  // Screen glitch (phase 1 build-up)
-  if (levelId === 6 && glitchPhase === 1 && glitchTimer > 0) {
-    const intensity = Math.pow(1 - glitchTimer / 1.4, 0.6);
-    drawScreenGlitch(ctx, intensity, canvasWidth, canvasHeight);
-  }
-  // Phase 2+: persistent glitch flicker on crack appearance
-  if (levelId === 6 && glitchPhase === 2 && crackProgress < 0.3) {
-    drawScreenGlitch(ctx, 0.4, canvasWidth, canvasHeight);
-  }
-
-  // Error message overlay — phases 1, 2, 3
-  if (levelId === 6 && glitchPhase >= 1 && glitchPhase <= 3) {
-    drawErrorOverlay(ctx, glitchPhase, glitchTimer ?? 0, crackProgress, canvasWidth, canvasHeight, time);
-  }
-
   // Dash flash — brief white streak on activation
   if (player.isDashing && player.dashTimer > DASH_DURATION * 0.75) {
     const flashAlpha = (player.dashTimer / DASH_DURATION - 0.75) / 0.25;
@@ -1754,36 +1734,6 @@ export function renderGame(
 
   // Completion overlay
   if (completed) {
-    // Level 6: void-fall cinematic replaces normal completion UI
-    if (levelId === 6) {
-      const darkness = state.crackProgress ?? 0;
-      // Full-screen darkness rising in
-      if (darkness > 0) {
-        ctx.save();
-        ctx.globalAlpha = darkness;
-        ctx.fillStyle = "#000000";
-        ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-        ctx.globalAlpha = 1;
-        ctx.restore();
-      }
-      // "TELEPORT INTERRUPTED" text at mid-darkness
-      if (darkness > 0.25 && darkness < 0.95) {
-        const textAlpha = Math.min(1, (darkness - 0.25) / 0.25) * Math.min(1, (0.95 - darkness) / 0.2);
-        ctx.save();
-        ctx.globalAlpha = textAlpha;
-        ctx.textAlign = "center";
-        ctx.font = "bold 18px monospace";
-        ctx.fillStyle = "#ff2244";
-        ctx.shadowColor = "#ff2244"; ctx.shadowBlur = 14;
-        ctx.fillText("TELEPORT INTERRUPTED", canvasWidth / 2, canvasHeight / 2 - 12);
-        ctx.shadowBlur = 0;
-        ctx.font = "12px monospace";
-        ctx.fillStyle = "#ff8899";
-        ctx.fillText("ERROR: DESTINATION CORRUPTED", canvasWidth / 2, canvasHeight / 2 + 14);
-        ctx.globalAlpha = 1;
-        ctx.restore();
-      }
-    } else {
     const overlayT = Math.max(0, Math.min((completionTimer - 0.7) / 0.5, 1));
     if (overlayT > 0) {
       ctx.fillStyle = `rgba(0,0,0,${0.6 * overlayT})`;
@@ -1813,7 +1763,6 @@ export function renderGame(
       ctx.fillStyle = `rgba(255,255,255,${flashAlpha * 0.85})`;
       ctx.fillRect(0, 0, canvasWidth, canvasHeight);
     }
-  } // end else (normal levels)
   } // end if (completed)
 }
 
@@ -2935,197 +2884,6 @@ function drawGlitchEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number) 
   ctx.strokeStyle = `rgba(${glitch > 0 ? "204,0,255" : "0,255,204"},0.55)`; ctx.lineWidth = 1.5; ctx.stroke();
 }
 
-function drawErrorOverlay(
-  ctx: CanvasRenderingContext2D,
-  glitchPhase: number,
-  glitchTimer: number,
-  crackProgress: number,
-  w: number,
-  h: number,
-  time: number
-) {
-  // Phase 1: flicker in as glitch timer runs down
-  // Phase 2+: fully visible, flickers with crack
-  let alpha = 0;
-  if (glitchPhase === 1) {
-    alpha = Math.pow(1 - glitchTimer / 1.4, 1.2) * 0.92;
-  } else if (glitchPhase === 2 || glitchPhase === 3) {
-    alpha = 0.88 + 0.07 * Math.sin(time * 18);
-  }
-  if (alpha <= 0.02) return;
-
-  const bw = Math.min(500, w * 0.85);
-  const bh = 210;
-  const bx = (w - bw) / 2;
-  const by = (h - bh) / 2 - 20;
-
-  ctx.save();
-  ctx.globalAlpha = alpha;
-
-  // Terminal background
-  ctx.fillStyle = "#000000";
-  ctx.fillRect(bx, by, bw, bh);
-  ctx.strokeStyle = "#ff0033";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(bx, by, bw, bh);
-
-  // Scanline overlay
-  ctx.globalAlpha = alpha * 0.06;
-  for (let y = by; y < by + bh; y += 3) {
-    ctx.fillStyle = "#ff0033";
-    ctx.fillRect(bx, y, bw, 1);
-  }
-  ctx.globalAlpha = alpha;
-
-  // Title bar
-  ctx.fillStyle = "#ff0033";
-  ctx.fillRect(bx, by, bw, 28);
-  ctx.fillStyle = "#000000";
-  ctx.font = "bold 13px monospace";
-  ctx.textAlign = "left";
-  ctx.fillText("  SYSTEM ERROR  —  PORTAL_DAEMON", bx + 6, by + 18);
-
-  // Blinking cursor-style block at top-right
-  if (Math.sin(time * 8) > 0) {
-    ctx.fillStyle = "#ff0033";
-    ctx.fillRect(bx + bw - 22, by + 7, 12, 14);
-  }
-
-  // Error body
-  const lines = [
-    { text: "FATAL: DIMENSION_BREACH_DETECTED", color: "#ff3333" },
-    { text: "", color: "" },
-    { text: "  PORTAL_STABILITY ........  0%", color: "#ff6666" },
-    { text: "  REALITY_INTEGRITY ..  COMPROMISED", color: "#ff6666" },
-    { text: "  SPACETIME_LOCK .....  FAILED", color: "#ff6666" },
-    { text: "", color: "" },
-    { text: "  WARNING: GROUND INTEGRITY LOST", color: "#ffaa00" },
-    { text: "  INITIATING EMERGENCY COLLAPSE...", color: "#ff3333" },
-  ];
-  ctx.textAlign = "left";
-  lines.forEach((l, i) => {
-    if (!l.text) return;
-    ctx.font = i === 0 ? "bold 13px monospace" : "12px monospace";
-    ctx.fillStyle = l.color;
-    ctx.fillText(l.text, bx + 14, by + 46 + i * 18);
-  });
-
-  // Glitchy horizontal tear across box
-  if (Math.sin(time * 22) > 0.5) {
-    ctx.globalAlpha = alpha * 0.35;
-    ctx.fillStyle = "#ff0033";
-    const tearY = by + 28 + Math.floor(Math.random() * bh);
-    ctx.fillRect(bx, tearY, bw, 2);
-  }
-
-  ctx.globalAlpha = 1;
-  ctx.restore();
-}
-
-function drawScreenGlitch(
-  ctx: CanvasRenderingContext2D,
-  intensity: number,
-  w: number,
-  h: number
-) {
-  if (intensity <= 0) return;
-  ctx.save();
-  // Horizontal scan bands with x-offset
-  const numBands = Math.floor(intensity * 10);
-  for (let i = 0; i < numBands; i++) {
-    const by = Math.floor(Math.random() * h);
-    const bh = Math.floor(Math.random() * 14 + 4);
-    const bx = (Math.random() - 0.5) * 36 * intensity;
-    ctx.globalAlpha = intensity * 0.65;
-    try { ctx.drawImage(ctx.canvas, 0, by, w, bh, bx, by, w, bh); } catch {}
-  }
-  // Color noise lines
-  ctx.globalAlpha = intensity * 0.12;
-  for (let i = 0; i < 5; i++) {
-    ctx.fillStyle = i % 2 === 0 ? "#ff0088" : "#00ffcc";
-    ctx.fillRect(0, Math.random() * h, w, Math.random() * 6 + 2);
-  }
-  // Static pixels
-  ctx.globalAlpha = intensity * 0.4;
-  const px = Math.floor(80 * intensity);
-  for (let i = 0; i < px; i++) {
-    ctx.fillStyle = Math.random() > 0.5 ? "#ffffff" : "#cc00ff";
-    ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
-  }
-  ctx.globalAlpha = 1;
-  ctx.restore();
-}
-
-function drawGroundCrack(
-  ctx: CanvasRenderingContext2D,
-  progress: number,
-  _worldWidth: number,
-  canvasHeight: number,
-  _cameraX: number,
-  canvasWidth: number,
-  time: number
-) {
-  const groundY = canvasHeight - 60;
-  const voidDepth = progress * 90;
-  if (progress <= 0) return;
-
-  ctx.save();
-
-  // Full-width purple void rising from the bottom
-  const voidGrad = ctx.createLinearGradient(0, groundY, 0, groundY + voidDepth + 30);
-  voidGrad.addColorStop(0,   "rgba(160,0,255,1)");
-  voidGrad.addColorStop(0.5, "rgba(70,0,140,0.95)");
-  voidGrad.addColorStop(1,   "rgba(0,0,0,0)");
-  ctx.fillStyle = voidGrad;
-  ctx.fillRect(0, groundY, canvasWidth, voidDepth + 30);
-
-  // Particles scattered across the full crack
-  ctx.globalAlpha = progress * 0.8;
-  for (let i = 0; i < 18; i++) {
-    const px = ((i * 173 + time * 22) % (canvasWidth + 40) + canvasWidth + 40) % (canvasWidth + 40);
-    const py = groundY + 6 + Math.sin(time * 2.5 + i) * voidDepth * 0.5;
-    ctx.fillStyle = i % 2 === 0 ? "#dd55ff" : "#ff44cc";
-    ctx.beginPath();
-    ctx.arc(px, py, 2 + (i % 3), 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-
-  // Full-width jagged crack line across the screen
-  const JAGS = [0, -6, 4, -10, 7, -3, 8, -12, 5, -7, 9, -4, 6, -8, 3, -5, 0];
-  const n = JAGS.length - 1;
-  ctx.beginPath();
-  ctx.moveTo(0, groundY + JAGS[0] * progress);
-  for (let i = 1; i <= n; i++) {
-    ctx.lineTo((i / n) * canvasWidth, groundY + JAGS[i] * progress);
-  }
-  // Outer glow
-  ctx.shadowColor = "#aa00ff";
-  ctx.shadowBlur = 24;
-  ctx.strokeStyle = `rgba(190,80,255,${progress * 0.6})`;
-  ctx.lineWidth = 12 + progress * 18;
-  ctx.stroke();
-  // Inner bright crack line
-  ctx.shadowColor = "#ffffff";
-  ctx.shadowBlur = 8;
-  ctx.strokeStyle = "#ee88ff";
-  ctx.lineWidth = 2 + progress * 4;
-  ctx.stroke();
-  ctx.shadowBlur = 0;
-
-  // Crumbling chunks along the full crack edge
-  ctx.fillStyle = "#8800cc";
-  ctx.shadowColor = "#cc00ff";
-  ctx.shadowBlur = 14;
-  const chunkCount = Math.floor(12 * progress) + 4;
-  for (let i = 0; i < chunkCount; i++) {
-    const ex = (i / (chunkCount - 1)) * canvasWidth;
-    const ey = groundY - 2 + Math.sin(time * 3.5 + i * 0.9) * 4 * progress;
-    ctx.fillRect(ex - 4, ey, 8, 5 + progress * 8);
-  }
-  ctx.shadowBlur = 0;
-  ctx.restore();
-}
 
 function drawGoalPortal(
   ctx: CanvasRenderingContext2D,

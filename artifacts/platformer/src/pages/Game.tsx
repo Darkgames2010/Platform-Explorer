@@ -6,7 +6,7 @@ import { LEVELS } from "@/game/levels";
 import type { Skin } from "@/game/skins";
 import { ABILITIES } from "@/game/abilities";
 import type { AbilityId } from "@/game/abilities";
-import { startLevelMusic, switchToIntenseMusic, startBossMusic, stopMusic } from "@/game/music";
+import { startLevelMusic, startBossMusic, stopMusic } from "@/game/music";
 import AbilityCutscene from "@/pages/AbilityCutscene";
 import type { Difficulty } from "@/game/difficulty";
 
@@ -511,13 +511,6 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, dif
     const t = setTimeout(() => onBack(), 2500);
     return () => clearTimeout(t);
   }, [hardcoreGameOver, onBack]);
-
-  // Level 6: switch to intense music the moment the portal glitch triggers
-  useEffect(() => {
-    if (levelId === 6 && (gameState?.glitchPhase ?? 0) >= 1) {
-      switchToIntenseMusic();
-    }
-  }, [levelId, gameState?.glitchPhase]);
 
   // Void Reaper boss (level -2): kick in dread-choir boss music when phase 2 starts.
   // Cut it back to silence once the voidChase begins (mist whispers should be the

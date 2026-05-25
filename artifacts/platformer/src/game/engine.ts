@@ -538,26 +538,6 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     const completionTimer = state.completionTimer + dt;
     const p = { ...state.player };
 
-    if (state.levelId === 6) {
-      // Teleport interrupted: brief float, then fall into void
-      const FALL_START = 0.35;
-      if (completionTimer < FALL_START) {
-        p.velX = 0; p.velY = -90;
-        p.y += p.velY * dt;
-      } else {
-        p.velY = Math.min((p.velY > 0 ? p.velY : 50) + 1100 * dt, 1100);
-        p.y += p.velY * dt;
-      }
-      const darkness = Math.min(1, Math.max(0, (completionTimer - FALL_START) / 1.4));
-      return {
-        ...state,
-        player: p,
-        completionTimer,
-        platforms: completionTimer > FALL_START ? [] : state.platforms,
-        crackProgress: darkness,
-      };
-    }
-
     if (state.completionTimer < 0.9) {
       p.velX = 0; p.velY = -60;
       p.y += p.velY * dt;
