@@ -175,9 +175,18 @@ export interface GameState {
   /** World-space centre of blink origin for this frame — null when not blinking */
   blinkOrigin: { x: number; y: number } | null;
   /** Void Reaper encounter state machine (level -2 only) */
-  bossPhase: "idle" | "dialogue" | "intro" | "fight" | "defeated";
+  bossPhase: "idle" | "dialogue" | "intro" | "fight" | "voidChase" | "defeated";
   /** Which dialogue line is currently being shown (0-indexed) */
   bossDialogueIndex: number;
+  /** ── Void Chase sequence (phase "voidChase") ────────────────────────────
+   *  Active once the Reaper vanishes. The arena expands, the floor is gone,
+   *  and a giant black mist sweeps right-to-left chasing the player. */
+  /** Current world-X of the right edge of the advancing mist wall. Anything
+   *  with x less than this gets swallowed (instant death for the player). */
+  voidMistX: number;
+  /** True once the player reaches the throne room platform — freezes player
+   *  and mist, awaiting the next cutscene. */
+  voidChaseReachedThrone: boolean;
   /** Void Reaper combatant state (level -2 only — placeholder values on other levels) */
   boss: BossState;
   /** Homing void orbs spawned by the Reaper. Can damage player or be led back into the boss. */

@@ -283,6 +283,93 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
       phase: 1, midDialogueIndex: -1, vanishTimer: 0, vanished: false,
     },
     voidOrbs: [], nextVoidOrbId: 0,
+    voidMistX: 0, voidChaseReachedThrone: false,
+  };
+}
+
+// ── Void Chase sequence constants ─────────────────────────────────────────
+/** World width of the expanded chase arena. The castle "expands" massively
+ *  once the Reaper vanishes. */
+const VOID_CHASE_WORLD_WIDTH = 12000;
+/** Mist creeps right at this speed (px/s). Slower than player run speed so
+ *  it's outrunnable — but punishing if you hesitate or miss a jump. */
+const VOID_CHASE_MIST_SPEED = 115;
+/** Initial mist X (off-screen left of the chase start). */
+const VOID_CHASE_MIST_START_X = -260;
+/** X of the chase-start platform (where the player is snapped). */
+const VOID_CHASE_PLAYER_START_X = 300;
+/** X where the throne room begins. */
+const VOID_CHASE_THRONE_X = 11380;
+
+/** Build the long parkour course of the void chase: a starting platform, a
+ *  staggered chain of small platforms across the expanded arena, and the
+ *  throne-room landing pad on the far right. Deterministic (sin-based) so
+ *  the layout is stable across respawns and replays. */
+function buildVoidChasePlatforms(ch: number): Platform[] {
+  const plats: Platform[] = [];
+  // Starting platform — wide and safe so the player can orient.
+  plats.push({ id: 9000, x: 220, y: ch - 200, width: 260, height: 20, color: "#1e1b4b" });
+  // Long chain of small platforms heading right. Heights vary smoothly.
+  let x = 540;
+  let pid = 9001;
+  while (x < VOID_CHASE_THRONE_X - 200) {
+    const dy = Math.sin(x * 0.0085) * 95 + Math.sin(x * 0.024) * 45;
+    const y = ch - 240 + dy;
+    const w = 78 + Math.floor(Math.abs(Math.sin(x * 0.011)) * 24);
+    const gap = 130 + Math.floor(Math.abs(Math.cos(x * 0.013)) * 55);
+    plats.push({ id: pid++, x, y, width: w, height: 18, color: "#312e81" });
+    x += w + gap;
+  }
+  // Throne room — large flat landing platform at the far right.
+  plats.push({
+    id: 9500, x: VOID_CHASE_THRONE_X, y: ch - 60,
+    width: VOID_CHASE_WORLD_WIDTH - VOID_CHASE_THRONE_X, height: 60,
+    color: "#1e1b4b",
+  });
+  return plats;
+}
+
+/** One-shot transition from the boss fight (boss vanished) into the void
+ *  chase: expands the world, blows away the floor, builds the parkour
+ *  course, snaps the player to the start, and arms the mist. Called from
+ *  updateGame the moment `boss.vanished` is true while bossPhase === "fight". */
+function startVoidChase(state: GameState): GameState {
+  const ch = state.canvasHeight;
+  const platforms = buildVoidChasePlatforms(ch);
+  const startX = VOID_CHASE_PLAYER_START_X;
+  const startY = ch - 200 - PLAYER_HEIGHT;
+  const fresh = freshPlayer(startX, startY);
+  // Preserve the player's cooldowns so abilities aren't reset mid-encounter.
+  const p = state.player;
+  const player: Player = {
+    ...fresh,
+    dashCooldown: p.dashCooldown,
+    blinkCooldown: p.blinkCooldown,
+    godModeCooldown: p.godModeCooldown,
+    slamCooldown: p.slamCooldown,
+    vanishCooldown: p.vanishCooldown,
+    shieldCooldown: p.shieldCooldown,
+    shieldActive: p.shieldActive,
+  };
+  return {
+    ...state,
+    bossPhase: "voidChase",
+    worldWidth: VOID_CHASE_WORLD_WIDTH,
+    platforms,
+    coins: [], totalCoins: 0, collectedCoins: 0,
+    checkpointCoins: [], checkpointCollectedCoins: 0,
+    enemies: [], checkpoints: [],
+    lavaVents: [], iceVents: [],
+    fireballs: [], iceBalls: [], projectiles: [],
+    voidOrbs: [],
+    player,
+    respawnX: startX, respawnY: startY,
+    voidMistX: VOID_CHASE_MIST_START_X,
+    voidChaseReachedThrone: false,
+    // Boss bar shows "VOID'S TRUE FORM" with full unchanging HP during chase.
+    boss: { ...state.boss, hp: 1, beamState: "off", beamTimer: 0, hitFlash: 0 },
+    cameraX: 0,
+    hitFlash: 0.8, // dramatic flash on cut to chase
   };
 }
 
@@ -424,13 +511,22 @@ function movePlatforms(platforms: Platform[], dt: number): Platform[] {
 export function updateGame(state: GameState, keys: Set<string>, rawDt: number, ability: AbilityId = "dash", skinId = "default"): GameState {
   const dt = Math.min(rawDt, 1 / 30); // cap physics step
 
+  // ── Boss → Void Chase transition ────────────────────────────────────────
+  // The frame after `boss.vanished` latches true during the fight, blow up
+  // the arena and switch into the chase sequence.
+  if (state.bossPhase === "fight" && state.boss.vanished) {
+    return startVoidChase(state);
+  }
+
   // Void Reaper encounter: freeze player input while dialogue, intro, or the
-  // defeat sequence is playing. Player still gets gravity/collisions, but no
-  // horizontal or jump input.
+  // defeat sequence is playing. Also freeze once the player reaches the
+  // throne (awaiting the next cutscene). Player still gets gravity/collisions
+  // but no horizontal or jump input.
   if (
     state.bossPhase === "dialogue" ||
     state.bossPhase === "intro" ||
-    state.bossPhase === "defeated"
+    state.bossPhase === "defeated" ||
+    (state.bossPhase === "voidChase" && state.voidChaseReachedThrone)
   ) {
     keys = new Set<string>();
   }
@@ -660,6 +756,8 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
         checkpointFlash: checkpointFlashTick,
         coins: state.checkpointCoins.map((c) => ({ ...c })),
         collectedCoins: state.checkpointCollectedCoins,
+        // During the void chase, falling resets the mist too — fair restart.
+        voidMistX: state.bossPhase === "voidChase" ? VOID_CHASE_MIST_START_X : state.voidMistX,
       };
     }
   }
@@ -1335,6 +1433,33 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     voidOrbs = afterPlayerCheck;
   }
 
+  // ── Void Chase tick ─────────────────────────────────────────────────────
+  // Advance the mist, check for mist-swallow death, and detect throne reach.
+  let voidMistX = state.voidMistX;
+  let voidChaseReachedThrone = state.voidChaseReachedThrone;
+  if (state.levelId === -2 && bossPhase === "voidChase") {
+    if (!voidChaseReachedThrone) {
+      voidMistX += VOID_CHASE_MIST_SPEED * dt;
+      // Mist swallows the player when their entire body is left of mist edge.
+      // We use the player's right edge (p.x + width) so the player can briefly
+      // dip a foot in without instant death — the mist must overtake them.
+      const playerRight = p.x + p.width;
+      if (playerRight < voidMistX && !(p.godModeDuration > 0)) {
+        return {
+          ...state, platforms,
+          player: respawnPlayer(state),
+          hitFlash: 0.6,
+          voidMistX: VOID_CHASE_MIST_START_X,
+        };
+      }
+    }
+    // Throne reached: once standing past the throne threshold, lock in.
+    if (!voidChaseReachedThrone && p.x >= VOID_CHASE_THRONE_X + 200) {
+      voidChaseReachedThrone = true;
+      p.velX = 0;
+    }
+  }
+
   return {
     ...state, player: p, platforms, coins, enemies, checkpoints, collectedCoins,
     checkpointCoins, checkpointCollectedCoins,
@@ -1349,6 +1474,7 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     voidVoiceTimer, godVoiceTimer, blinkOrigin,
     bossPhase, bossDialogueIndex,
     boss, voidOrbs, nextVoidOrbId,
+    voidMistX, voidChaseReachedThrone,
   };
 }
 
@@ -1357,7 +1483,8 @@ export function handleJump(state: GameState, ability: AbilityId = "dash", skinId
   if (
     state.bossPhase === "dialogue" ||
     state.bossPhase === "intro" ||
-    state.bossPhase === "defeated"
+    state.bossPhase === "defeated" ||
+    (state.bossPhase === "voidChase" && state.voidChaseReachedThrone)
   ) return state;
   const p = { ...state.player };
 
@@ -1400,7 +1527,8 @@ export function handleAbility(state: GameState, ability: AbilityId): GameState {
   if (
     state.bossPhase === "dialogue" ||
     state.bossPhase === "intro" ||
-    state.bossPhase === "defeated"
+    state.bossPhase === "defeated" ||
+    (state.bossPhase === "voidChase" && state.voidChaseReachedThrone)
   ) return state;
   const p = { ...state.player };
 

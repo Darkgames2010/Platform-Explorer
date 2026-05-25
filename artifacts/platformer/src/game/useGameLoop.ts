@@ -101,7 +101,7 @@ export function useGameLoop(
       const committed = next;
       setState((prev) => {
         if (!prev) return committed;
-        const rank = { idle: 0, dialogue: 1, intro: 2, fight: 3, defeated: 4 } as const;
+        const rank = { idle: 0, dialogue: 1, intro: 2, fight: 3, voidChase: 4, defeated: 5 } as const;
         const prevRank = rank[prev.bossPhase];
         const nextRank = rank[committed.bossPhase];
         if (prevRank > nextRank) {

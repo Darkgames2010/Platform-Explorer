@@ -641,6 +641,48 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, dif
           />
         )}
 
+        {/* Void Chase: throne reached → freeze in place, await cutscene */}
+        {gameState && gameState.levelId === -2 && gameState.voidChaseReachedThrone && (
+          <div
+            style={{
+              position: "absolute", inset: 0, borderRadius: 12,
+              background: "linear-gradient(180deg, rgba(2,0,8,0.0) 0%, rgba(2,0,8,0.45) 55%, rgba(2,0,8,0.85) 100%)",
+              display: "flex", flexDirection: "column",
+              alignItems: "center", justifyContent: "flex-end",
+              paddingBottom: 80,
+              zIndex: 44,
+              pointerEvents: "none",
+              animation: "fadeInDown 0.8s ease",
+            }}
+          >
+            <div
+              style={{
+                fontFamily: "monospace",
+                fontSize: 13,
+                letterSpacing: "0.4em",
+                color: "#a78bfa",
+                textShadow: "0 0 12px #7c3aed",
+                opacity: 0.9,
+                marginBottom: 10,
+              }}
+            >
+              THE THRONE ROOM
+            </div>
+            <div
+              style={{
+                fontFamily: "serif",
+                fontSize: 28,
+                letterSpacing: "0.15em",
+                color: "#e9d5ff",
+                textShadow: "0 0 18px #7c3aed, 0 0 4px #fff",
+                fontStyle: "italic",
+              }}
+            >
+              ... to be continued ...
+            </div>
+          </div>
+        )}
+
         {/* Hardcore game-over overlay */}
         {hardcoreGameOver && (
           <div

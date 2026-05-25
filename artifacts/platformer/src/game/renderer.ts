@@ -1389,6 +1389,45 @@ export function renderGame(
     }
   }
 
+  // ── Void Chase: throne (drawn BEFORE player so player can stand in front)
+  if (levelId === -2 && state.bossPhase === "voidChase") {
+    const throneX = 11380 + 380;
+    const floorY = canvasHeight - 60;
+    const seatY = floorY - 80;
+    const backTopY = floorY - 260;
+    ctx.save();
+    // Soft purple halo behind the throne
+    const halo = ctx.createRadialGradient(throneX, floorY - 130, 20, throneX, floorY - 130, 240);
+    halo.addColorStop(0, "rgba(167,139,250,0.45)");
+    halo.addColorStop(1, "rgba(76,29,149,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.ellipse(throneX, floorY - 130, 240, 260, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Backrest — tall jagged silhouette
+    ctx.fillStyle = "#1e1b4b";
+    ctx.strokeStyle = "#7c3aed";
+    ctx.lineWidth = 3;
+    ctx.shadowColor = "#7c3aed"; ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.moveTo(throneX - 80, seatY);
+    ctx.lineTo(throneX - 80, backTopY + 40);
+    ctx.lineTo(throneX - 50, backTopY);
+    ctx.lineTo(throneX,      backTopY - 30);
+    ctx.lineTo(throneX + 50, backTopY);
+    ctx.lineTo(throneX + 80, backTopY + 40);
+    ctx.lineTo(throneX + 80, seatY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Seat block
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#312e81";
+    ctx.fillRect(throneX - 90, seatY, 180, 80);
+    ctx.strokeRect(throneX - 90, seatY, 180, 80);
+    ctx.restore();
+  }
+
   // Player
   if (!completed) {
     drawPlayer(ctx, player, time, 1, 1, skin);
@@ -1400,6 +1439,50 @@ export function renderGame(
     if (completionTimer < 0.1 && particles.length === 0) {
       spawnParticles(gx + 20, gy - 50, theme);
     }
+  }
+
+  // ── Void Chase: mist wall (drawn AFTER player so it visually swallows them)
+  if (levelId === -2 && state.bossPhase === "voidChase") {
+    const mistRight = state.voidMistX;
+    const mistLeft = mistRight - 2800;
+    const mistTop = -200;
+    const mistBottom = canvasHeight + 400;
+    ctx.save();
+    // Opaque body with violet-tinted edge
+    const grad = ctx.createLinearGradient(mistLeft, 0, mistRight, 0);
+    grad.addColorStop(0,    "rgba(2,0,8,1.00)");
+    grad.addColorStop(0.70, "rgba(8,3,24,0.98)");
+    grad.addColorStop(0.92, "rgba(30,12,60,0.85)");
+    grad.addColorStop(1,    "rgba(80,30,140,0.0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(mistLeft, mistTop, mistRight - mistLeft, mistBottom - mistTop);
+    // Smoky tendrils on the leading edge
+    const tendrils = 16;
+    for (let i = 0; i < tendrils; i++) {
+      const seed = i * 37.13;
+      const wobble = Math.sin(time * 0.0014 + seed) * 32 + Math.sin(time * 0.0007 + seed * 2.1) * 20;
+      const ty = mistTop + (mistBottom - mistTop) * ((i + 0.5) / tendrils);
+      const tx = mistRight + wobble;
+      const r = 70 + Math.abs(Math.sin(time * 0.0009 + seed)) * 55;
+      const ten = ctx.createRadialGradient(tx, ty, 4, tx, ty, r);
+      ten.addColorStop(0,   "rgba(60,20,100,0.55)");
+      ten.addColorStop(0.6, "rgba(30,10,60,0.28)");
+      ten.addColorStop(1,   "rgba(2,0,8,0)");
+      ctx.fillStyle = ten;
+      ctx.beginPath();
+      ctx.arc(tx, ty, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Bright violet seam at the leading edge — pulsing
+    const seamPulse = 0.5 + 0.5 * Math.sin(time * 0.008);
+    ctx.strokeStyle = `rgba(196,181,253,${0.45 + 0.25 * seamPulse})`;
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = "#a78bfa"; ctx.shadowBlur = 26;
+    ctx.beginPath();
+    ctx.moveTo(mistRight, mistTop);
+    ctx.lineTo(mistRight, mistBottom);
+    ctx.stroke();
+    ctx.restore();
   }
 
   // Slam shockwave spawn
@@ -1521,32 +1604,46 @@ export function renderGame(
   ctx.fillStyle = "#fbbf24";
   ctx.fillText(coinText, canvasWidth - ctx.measureText(coinText).width - 14, 29);
 
-  // Boss health bar — only shown once the Reaper has been awakened (post-dialogue + intro).
-  if (levelId === -2 && (state.bossPhase === "fight" || state.bossPhase === "defeated")) {
+  // Boss health bar — Reaper during the fight, "Void's True Form" during chase.
+  if (levelId === -2 && (state.bossPhase === "fight" || state.bossPhase === "defeated" || state.bossPhase === "voidChase")) {
+    const isChase = state.bossPhase === "voidChase";
     const barW = 560, barH = 22;
     const bx = (canvasWidth - barW) / 2;
     const by = 18;
-    const fillFrac = Math.max(0, Math.min(1, state.boss.hp));
+    // Chase bar is ALWAYS full (infinite HP). Pulses for menace.
+    const fillFrac = isChase ? 1 : Math.max(0, Math.min(1, state.boss.hp));
+    const pulse = isChase ? 0.85 + 0.15 * Math.sin(time * 0.006) : 1;
     ctx.save();
     ctx.fillStyle = "rgba(2,0,10,0.78)";
     ctx.beginPath(); ctx.roundRect(bx - 8, by - 8, barW + 16, barH + 34, 8); ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,0.05)";
     ctx.fillRect(bx, by, barW, barH);
     const hpGrad = ctx.createLinearGradient(bx, by, bx + barW, by);
-    hpGrad.addColorStop(0, "#7f1d1d");
-    hpGrad.addColorStop(0.5, "#dc2626");
-    hpGrad.addColorStop(1, "#7f1d1d");
-    ctx.shadowColor = "#dc2626"; ctx.shadowBlur = 10;
+    if (isChase) {
+      // Inky black-violet gradient for the Void's true form.
+      hpGrad.addColorStop(0, "#0b0014");
+      hpGrad.addColorStop(0.5, "#2e1065");
+      hpGrad.addColorStop(1, "#0b0014");
+      ctx.shadowColor = "#7c3aed"; ctx.shadowBlur = 14 * pulse;
+    } else {
+      hpGrad.addColorStop(0, "#7f1d1d");
+      hpGrad.addColorStop(0.5, "#dc2626");
+      hpGrad.addColorStop(1, "#7f1d1d");
+      ctx.shadowColor = "#dc2626"; ctx.shadowBlur = 10;
+    }
     ctx.fillStyle = hpGrad;
     ctx.fillRect(bx, by, barW * fillFrac, barH);
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = "#a78bfa"; ctx.lineWidth = 2;
+    ctx.strokeStyle = isChase ? "#7c3aed" : "#a78bfa"; ctx.lineWidth = 2;
     ctx.strokeRect(bx, by, barW, barH);
     ctx.font = "bold 12px monospace";
-    ctx.fillStyle = "#e9d5ff";
+    ctx.fillStyle = isChase ? "#ddd6fe" : "#e9d5ff";
     ctx.textAlign = "center";
-    ctx.shadowColor = "#7c3aed"; ctx.shadowBlur = 8;
-    ctx.fillText("⚔   REAPER  OF  THE  ABYSS   ⚔", bx + barW / 2, by + barH + 18);
+    ctx.shadowColor = "#7c3aed"; ctx.shadowBlur = isChase ? 14 : 8;
+    ctx.fillText(
+      isChase ? "☠   THE  VOID'S  TRUE  FORM   ☠" : "⚔   REAPER  OF  THE  ABYSS   ⚔",
+      bx + barW / 2, by + barH + 18,
+    );
     ctx.shadowBlur = 0;
     ctx.textAlign = "left";
     ctx.restore();
