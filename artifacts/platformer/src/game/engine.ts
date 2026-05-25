@@ -278,6 +278,7 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
       x: VOID_REAPER_WORLD_X, targetX: VOID_REAPER_WORLD_X, retargetTimer: 2.0,
       attackTimer: 1.2, attackIndex: 0,
       beamState: "off", beamTimer: 0, beamY: 0,
+      beamOriginX: VOID_REAPER_WORLD_X, beamDir: -1,
       hitFlash: 0, defeated: false,
     },
     voidOrbs: [], nextVoidOrbId: 0,
@@ -1039,20 +1040,60 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   let nextVoidOrbId = state.nextVoidOrbId;
   if (state.levelId === -2 && bossPhase === "fight" && !boss.defeated) {
     const bossGroundY = state.canvasHeight - 60;
-    const bossHitbox: Rect = {
-      x: VOID_REAPER_WORLD_X - VOID_REAPER_HITBOX.halfWidth,
-      y: bossGroundY - VOID_REAPER_HITBOX.height,
-      width: VOID_REAPER_HITBOX.halfWidth * 2,
-      height: VOID_REAPER_HITBOX.height,
-    };
-    const origin = voidReaperOrbOrigin(state.canvasHeight);
     const ORB_SPEED = 250;
     const ORB_TURN_RATE = 2.2;
     const BOSS_SELF_DAMAGE = 0.05;
     const playerCenterX = p.x + p.width / 2;
     const playerCenterY = p.y + p.height / 2;
 
-    let bossNext: BossState = { ...boss, hitFlash: Math.max(0, boss.hitFlash - dt) };
+    // ── Boss movement: drift toward targetX, re-pick periodically ───────────
+    // We deliberately bias new targets to sometimes land on the OPPOSITE side
+    // of the player so they can't camp behind him to farm self-hits.
+    let bossX = boss.x;
+    let targetX = boss.targetX;
+    let retargetTimer = boss.retargetTimer - dt;
+    if (retargetTimer <= 0) {
+      // Pick a new target — half the time on the opposite side of the player.
+      const min = VOID_REAPER_MIN_X, max = VOID_REAPER_MAX_X;
+      const span = max - min;
+      const flip = Math.random() < 0.5;
+      let candidate: number;
+      if (flip) {
+        // opposite side of player
+        candidate = playerCenterX < bossX
+          ? playerCenterX + 280 + Math.random() * 280
+          : playerCenterX - 280 - Math.random() * 280;
+      } else {
+        candidate = min + Math.random() * span;
+      }
+      // clamp and keep at least 200px from player so he doesn't body-block
+      candidate = Math.max(min, Math.min(max, candidate));
+      if (Math.abs(candidate - playerCenterX) < 200) {
+        candidate = candidate < playerCenterX ? playerCenterX - 200 : playerCenterX + 200;
+        candidate = Math.max(min, Math.min(max, candidate));
+      }
+      targetX = candidate;
+      retargetTimer = 1.6 + Math.random() * 1.4;
+    }
+    // Drift toward target
+    const moveDx = targetX - bossX;
+    const moveStep = VOID_REAPER_SPEED * dt;
+    if (Math.abs(moveDx) <= moveStep) bossX = targetX;
+    else bossX += Math.sign(moveDx) * moveStep;
+
+    const bossHitbox: Rect = {
+      x: bossX - VOID_REAPER_HITBOX.halfWidth,
+      y: bossGroundY - VOID_REAPER_HITBOX.height,
+      width: VOID_REAPER_HITBOX.halfWidth * 2,
+      height: VOID_REAPER_HITBOX.height,
+    };
+    const origin = voidReaperOrbOrigin(bossX, playerCenterX, state.canvasHeight);
+
+    let bossNext: BossState = {
+      ...boss,
+      x: bossX, targetX, retargetTimer,
+      hitFlash: Math.max(0, boss.hitFlash - dt),
+    };
 
     // Tick attack/beam timers and spawn new attacks
     const newOrbs: VoidOrb[] = [];
@@ -1084,10 +1125,13 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
           });
           bossNext = { ...bossNext, attackTimer: 1.4, attackIndex: bossNext.attackIndex + 1 };
         } else {
-          // Charge an energy beam locked to the player's current Y
+          // Charge an energy beam locked to the player's current Y, firing
+          // toward whichever side the player is on at this moment.
+          const dir: -1 | 1 = playerCenterX < bossX ? -1 : 1;
           bossNext = {
             ...bossNext,
             beamState: "charging", beamTimer: 1.2, beamY: playerCenterY,
+            beamOriginX: bossX, beamDir: dir,
             attackTimer: 0, attackIndex: bossNext.attackIndex + 1,
           };
         }
@@ -1172,9 +1216,13 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     // earlier in this same frame also covers the beam tick.
     if (bossNext.beamState === "firing" && hitFlashOut <= 0 && !(p.godModeDuration > 0)) {
       const beamThickness = 30;
+      // Beam extends from boss's edge outward in beamDir to the world bound.
+      const beamStartX = bossNext.beamOriginX + bossNext.beamDir * VOID_REAPER_HITBOX.halfWidth;
+      const beamEndX = bossNext.beamDir < 0 ? 0 : state.worldWidth;
       const beamRect: Rect = {
-        x: 0, y: bossNext.beamY - beamThickness / 2,
-        width: VOID_REAPER_WORLD_X - VOID_REAPER_HITBOX.halfWidth,
+        x: Math.min(beamStartX, beamEndX),
+        y: bossNext.beamY - beamThickness / 2,
+        width: Math.abs(beamEndX - beamStartX),
         height: beamThickness,
       };
       const pRect: Rect = { x: p.x, y: p.y, width: p.width, height: p.height };

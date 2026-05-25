@@ -215,6 +215,10 @@ export interface BossState {
   beamTimer: number;
   /** World Y of the beam centerline (locked when charge begins) */
   beamY: number;
+  /** World X where the beam originates (locked at the boss's X when charge begins) */
+  beamOriginX: number;
+  /** Direction the beam fires: -1 = left, +1 = right (locked when charge begins) */
+  beamDir: -1 | 1;
   /** Brief white flash when the boss takes self-damage */
   hitFlash: number;
   /** Set true once HP hits 0 — halts all attack spawning */
