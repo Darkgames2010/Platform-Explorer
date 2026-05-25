@@ -174,4 +174,8 @@ export interface GameState {
   godVoiceTimer: number;
   /** World-space centre of blink origin for this frame — null when not blinking */
   blinkOrigin: { x: number; y: number } | null;
+  /** Void Reaper encounter state machine (level -2 only) */
+  bossPhase: "idle" | "dialogue" | "intro" | "fight";
+  /** Which dialogue line is currently being shown (0-indexed) */
+  bossDialogueIndex: number;
 }

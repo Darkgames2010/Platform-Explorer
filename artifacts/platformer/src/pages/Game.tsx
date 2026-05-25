@@ -1,5 +1,5 @@
 import { useEffect, useRef, useCallback, useState } from "react";
-import { createLevelState, GameState, COMPLETION_DURATION, DASH_COOLDOWN, DASH_DURATION, SLAM_COOLDOWN } from "@/game/engine";
+import { createLevelState, GameState, COMPLETION_DURATION, DASH_COOLDOWN, DASH_DURATION, SLAM_COOLDOWN, advanceBossDialogue, startBossFight, BOSS_DIALOGUE_LINES } from "@/game/engine";
 import { renderGame, initStars } from "@/game/renderer";
 import { useGameLoop } from "@/game/useGameLoop";
 import { LEVELS } from "@/game/levels";
@@ -101,6 +101,186 @@ function AbilityHUD({ state, ability }: { state: GameState; ability: AbilityId }
       <span className="text-[10px] text-slate-400 min-w-[32px] text-right">{label}</span>
     </div>
   );
+}
+
+function ReaperEncounterOverlay({
+  phase, lineIndex, onAdvanceDialogue, onIntroComplete,
+}: {
+  phase: GameState["bossPhase"];
+  lineIndex: number;
+  onAdvanceDialogue: () => void;
+  onIntroComplete: () => void;
+}) {
+  const fullLine = BOSS_DIALOGUE_LINES[lineIndex] ?? "";
+  const [typed, setTyped] = useState("");
+  const typedRef = useRef("");
+
+  // Typewriter: ~38 chars/sec
+  useEffect(() => {
+    if (phase !== "dialogue") return;
+    setTyped("");
+    typedRef.current = "";
+    let cancelled = false;
+    const start = performance.now();
+    const tick = () => {
+      if (cancelled) return;
+      const elapsed = (performance.now() - start) / 1000;
+      const chars = Math.min(fullLine.length, Math.floor(elapsed * 38));
+      const next = fullLine.slice(0, chars);
+      if (next !== typedRef.current) {
+        typedRef.current = next;
+        setTyped(next);
+      }
+      if (chars < fullLine.length) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    return () => { cancelled = true; };
+  }, [phase, lineIndex, fullLine]);
+
+  // Click/Enter/Space advances (or finishes typewriter if still typing)
+  useEffect(() => {
+    if (phase !== "dialogue") return;
+    const advance = () => {
+      if (typedRef.current.length < fullLine.length) {
+        typedRef.current = fullLine;
+        setTyped(fullLine);
+      } else {
+        onAdvanceDialogue();
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        advance();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phase, lineIndex, fullLine, onAdvanceDialogue]);
+
+  // Intro cutscene timer: 2.6s of title slam, then fight begins
+  useEffect(() => {
+    if (phase !== "intro") return;
+    const t = setTimeout(onIntroComplete, 2600);
+    return () => clearTimeout(t);
+  }, [phase, onIntroComplete]);
+
+  if (phase === "dialogue") {
+    const ready = typed.length >= fullLine.length;
+    return (
+      <>
+        <style>{`
+          @keyframes reaperBoxIn { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:translateY(0); } }
+          @keyframes reaperBlink { 0%,100% { opacity:0.2; } 50% { opacity:1; } }
+        `}</style>
+        <div
+          onClick={() => {
+            if (typedRef.current.length < fullLine.length) {
+              typedRef.current = fullLine;
+              setTyped(fullLine);
+            } else {
+              onAdvanceDialogue();
+            }
+          }}
+          style={{
+            position: "absolute", left: 0, right: 0, bottom: 0,
+            padding: "0 18px 18px 18px", zIndex: 50,
+            cursor: "pointer", userSelect: "none",
+          }}
+        >
+          <div style={{
+            margin: "0 auto", maxWidth: 720,
+            background: "linear-gradient(180deg, rgba(8,2,20,0.94) 0%, rgba(20,4,40,0.94) 100%)",
+            border: "2px solid rgba(167,139,250,0.55)",
+            borderRadius: 10,
+            boxShadow: "0 0 40px rgba(124,58,237,0.45), inset 0 0 30px rgba(124,58,237,0.15)",
+            padding: "14px 20px 16px 20px",
+            animation: "reaperBoxIn 0.35s ease both",
+          }}>
+            <div style={{
+              fontFamily: "monospace", fontSize: 12, fontWeight: 800,
+              letterSpacing: "0.18em", color: "#c4b5fd",
+              textShadow: "0 0 12px #7c3aed",
+              marginBottom: 8,
+            }}>
+              ⚔ REAPER OF THE ABYSS
+            </div>
+            <div style={{
+              fontFamily: "monospace", fontSize: 16, lineHeight: 1.5,
+              color: "#f5f3ff", minHeight: 48,
+              textShadow: "0 0 8px rgba(167,139,250,0.4)",
+            }}>
+              {typed}
+              <span style={{
+                display: "inline-block", width: 8, marginLeft: 2,
+                color: "#a78bfa",
+                animation: "reaperBlink 1s ease-in-out infinite",
+              }}>▌</span>
+            </div>
+            <div style={{
+              marginTop: 10, textAlign: "right",
+              fontFamily: "monospace", fontSize: 10, letterSpacing: "0.15em",
+              color: ready ? "#c4b5fd" : "rgba(196,181,253,0.35)",
+            }}>
+              {ready ? "▶ CLICK / SPACE / ENTER" : "..."}
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  if (phase === "intro") {
+    return (
+      <>
+        <style>{`
+          @keyframes reaperVignette { from { opacity:0; } to { opacity:1; } }
+          @keyframes reaperTitleSlam {
+            0% { opacity:0; transform: scale(2.4) rotate(-1.5deg); letter-spacing: 0.4em; filter: blur(8px); }
+            45% { opacity:1; transform: scale(1) rotate(0deg); letter-spacing: 0.12em; filter: blur(0); }
+            85% { opacity:1; transform: scale(1) rotate(0deg); }
+            100% { opacity:0; transform: scale(1.05) rotate(0deg); }
+          }
+          @keyframes reaperSubFade {
+            0% { opacity:0; transform: translateY(8px); }
+            30% { opacity:0; }
+            55% { opacity:1; transform: translateY(0); }
+            85% { opacity:1; }
+            100% { opacity:0; }
+          }
+          @keyframes reaperPulse { 0%,100% { box-shadow: inset 0 0 80px rgba(124,58,237,0.5); } 50% { box-shadow: inset 0 0 140px rgba(220,38,38,0.55); } }
+        `}</style>
+        <div style={{
+          position: "absolute", inset: 0, borderRadius: 12, overflow: "hidden",
+          zIndex: 48, pointerEvents: "none",
+          background: "radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 30%, rgba(0,0,0,0.85) 100%)",
+          animation: "reaperVignette 0.35s ease both, reaperPulse 1.3s ease-in-out infinite",
+          display: "flex", flexDirection: "column",
+          alignItems: "center", justifyContent: "center",
+        }}>
+          <div style={{
+            fontFamily: "monospace", fontWeight: 900,
+            fontSize: 44, color: "#f5f3ff",
+            letterSpacing: "0.12em",
+            textShadow: "0 0 24px #7c3aed, 0 0 60px #dc2626, 0 4px 0 #000",
+            animation: "reaperTitleSlam 2.6s cubic-bezier(0.16, 1, 0.3, 1) both",
+          }}>
+            REAPER OF THE ABYSS
+          </div>
+          <div style={{
+            marginTop: 8, fontFamily: "monospace", fontSize: 12,
+            letterSpacing: "0.4em", color: "#fca5a5",
+            textShadow: "0 0 12px #dc2626",
+            animation: "reaperSubFade 2.6s ease both",
+          }}>
+            VOID  CASTLE  ·  FINAL  WARDEN
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  return null;
 }
 
 export default function Game({ levelId, bestTime, activeSkin, activeAbility, difficulty = "normal", onBack, onComplete, onCredits }: Props) {
@@ -333,6 +513,16 @@ export default function Game({ levelId, bestTime, activeSkin, activeAbility, dif
             voidTimer={gameState.voidVoiceTimer ?? 0}
             godTimer={gameState.godVoiceTimer ?? 0}
             whiteTimer={gameState.voiceLineTimer ?? 0}
+          />
+        )}
+
+        {/* Void Reaper dialogue + intro cutscene */}
+        {gameState && gameState.levelId === -2 && (
+          <ReaperEncounterOverlay
+            phase={gameState.bossPhase}
+            lineIndex={gameState.bossDialogueIndex}
+            onAdvanceDialogue={() => setGameState(advanceBossDialogue)}
+            onIntroComplete={() => setGameState(startBossFight)}
           />
         )}
 

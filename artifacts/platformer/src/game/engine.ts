@@ -272,7 +272,33 @@ export function createLevelState(levelId: number, canvasWidth: number, canvasHei
     slamLanded: false, slamImpactX: 0, slamImpactY: 0,
     voiceLineTimer: 0, vanishedEnemies: [],
     voidVoiceTimer: 0, godVoiceTimer: 0, blinkOrigin: null,
+    bossPhase: "idle", bossDialogueIndex: 0,
   };
+}
+
+/** Void Reaper dialogue lines (level -2). Shown one at a time on proximity. */
+export const BOSS_DIALOGUE_LINES: string[] = [
+  "Someone as pathetic as you managed to escape the abyss... interesting.",
+  "Show me that you're not as useless as you look.",
+];
+
+/** World-space X at which the Reaper is drawn — used for proximity trigger. */
+export const VOID_REAPER_WORLD_X = 1100;
+
+/** Advance the dialogue cursor; once past the last line, move into the intro phase. */
+export function advanceBossDialogue(state: GameState): GameState {
+  if (state.bossPhase !== "dialogue") return state;
+  const next = state.bossDialogueIndex + 1;
+  if (next >= BOSS_DIALOGUE_LINES.length) {
+    return { ...state, bossPhase: "intro", bossDialogueIndex: next };
+  }
+  return { ...state, bossDialogueIndex: next };
+}
+
+/** Called by the React layer once the intro cutscene finishes — starts the fight. */
+export function startBossFight(state: GameState): GameState {
+  if (state.bossPhase !== "intro") return state;
+  return { ...state, bossPhase: "fight" };
 }
 
 function rectsOverlap(a: Rect, b: Rect): boolean {
@@ -343,6 +369,12 @@ function movePlatforms(platforms: Platform[], dt: number): Platform[] {
 
 export function updateGame(state: GameState, keys: Set<string>, rawDt: number, ability: AbilityId = "dash", skinId = "default"): GameState {
   const dt = Math.min(rawDt, 1 / 30); // cap physics step
+
+  // Void Reaper encounter: freeze player input while dialogue or intro is playing.
+  // Player still gets gravity/collisions, but no horizontal or jump input.
+  if (state.bossPhase === "dialogue" || state.bossPhase === "intro") {
+    keys = new Set<string>();
+  }
 
   if (state.completed) {
     const completionTimer = state.completionTimer + dt;
@@ -949,6 +981,24 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
   completed = state.levelId === -2 ? false : inPortalZone;
   completionTimer = completed && !state.completed ? 0 : state.completionTimer;
 
+  // Void Reaper proximity trigger: once the player gets within ~320 px of the
+  // Reaper for the first time, swap from "idle" into "dialogue".
+  // Also clear any in-flight movement state so they can't dash/slam/jump-buffer
+  // their way past the freeze on the first frame of the encounter.
+  let bossPhase = state.bossPhase;
+  let bossDialogueIndex = state.bossDialogueIndex;
+  if (state.levelId === -2 && bossPhase === "idle") {
+    if (p.x > 800 || Math.abs((p.x + p.width / 2) - 1100) < 320) {
+      bossPhase = "dialogue";
+      bossDialogueIndex = 0;
+      p.velX = 0;
+      p.isDashing = false;
+      p.dashTimer = 0;
+      p.slamming = false;
+      p.jumpBuffer = 0;
+    }
+  }
+
   return {
     ...state, player: p, platforms, coins, enemies, checkpoints, collectedCoins,
     checkpointCoins, checkpointCollectedCoins,
@@ -961,11 +1011,13 @@ export function updateGame(state: GameState, keys: Set<string>, rawDt: number, a
     slamLanded, slamImpactX, slamImpactY,
     voiceLineTimer, vanishedEnemies,
     voidVoiceTimer, godVoiceTimer, blinkOrigin,
+    bossPhase, bossDialogueIndex,
   };
 }
 
 export function handleJump(state: GameState, ability: AbilityId = "dash", skinId = "default"): GameState {
   if (state.completed) return state;
+  if (state.bossPhase === "dialogue" || state.bossPhase === "intro") return state;
   const p = { ...state.player };
 
   // Wall jump (always available regardless of ability)
@@ -1004,6 +1056,7 @@ export function handleJump(state: GameState, ability: AbilityId = "dash", skinId
 
 export function handleAbility(state: GameState, ability: AbilityId): GameState {
   if (state.completed) return state;
+  if (state.bossPhase === "dialogue" || state.bossPhase === "intro") return state;
   const p = { ...state.player };
 
   switch (ability) {
