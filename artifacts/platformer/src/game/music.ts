@@ -403,6 +403,11 @@ export function startMenuMusic() {
 }
 
 export function startLevelMusic(levelId: number) {
+  // Void Castle boss (level -2) plays in silence for the creepy vibe
+  if (levelId === -2) {
+    if (playing) tearDown(0.8);
+    return;
+  }
   // Level 6 ("Nothing Ever Seems As It Is") starts calm — music shifts to intense when portal triggers
   const track: TrackId = (levelId <= 3 || levelId === 6) ? "calm" : "intense";
   if (playing && currentTrack === track) return;

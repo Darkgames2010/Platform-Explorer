@@ -146,10 +146,11 @@ export default function AbyssCutscene({ onFinish }: Props) {
         key={shakeKey}
         style={{
           position: "absolute", inset: 0,
+          willChange: phase === "tunnel" || phase === "pull" ? "transform" : "auto",
           animation: phase === "tunnel"
-            ? "ab-rumble 0.12s linear infinite"
+            ? "ab-rumble 0.18s linear infinite"
             : phase === "pull"
-            ? "ab-rumble 0.25s linear infinite"
+            ? "ab-rumble 0.32s linear infinite"
             : "none",
         }}
       >
@@ -178,18 +179,18 @@ function PullPhase() {
         }}
       />
       {/* swirling tendrils */}
-      {[0, 60, 120, 180, 240, 300].map((deg) => (
+      {[0, 90, 180, 270].map((deg) => (
         <div
           key={deg}
           style={{
             position: "absolute", top: "50%", left: "50%",
-            width: 600, height: 4,
+            width: 600, height: 6,
             transformOrigin: "left center",
             transform: `translate(0, -50%) rotate(${deg}deg)`,
-            background: "linear-gradient(90deg, transparent 0%, #aa44ff88 30%, #ff66ffaa 60%, transparent 100%)",
-            opacity: 0.7,
+            background: "linear-gradient(90deg, transparent 0%, #aa44ff66 30%, #ff66ff88 60%, transparent 100%)",
+            opacity: 0.6,
             animation: "ab-vortex-spin 2s linear infinite",
-            filter: "blur(2px)",
+            willChange: "transform",
           }}
         />
       ))}
@@ -217,8 +218,8 @@ function PullPhase() {
 }
 
 function TunnelPhase() {
-  const ringCount = 8;
-  const streakCount = 24;
+  const ringCount = 5;
+  const streakCount = 12;
   return (
     <>
       {/* dark purple tunnel background */}
@@ -237,8 +238,8 @@ function TunnelPhase() {
             position: "absolute", top: "50%", left: "50%",
             width: 200, height: 200, borderRadius: "50%",
             border: "2px solid #aa44ff",
-            boxShadow: "0 0 30px #6600aa, inset 0 0 30px #6600aa66",
-            animation: `ab-tunnel-ring 2.4s ${i * 0.3}s linear infinite`,
+            animation: `ab-tunnel-ring 2.4s ${i * 0.48}s linear infinite`,
+            willChange: "transform, opacity",
           }}
         />
       ))}
@@ -251,12 +252,12 @@ function TunnelPhase() {
             key={`streak-${i}`}
             style={{
               position: "absolute", top: "50%", left: "50%",
-              width: 2, height: 30,
+              width: 3, height: 36,
               transformOrigin: "center top",
               transform: `translate(-50%, -50%) rotate(${angle}deg)`,
               background: `linear-gradient(180deg, ${hue} 0%, transparent 100%)`,
-              animation: `ab-streak ${0.8 + (i % 4) * 0.15}s ${(i * 0.05) % 1}s linear infinite`,
-              filter: "blur(1px)",
+              animation: `ab-streak ${0.9 + (i % 4) * 0.2}s ${(i * 0.07) % 1}s linear infinite`,
+              willChange: "transform, opacity",
             }}
           />
         );
@@ -450,10 +451,9 @@ function TitlePhase() {
       <div
         style={{
           position: "absolute", top: "50%", left: "50%",
-          width: 600, height: 600, borderRadius: "50%",
+          width: 900, height: 900, borderRadius: "50%",
           transform: "translate(-50%, -50%)",
-          background: "radial-gradient(circle, #6600aa44 0%, transparent 70%)",
-          filter: "blur(40px)",
+          background: "radial-gradient(circle, #6600aa55 0%, #6600aa22 30%, transparent 70%)",
         }}
       />
       <div
